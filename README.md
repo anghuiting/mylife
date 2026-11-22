@@ -1,0 +1,68 @@
+# MyLife
+
+个人生活管理 App，做成 PWA：手机上添加到主屏幕后像普通 App 一样用，电脑上直接用浏览器打开。
+
+目前完成的模块：**任务**。
+
+## 用到的东西
+
+| 部分 | 用什么 | 费用 |
+|---|---|---|
+| 网页 | React + Vite + Tailwind，放在 GitHub Pages | 免费 |
+| 数据和登录 | Firebase（Firestore + Authentication），Spark 免费方案 | 免费 |
+
+没有用 AI，没有付费服务，没有自己的域名。
+
+## 为什么平时不需要维护
+
+- 网站发布后就是一堆静态文件，放着不动就能一直用
+- Firebase 免费方案不会因为长时间没人用而暂停
+- 数据会缓存在手机和电脑上，没网也能看、能改，联网后自动同步
+- 所有软件包都锁定了精确版本（`package.json` + `package-lock.json`），以后重新构建得到的结果一样
+
+## 备份数据
+
+App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务和分类。
+
+## 修改代码
+
+需要 Node 22 或以上版本。
+
+```bash
+npm install     # 安装依赖
+npm run dev     # 本地运行，浏览器打开显示的网址
+npm test        # 跑测试（日期计算、重复任务、视图分组）
+```
+
+推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
+
+## 文件说明
+
+| 文件 | 作用 |
+|---|---|
+| `src/firebase.ts` | Firebase 项目配置 |
+| `src/store.ts` | 所有数据读写 |
+| `src/lib/` | 日期、重复任务、视图分组的计算（都有测试） |
+| `src/pages/` | 页面 |
+| `src/ui.tsx` | 共用的样式和弹出面板 |
+| `firestore.rules` | 数据权限规则：每个人只能读写自己的数据。这个文件只是留底，实际生效的是贴在 Firebase 控制台 Firestore → Rules 里的那份，改了要重新贴 |
+| `docs/` | 每个模块的设计记录 |
+
+## 数据结构（Firestore）
+
+```
+users/{uid}/tasks/{id}
+  title, notes        文字
+  date                'YYYY-MM-DD' 本地日期；null = 收件箱或以后再说
+  someday             true = 以后再说
+  repeat              none | daily | weekly | monthly | yearly
+  category            分类名称或 null
+  important           是否重要
+  status              open | done | cancelled
+  closedAt            完成或取消的时间（毫秒）
+  nextId              重复任务完成时生成的下一次任务 id
+  createdAt           创建时间（毫秒）
+
+users/{uid}/meta/settings
+  categories          [{ name, color }]
+```

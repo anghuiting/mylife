@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+@import '@fontsource/cormorant-garamond/500.css';
+
+/* 风格参考：米白底、薰衣草紫、衬线大标题、柔和浮起的圆角卡片 */
+@theme {
+  --color-cream: #f5f0ea;
+  --color-paper: #faf7f3;
+  --color-line: #e7e0d6;
+  --color-ink: #3a3346;
+  --color-muted: #8b8395;
+  --color-lav: #a99bd0;
+  --color-lav-deep: #6f5fa3;
+  --color-lav-soft: #ece7f6;
+  --font-serif: 'Cormorant Garamond', 'Songti SC', 'Noto Serif SC', serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
+  --shadow-soft: 6px 6px 16px #e2dacf, -6px -6px 16px #ffffff;
+}
+
+html,
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
