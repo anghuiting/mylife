@@ -30,6 +30,33 @@ export function blankTx(settings: FinanceSettings, today: string): Tx {
   return { id: '', type: 'expense', amount: 0, currency: 'MYR', original: null, rate: null, category: null, account, toAccount: null, date: today, note: '', billId: null, createdAt: 0 }
 }
 
+export function TxRow({ t, settings, onOpen }: { t: Tx; settings: FinanceSettings; onOpen: () => void }) {
+  const cat = (t.type === 'income' ? settings.incomeCats : settings.expenseCats).find((c) => c.name === t.category)
+  const acc = (id: string | null) => settings.accounts.find((a) => a.id === id)?.name ?? '已删除的账户'
+  const icon = t.type === 'transfer' ? '↔️' : t.type === 'adjust' ? '⚖️' : (cat?.emoji ?? '📦')
+  const title = t.type === 'transfer' ? '转账' : t.type === 'adjust' ? '调整余额' : t.type === 'refund' ? `退款 · ${t.category}` : t.category
+  const sub = t.type === 'transfer' ? `${acc(t.account)} → ${acc(t.toAccount)}` : [t.note, acc(t.account)].filter(Boolean).join(' · ')
+  const plus = t.type === 'income' || t.type === 'refund'
+  const amount = t.type === 'expense' ? formatMoney(-t.amount) : plus ? '+' + formatMoney(t.amount) : formatMoney(t.amount)
+  return (
+    <li>
+      <button className="flex w-full items-center gap-3 py-3 text-left" onClick={onOpen}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lav-soft text-lg">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{title}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>
+        </span>
+        <span className={`shrink-0 text-right tabular-nums ${plus ? 'text-[#3a9d6e]' : t.type === 'expense' ? '' : 'text-muted'}`}>
+          {amount}
+          {t.original !== null && t.currency !== 'MYR' && (
+            <span className="block text-[11px] text-muted">{formatMoney(t.original, t.currency)} · 汇率 {t.rate}</span>
+          )}
+        </span>
+      </button>
+    </li>
+  )
+}
+
 // 记一笔 / 改一笔；tx.id 为空表示新的
 export default function TxSheet({ tx, settings, today, onClose }: { tx: Tx; settings: FinanceSettings; today: string; onClose: () => void }) {
   const [f, setF] = useState(tx)

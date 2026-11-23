@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { todayISO, watchToday } from './lib/dates'
+import { firstEmoji } from './lib/habits'
 
 export const card = 'rounded-3xl bg-paper shadow-soft'
 // 输入框字号至少 16px，否则 iPhone 会自动放大页面
@@ -78,5 +79,20 @@ export function EmojiCircle({ emoji, progress, done, dim, size = 46 }: { emoji: 
         </svg>
       )}
     </span>
+  )
+}
+
+// 输入框里打一个 emoji 就换成它（取最后打的那个）
+export function EmojiInput({ value, onChange }: { value: string; onChange: (e: string) => void }) {
+  return (
+    <input
+      aria-label="emoji"
+      className="size-14 shrink-0 rounded-full bg-lav-soft text-center text-2xl outline-none"
+      value={value}
+      onChange={(e) => {
+        const all = [...new Intl.Segmenter().segment(e.target.value)].map((g) => g.segment).filter((g) => firstEmoji(g))
+        if (all.length) onChange(all[all.length - 1])
+      }}
+    />
   )
 }

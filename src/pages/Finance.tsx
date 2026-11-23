@@ -6,7 +6,8 @@ import type { FinanceSettings, Tx } from '../types'
 import { card, chip, label, Section, useToday } from '../ui'
 import Accounts from './Accounts'
 import FinanceReport from './FinanceReport'
-import TxSheet, { blankTx } from './TxSheet'
+import Savings from './Savings'
+import TxSheet, { blankTx, TxRow } from './TxSheet'
 
 type Tab = 'ledger' | 'report' | 'accounts' | 'savings'
 const TABS: [Tab, string][] = [['ledger', '明细'], ['report', '报表'], ['accounts', '账户'], ['savings', '存钱']]
@@ -20,33 +21,6 @@ export function MonthSwitch({ month, current, onChange }: { month: string; curre
       {Number(month.slice(5))}月
       <button aria-label="下个月" className="px-2 disabled:opacity-30" disabled={month >= current} onClick={() => onChange(shiftMonth(month, 1))}>›</button>
     </span>
-  )
-}
-
-export function TxRow({ t, settings, onOpen }: { t: Tx; settings: FinanceSettings; onOpen: () => void }) {
-  const cat = (t.type === 'income' ? settings.incomeCats : settings.expenseCats).find((c) => c.name === t.category)
-  const acc = (id: string | null) => settings.accounts.find((a) => a.id === id)?.name ?? '已删除的账户'
-  const icon = t.type === 'transfer' ? '↔️' : t.type === 'adjust' ? '⚖️' : (cat?.emoji ?? '📦')
-  const title = t.type === 'transfer' ? '转账' : t.type === 'adjust' ? '调整余额' : t.type === 'refund' ? `退款 · ${t.category}` : t.category
-  const sub = t.type === 'transfer' ? `${acc(t.account)} → ${acc(t.toAccount)}` : [t.note, acc(t.account)].filter(Boolean).join(' · ')
-  const plus = t.type === 'income' || t.type === 'refund'
-  const amount = t.type === 'expense' ? formatMoney(-t.amount) : plus ? '+' + formatMoney(t.amount) : formatMoney(t.amount)
-  return (
-    <li>
-      <button className="flex w-full items-center gap-3 py-3 text-left" onClick={onOpen}>
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lav-soft text-lg">{icon}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate">{title}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>
-        </span>
-        <span className={`shrink-0 text-right tabular-nums ${plus ? 'text-[#3a9d6e]' : t.type === 'expense' ? '' : 'text-muted'}`}>
-          {amount}
-          {t.original !== null && t.currency !== 'MYR' && (
-            <span className="block text-[11px] text-muted">{formatMoney(t.original, t.currency)} · 汇率 {t.rate}</span>
-          )}
-        </span>
-      </button>
-    </li>
   )
 }
 
@@ -153,6 +127,7 @@ export default function Finance() {
       {tab === 'ledger' && <Ledger txs={txs} settings={settings} month={month} today={today} onEdit={setEditing} />}
       {tab === 'report' && <FinanceReport key={month} txs={txs} settings={settings} month={month} today={today} />}
       {tab === 'accounts' && <Accounts txs={txs} settings={settings} today={today} onEditTx={setEditing} />}
+      {tab === 'savings' && <Savings today={today} />}
 
       {editing && <TxSheet key={editing.id || 'new'} tx={editing} settings={settings} today={today} onClose={() => setEditing(null)} />}
     </>

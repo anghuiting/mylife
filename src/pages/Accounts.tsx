@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { accountTotals, balances, formatMoney, parseMoney } from '../lib/finance'
-import { firstEmoji } from '../lib/habits'
 import { deleteBill, newId, saveBill, saveFinanceSettings, saveTx, useBills } from '../store'
 import type { Account, Bill, FinanceSettings, Tx } from '../types'
-import { btn, card, chip, input, label, Section, Sheet } from '../ui'
-import { TxRow } from './Finance'
-import { blankTx } from './TxSheet'
+import { btn, card, chip, EmojiInput, input, label, Section, Sheet } from '../ui'
+import { blankTx, TxRow } from './TxSheet'
 
 function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -21,21 +19,6 @@ function parseSigned(s: string) {
   const t = s.trim()
   const v = parseMoney(t.replace(/^-/, ''))
   return v === null ? null : t.startsWith('-') ? -v : v
-}
-
-// 输入框里打一个 emoji 就换成它（取最后打的那个）
-function EmojiInput({ value, onChange }: { value: string; onChange: (e: string) => void }) {
-  return (
-    <input
-      aria-label="emoji"
-      className="size-14 shrink-0 rounded-full bg-lav-soft text-center text-2xl outline-none"
-      value={value}
-      onChange={(e) => {
-        const all = [...new Intl.Segmenter().segment(e.target.value)].map((g) => g.segment).filter((g) => firstEmoji(g))
-        if (all.length) onChange(all[all.length - 1])
-      }}
-    />
-  )
 }
 
 function AccountSheet({ account, balance, txs, settings, today, onClose, onEditTx }: {
