@@ -2,11 +2,12 @@ import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromC
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
+import { collectionsLoaded, DEFAULT_COLLECTIONS } from './lib/collections'
 import { DEFAULT_FINANCE, loadedSettings } from './lib/finance'
 import { DEFAULT_WELLNESS, shouldWriteDefaults, wellnessLoaded } from './lib/wellness'
 import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
-import type { Bill, Category, DayLog, Entry, FinanceSettings, Goal, Habit, Logs, SopRun, Task, Tx, WellDay, WellnessSettings } from './types'
+import type { Bill, Category, CollectionsSettings, DayLog, Entry, FinanceSettings, Goal, Habit, Item, Logs, SopRun, Task, Tx, WellDay, WellnessSettings } from './types'
 
 // 数据结构见 README：tasks、habits、habitLogs、finance / journal（每月一份）、bills、savings、journalPhotos / journalThumbs、meta/settings、meta/finance
 const uid = () => auth.currentUser!.uid
@@ -24,6 +25,8 @@ const thumbsCol = () => collection(db, 'users', uid(), 'journalThumbs')
 const wellnessCol = () => collection(db, 'users', uid(), 'wellness')
 const wellnessDoc = () => doc(db, 'users', uid(), 'meta', 'wellness')
 const sopRunsCol = () => collection(db, 'users', uid(), 'sopRuns')
+const itemsCol = () => collection(db, 'users', uid(), 'items')
+const collectionsDoc = () => doc(db, 'users', uid(), 'meta', 'collections')
 
 // 写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步
 const fail = (e: Error) => alert('保存失败：' + e.message)
@@ -91,6 +94,7 @@ export async function exportData() {
     getDocs(financeCol()), getDoc(financeDoc()), getDocs(billsCol()), getDocs(savingsCol()), getDocs(journalCol()),
     getDocs(wellnessCol()), getDoc(wellnessDoc()), getDocs(sopRunsCol()),
   ])
+  const [items, collectionsSettings] = await Promise.all([getDocs(itemsCol()), getDoc(collectionsDoc())])
   const all = (s: typeof tasks) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
   const data = {
     exportedAt: new Date().toISOString(),
@@ -103,6 +107,8 @@ export async function exportData() {
     journal: all(journal),
     wellness: all(wellness),
     sopRuns: all(sopRuns),
+    items: all(items),
+    collectionsSettings: collectionsSettings.data() ?? null,
     settings: settings.data() ?? null,
     financeSettings: financeSettings.data() ?? null,
     wellnessSettings: wellnessSettings.data() ?? null,
@@ -439,4 +445,54 @@ export async function deleteSopRuns(sopId: string) {
   } catch (e) {
     fail(e as Error)
   }
+}
+
+// ---------- 收藏 ----------
+
+// null = 还没从服务器确认；确认还没建过就存一次默认值（同身心健康）
+export function useCollections() {
+  const [s, setS] = useState<CollectionsSettings | null>(null)
+  useEffect(
+    () =>
+      onSnapshot(
+        collectionsDoc(),
+        { includeMetadataChanges: true },
+        (d) => {
+          const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
+          if (shouldWriteDefaults(snap)) setDoc(collectionsDoc(), DEFAULT_COLLECTIONS).catch(fail)
+          const loaded = collectionsLoaded({ ...snap, data: d.data() as Partial<CollectionsSettings> | undefined })
+          if (loaded) setS(loaded)
+        },
+        fail,
+      ),
+    [],
+  )
+  return s
+}
+
+export const saveCollections = (p: Partial<CollectionsSettings>) => setDoc(collectionsDoc(), p, { mergeFields: Object.keys(p) }).catch(fail)
+
+// 每一项一份（感想可以很长）：users/{uid}/items/{id}
+export function useItems() {
+  const [items, setItems] = useState<Item[] | null>(null)
+  useEffect(() => onSnapshot(itemsCol(), (s) => setItems(s.docs.map((d) => ({ ...(d.data() as Item), id: d.id }))), fail), [])
+  return items
+}
+
+export function saveItem(item: Item) {
+  const { id, ...data } = item
+  const ref = doc(itemsCol(), id || newId())
+  setDoc(ref, data).catch(fail)
+  return ref.id
+}
+
+// 删一项时一并删掉它的照片
+export function deleteItem(item: Item) {
+  deleteDoc(doc(itemsCol(), item.id)).catch(fail)
+  deletePhotos(item.photos.map((p) => p.id))
+}
+
+// 删收藏夹：一并删掉里面的东西和它们的照片
+export function deleteFolderItems(items: Item[], folderId: string) {
+  for (const i of items.filter((x) => x.folderId === folderId)) deleteItem(i)
 }
