@@ -1,5 +1,6 @@
 import type { DayLog, Habit, HabitKind, Logs } from '../types'
 import { addDays, addMonths, dow, mondayOf, monthStart } from './dates'
+import { graphemes } from './text'
 
 // 规则见 docs/2026-11-23-habits-design.md
 
@@ -61,7 +62,7 @@ export function describe(h: Habit) {
 // 用户自己输入的 emoji：取第一个 emoji，组合 emoji（比如 🏋️‍♀️、国旗、1️⃣）保持完整；没有 emoji 就不要
 export function firstEmoji(s: string) {
   const isEmoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u
-  return [...new Intl.Segmenter().segment(s)].map((x) => x.segment).find((g) => isEmoji.test(g)) ?? null
+  return graphemes(s).find((g) => isEmoji.test(g)) ?? null
 }
 
 // 换记录方式时换成那种方式的默认目标；点已经选中的不动，免得把目标重置掉

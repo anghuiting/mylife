@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { dow, fromISO, weekday } from '../lib/dates'
 import { MOODS } from '../lib/journal'
-import { average, dayMood, ENERGY, lastDays, sleepMinutes, sopStats, STRESS, symptomDays, waterHabit, weightChange } from '../lib/wellness'
+import { average, ENERGY, formatDuration, lastDays, moodsByDate, sleepMinutes, sopStats, STRESS, symptomDays, waterHabit, weightChange } from '../lib/wellness'
 import type { Entry, Habit, Logs, SopRun, WellDay, WellnessSettings } from '../types'
 import { card, chip, label } from '../ui'
 
 const COLOR = '#6f5fa3' // 每张图只有一组数据，用同一种颜色
 const md = (s: string) => `${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
-const hm = (m: number) => `${Math.floor(m / 60)} 小时 ${Math.round(m % 60)} 分`
+const hm = formatDuration
 
 function Panel({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -29,7 +29,8 @@ function Axis({ dates }: { dates: string[] }) {
 // 柱状图：点一根柱子（或鼠标移上去）在下面显示那天的数字
 function Bars({ dates, values, max, show, height = 'h-20', faded }: { dates: string[]; values: (number | null)[]; max: number; show: (v: number) => string; height?: string; faded?: (v: number) => boolean }) {
   const last = values.map((v, i) => (v !== null ? i : -1)).filter((i) => i >= 0).pop() ?? dates.length - 1
-  const [sel, setSel] = useState(last)
+  const [picked, setSel] = useState(last)
+  const sel = picked < values.length ? picked : last // 换了 7 / 30 天也不会指到不存在的那天
   const v = values[sel]
   return (
     <>
@@ -49,7 +50,8 @@ function Bars({ dates, values, max, show, height = 'h-20', faded }: { dates: str
 // 1–5 档（1 最好）画成圆点，好的在上面
 function Dots({ dates, values, names }: { dates: string[]; values: (number | null)[]; names: string[] }) {
   const last = values.map((v, i) => (v !== null ? i : -1)).filter((i) => i >= 0).pop() ?? dates.length - 1
-  const [sel, setSel] = useState(last)
+  const [picked, setSel] = useState(last)
+  const sel = picked < values.length ? picked : last
   const v = values[sel]
   return (
     <>
@@ -73,7 +75,8 @@ export default function WellnessTrends({ days, settings, runs, habits, logs, ent
   const dates = lastDays(today, n)
   const sleep = dates.map((d) => (days[d] ? sleepMinutes(days[d].sleep) : null))
   const avgSleep = average(sleep)
-  const moods = dates.map((d) => dayMood(d, days, entries))
+  const byDate = moodsByDate(days, entries)
+  const moods = dates.map((d) => byDate[d] ?? null)
   const moodCounts = MOODS.map((_, i) => moods.filter((m) => m === i + 1).length)
   const topMood = Math.max(...moodCounts) > 0 ? moodCounts.indexOf(Math.max(...moodCounts)) : -1
   const ex = dates.map((d) => days[d]?.exercise.reduce((s, e) => s + e.minutes, 0) ?? 0)
@@ -85,8 +88,10 @@ export default function WellnessTrends({ days, settings, runs, habits, logs, ent
   return (
     <>
       <div className="mt-3 flex gap-2">
-        {[7, 30].map((x) => <button key={x} className={chip(n === x) + ' px-3! py-1! text-sm'} onClick={() => setN(x)}>{x} 天</button>)}
+        {[7, 30].map((x) => <button key={x} aria-pressed={n === x} className={chip(n === x) + ' px-3! py-1! text-sm'} onClick={() => setN(x)}>{x} 天</button>)}
       </div>
+      {/* 换 7 / 30 天时下面的图重新开始，选中的那天回到最近一天 */}
+      <div key={n}>
 
       <Panel title="🌤️ 心情" right={topMood >= 0 && `${MOODS[topMood].emoji} ${MOODS[topMood].name}最多`}>
         {n === 7 ? (
@@ -162,13 +167,14 @@ export default function WellnessTrends({ days, settings, runs, habits, logs, ent
             return (
               <li key={s.id} className="flex gap-2">
                 <span>{s.emoji} {s.name}</span>
-                <span className="ml-auto text-muted tabular-nums">{r.unit === '次' ? `用了 ${r.done} 次` : `${r.done}/${r.total} ${r.unit}`}</span>
+                <span className="ml-auto text-muted tabular-nums">{r.unit === '次' ? `完成 ${r.done} 次` : r.total ? `${r.done}/${r.total} ${r.unit}` : r.unit === '周' ? '本周还没做' : r.unit === '月' ? '本月还没做' : '—'}</span>
               </li>
             )
           })}
         </ul>
       </Panel>
       <p className={label + ' mt-4 text-center normal-case tracking-normal'}>不是医疗建议，只是给自己看的记录</p>
+      </div>
     </>
   )
 }

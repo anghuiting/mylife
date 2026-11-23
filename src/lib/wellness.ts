@@ -1,5 +1,5 @@
 import type { Entry, Habit, Mood, Sop, SopRun, WellDay, WellnessSettings } from '../types'
-import { addDays, dow, mondayOf } from './dates'
+import { addDays, dow, mondayOf, toISO } from './dates'
 
 // 规则见 docs/2026-11-23-wellness-design.md；等级都是 1 = 最好 … 5 = 最差
 
@@ -56,22 +56,30 @@ export function toggleStep(sop: Sop, run: SopRun, stepId: string): SopRun {
   return { ...run, done, complete: sop.steps.length > 0 && sop.steps.every((s) => done.includes(s.id)) }
 }
 
+// 「需要时」清单这一天还没完成的那次（同一天开始了几次取最后一次）
+export function activeRun(runs: Record<string, SopRun> | undefined, date: string): [string, SopRun] | null {
+  const open = Object.entries(runs ?? {}).filter(([k, r]) => k.startsWith(date + '#') && !r.complete).sort((a, b) => b[1].at - a[1].at)
+  return open[0] ?? null
+}
+
 // 「需要时」清单最近的一次：[周期, 记录]
 export function latestRun(runs: Record<string, SopRun> | undefined): [string, SopRun] | null {
   const all = Object.entries(runs ?? {}).sort((a, b) => b[0].slice(0, 10).localeCompare(a[0].slice(0, 10)) || b[1].at - a[1].at)
   return all[0] ?? null
 }
 
-// 完成统计：每天 / 固定几天只算该出现的日子；每周 / 每月算已经过去的周、月（这一周 / 这个月完成了才算进去）；需要时算用了几次
+// 完成统计：只算清单建立以后的日子。每天 / 固定几天算该出现的日子（今天还没过完，完成了才算进去）；
+// 每周 / 每月算周、月（这一周 / 这个月完成了才算进去）；需要时算完成了几次
 export function sopStats(sop: Sop, runs: Record<string, SopRun>, dates: string[], today: string) {
   const f = sop.freq.type
-  const past = dates.filter((d) => d <= today)
+  const start = toISO(new Date(sop.createdAt))
+  const past = dates.filter((d) => d <= today && d >= start)
   if (f === 'ondemand') {
-    const n = Object.keys(runs).filter((k) => past.includes(k.slice(0, 10))).length
+    const n = Object.entries(runs).filter(([k, r]) => r.complete && past.includes(k.slice(0, 10))).length
     return { done: n, total: n, unit: '次' }
   }
   if (f === 'daily' || f === 'days') {
-    const due = past.filter((d) => showsOn(sop, d))
+    const due = past.filter((d) => showsOn(sop, d) && (d !== today || runs[d]?.complete))
     return { done: due.filter((d) => runs[d]?.complete).length, total: due.length, unit: '天' }
   }
   const keys = [...new Set(past.map((d) => periodKey(sop, d)!))]
@@ -88,6 +96,14 @@ export function dayMood(date: string, days: Record<string, WellDay>, entries: En
   return e?.mood ?? null
 }
 
+// 每天的心情一次算好（日记按心情筛选时用），规则同 dayMood
+export function moodsByDate(days: Record<string, WellDay>, entries: Entry[]) {
+  const out: Record<string, Mood> = {}
+  for (const e of [...entries].sort((a, b) => a.createdAt - b.createdAt)) if (e.mood) out[e.date] = e.mood
+  for (const [d, day] of Object.entries(days)) if (day.mood) out[d] = day.mood
+  return out
+}
+
 // 喝水用哪个习惯：先用设定的；没设就找名字带「水」的数量类习惯（暂停的不算）
 export function waterHabit(habits: Habit[], id: string | null) {
   const picked = id ? habits.find((h) => h.id === id) : undefined
@@ -97,6 +113,20 @@ export function waterHabit(habits: Habit[], id: string | null) {
 
 // 最近 n 天，从早到晚
 export const lastDays = (today: string, n: number) => Array.from({ length: n }, (_, i) => addDays(today, i - n + 1))
+
+// 分钟 → 「7 小时 30 分」；先四舍五入，不会出现 60 分
+export function formatDuration(m: number) {
+  const r = Math.round(m)
+  return `${Math.floor(r / 60)} 小时 ${r % 60} 分`
+}
+
+// 体重：逗号当小数点，保留一位小数；空的 → null；看不懂 → 'invalid'（不改原来的）
+export function parseWeight(s: string): number | null | 'invalid' {
+  const t = s.trim().replace(',', '.')
+  if (!t) return null
+  const n = Number(t)
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 'invalid'
+}
 
 export function average(nums: (number | null)[]) {
   const v = nums.filter((x): x is number => x !== null)
@@ -127,13 +157,29 @@ export const DEFAULT_WELLNESS: WellnessSettings = {
     { id: 'night', name: '睡前流程', emoji: '🌙', freq: { type: 'daily' }, time: '22:30', createdAt: 2, steps: steps('n', ['卸妆洁面', '精华', '面霜', '放下手机']) },
     { id: 'weekend', name: '周末自我照顾', emoji: '🛁', freq: { type: 'weekly' }, time: null, createdAt: 3, steps: steps('w', ['敷面膜', '剪指甲', '换床单']) },
   ],
-  exerciseKinds: '🚶走路 🏃跑步 🧘瑜伽 🏋️健身 🏊游泳 🚴骑车 🏸球类 💃跳舞 🤸拉伸 📦其他'.split(' ').map((x) => {
-    const [emoji, ...rest] = [...new Intl.Segmenter().segment(x)].map((g) => g.segment)
-    return { emoji, name: rest.join('') }
-  }),
+  exerciseKinds: [
+    { emoji: '🚶', name: '走路' }, { emoji: '🏃', name: '跑步' }, { emoji: '🧘', name: '瑜伽' }, { emoji: '🏋️', name: '健身' }, { emoji: '🏊', name: '游泳' },
+    { emoji: '🚴', name: '骑车' }, { emoji: '🏸', name: '球类' }, { emoji: '💃', name: '跳舞' }, { emoji: '🤸', name: '拉伸' }, { emoji: '📦', name: '其他' },
+  ],
   symptoms: ['头痛', '感冒', '胃不舒服', '生理期', '过敏', '腰酸背痛', '失眠'],
   waterHabitId: null,
 }
+
+// 网页内容先显示刚写的（还没从 Firestore 读回来），读回来一样了就拿掉；比较时不管字段顺序
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  return Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((k) => sameValue(x[k], y[k]))
+}
+
+export function reconcile<T>(pending: Record<string, T>, stored: Record<string, T>) {
+  return Object.fromEntries(Object.entries(pending).filter(([k, v]) => !sameValue(stored[k], v)))
+}
+
+// 服务器确认设置还没建过：把默认值存一次，以后没网打开也能从本机读到
+export const shouldWriteDefaults = (snap: { exists: boolean; fromCache: boolean }) => !snap.exists && !snap.fromCache
 
 // 设置要等服务器确认才用默认值（新设备上没网时不会把原来的清单覆盖掉）
 export function wellnessLoaded(snap: { exists: boolean; fromCache: boolean; data?: Partial<WellnessSettings> }): WellnessSettings | null {

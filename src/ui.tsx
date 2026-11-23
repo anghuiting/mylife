@@ -1,6 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Component, useEffect, useState, type ReactNode } from 'react'
 import { todayISO, watchToday } from './lib/dates'
 import { firstEmoji } from './lib/habits'
+import { graphemes } from './lib/text'
+
+export { graphemes }
 
 export const card = 'rounded-3xl bg-paper shadow-soft'
 // 输入框字号至少 16px，否则 iPhone 会自动放大页面
@@ -93,9 +96,27 @@ export function EmojiInput({ value, onChange }: { value: string; onChange: (e: s
       className="size-14 shrink-0 rounded-full bg-lav-soft text-center text-2xl outline-none"
       value={value}
       onChange={(e) => {
-        const all = [...new Intl.Segmenter().segment(e.target.value)].map((g) => g.segment).filter((g) => firstEmoji(g))
+        const all = graphemes(e.target.value).filter((g) => firstEmoji(g))
         if (all.length) onChange(all[all.length - 1])
       }}
     />
   )
+}
+
+// 页面出错时不白屏：显示一句话和重新载入按钮（数据都在 Firestore 里，重新载入不会丢）
+export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="pt-24 text-center">
+        <p className="font-serif text-2xl">出了点问题</p>
+        <p className="mt-2 text-sm text-muted">已经记下的内容不会丢</p>
+        <button className={btn + ' mt-6'} onClick={() => location.reload()}>重新载入</button>
+      </div>
+    )
+  }
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry, Habit, Sop, SopRun, WellDay } from '../types'
 import {
-  blankDay, dayMood, latestRun, periodKey, sleepMinutes, sopStats, symptomDays, todaySops, toggleStep, waterHabit, weightChange, wellnessLoaded, lastDays, average,
+  activeRun, blankDay, dayMood, formatDuration, latestRun, moodsByDate, parseWeight, periodKey, reconcile, sameValue, shouldWriteDefaults, sleepMinutes, sopStats,
+  symptomDays, todaySops, toggleStep, waterHabit, weightChange, wellnessLoaded, lastDays, average,
 } from './wellness'
 
 const T = '2026-11-23' // 周一
@@ -55,14 +56,15 @@ describe('SOP 周期', () => {
     const dates = lastDays(T, 7) // 11-17 … 11-23
     const daily = sop('d', { steps: [{ id: 'a', text: 'A' }, { id: 'new', text: '后来加的' }] })
     const runs = { '2026-11-17': run(['a'], true), '2026-11-18': run(['a'], true), '2026-11-20': run(['a']) }
-    expect(sopStats(daily, runs, dates, T)).toEqual({ done: 2, total: 7, unit: '天' })
+    expect(sopStats(daily, runs, dates, T)).toEqual({ done: 2, total: 6, unit: '天' }) // 今天还没过完、没完成，不算
     const mwf = sop('m', { freq: { type: 'days', days: [1, 3, 5] } })
-    expect(sopStats(mwf, { '2026-11-18': run([], true) }, dates, T)).toEqual({ done: 1, total: 3, unit: '天' })
+    expect(sopStats(mwf, { '2026-11-18': run([], true) }, dates, T)).toEqual({ done: 1, total: 2, unit: '天' })
+    expect(sopStats(mwf, { '2026-11-18': run([], true), [T]: run([], true) }, dates, T)).toEqual({ done: 2, total: 3, unit: '天' })
     const weekly = sop('w', { freq: { type: 'weekly' } })
     expect(sopStats(weekly, { 'W2026-11-16': run([], true) }, lastDays(T, 14), T)).toEqual({ done: 1, total: 2, unit: '周' })
     expect(sopStats(weekly, { 'W2026-11-16': run([], true), 'W2026-11-23': run([], true) }, lastDays(T, 14), T)).toEqual({ done: 2, total: 3, unit: '周' })
     const pack = sop('p', { freq: { type: 'ondemand' } })
-    expect(sopStats(pack, { '2026-11-20#x': run([]), '2026-10-01#y': run([]) }, dates, T)).toEqual({ done: 1, total: 1, unit: '次' })
+    expect(sopStats(pack, { '2026-11-20#x': run([], true), '2026-11-21#z': run([]), '2026-10-01#y': run([], true) }, dates, T)).toEqual({ done: 1, total: 1, unit: '次' })
   })
 })
 
@@ -102,5 +104,54 @@ describe('趋势', () => {
   it('设置要等服务器确认才用默认值', () => {
     expect(wellnessLoaded({ exists: false, fromCache: true })).toBe(null)
     expect(wellnessLoaded({ exists: false, fromCache: false })?.sops.map((s) => s.name)).toEqual(['早晨流程', '睡前流程', '周末自我照顾'])
+  })
+})
+
+describe('审查发现的问题', () => {
+  it('清单建立以前的日子不算；每月一次在 7 天里也能算', () => {
+    const created = new Date(2026, 10, 22, 9).getTime() // 11-22 建的
+    expect(sopStats(sop('d', { createdAt: created }), { '2026-11-22': run([], true) }, lastDays(T, 7), T)).toEqual({ done: 1, total: 1, unit: '天' })
+    const monthly = sop('m', { freq: { type: 'monthly' } })
+    expect(sopStats(monthly, { 'M2026-10': run([], true) }, lastDays(T, 30), T)).toEqual({ done: 1, total: 1, unit: '月' })
+    expect(sopStats(monthly, {}, lastDays(T, 7), T)).toEqual({ done: 0, total: 0, unit: '月' })
+  })
+  it('比较内容时不管字段顺序（Firestore 读回来的顺序可能不一样）', () => {
+    expect(sameValue({ a: 1, b: { c: [1, 2] } }, { b: { c: [1, 2] }, a: 1 })).toBe(true)
+    expect(sameValue({ a: 1 }, { a: 2 })).toBe(false)
+    expect(sameValue([1, 2], [2, 1])).toBe(false)
+  })
+  it('刚写的内容先盖在读回来的数据上，读回来一样了就拿掉', () => {
+    const stored = { [T]: day({ note: '旧' }) }
+    expect(reconcile({ [T]: day({ note: '新' }) }, stored)).toEqual({ [T]: day({ note: '新' }) })
+    expect(reconcile({ [T]: day({ note: '旧' }) }, stored)).toEqual({})
+  })
+  it('服务器确认设置还没建过，就把默认值存一次', () => {
+    expect(shouldWriteDefaults({ exists: false, fromCache: false })).toBe(true)
+    expect(shouldWriteDefaults({ exists: false, fromCache: true })).toBe(false)
+    expect(shouldWriteDefaults({ exists: true, fromCache: false })).toBe(false)
+    expect(wellnessLoaded({ exists: true, fromCache: true, data: { symptoms: ['牙痛'] } })?.symptoms).toEqual(['牙痛'])
+  })
+  it('时长显示不会出现 60 分', () => {
+    expect(formatDuration(479.6)).toBe('8 小时 0 分')
+    expect(formatDuration(450)).toBe('7 小时 30 分')
+  })
+  it('「需要时」清单：只显示这一天还没完成的那次', () => {
+    const runs = { '2026-11-20#a': run([]), '2026-11-23#b': run(['a'], true), '2026-11-23#c': { done: [], complete: false, at: 5 } }
+    expect(activeRun(runs, T)?.[0]).toBe('2026-11-23#c')
+    expect(activeRun(runs, '2026-11-20')?.[0]).toBe('2026-11-20#a')
+    expect(activeRun(runs, '2026-11-21')).toBe(null)
+  })
+  it('体重：逗号当小数点；看不懂就不改原来的', () => {
+    expect(parseWeight('52,4')).toBe(52.4)
+    expect(parseWeight(' 52.45 ')).toBe(52.5)
+    expect(parseWeight('')).toBe(null)
+    expect(parseWeight('abc')).toBe('invalid')
+    expect(parseWeight('0')).toBe('invalid')
+  })
+  it('每天的心情一次算好（日记筛选用），和 dayMood 一样', () => {
+    const en = (p: Partial<Entry>): Entry => ({ id: 'e', type: 'diary', date: T, mood: null, title: '', body: '', items: [], photos: [], tags: [], place: '', createdAt: 0, updatedAt: 0, ...p })
+    const entries = [en({ date: '2026-11-22', mood: 3, createdAt: 2 }), en({ date: '2026-11-22', mood: 2, createdAt: 1 }), en({ date: '2026-11-21', mood: 5 })]
+    const m = moodsByDate({ [T]: day({ mood: 4 }), '2026-11-21': day({ mood: 1 }) }, entries)
+    expect(m).toEqual({ [T]: 4, '2026-11-22': 3, '2026-11-21': 1 })
   })
 })

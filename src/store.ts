@@ -2,8 +2,8 @@ import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromC
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
-import { loadedSettings } from './lib/finance'
-import { wellnessLoaded } from './lib/wellness'
+import { DEFAULT_FINANCE, loadedSettings } from './lib/finance'
+import { DEFAULT_WELLNESS, shouldWriteDefaults, wellnessLoaded } from './lib/wellness'
 import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
 import type { Bill, Category, DayLog, Entry, FinanceSettings, Goal, Habit, Logs, SopRun, Task, Tx, WellDay, WellnessSettings } from './types'
@@ -199,7 +199,10 @@ export function useFinanceSettings() {
         financeDoc(),
         { includeMetadataChanges: true },
         (d) => {
-          const loaded = loadedSettings({ exists: d.exists(), fromCache: d.metadata.fromCache, data: d.data() as Partial<FinanceSettings> | undefined })
+          const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
+          // 服务器确认还没建过：存一次默认值，以后没网打开也能从本机读到
+          if (shouldWriteDefaults(snap)) setDoc(financeDoc(), DEFAULT_FINANCE).catch(fail)
+          const loaded = loadedSettings({ ...snap, data: d.data() as Partial<FinanceSettings> | undefined })
           if (loaded) setS(loaded)
         },
         fail,
@@ -380,7 +383,9 @@ export function useWellnessSettings() {
         wellnessDoc(),
         { includeMetadataChanges: true },
         (d) => {
-          const loaded = wellnessLoaded({ exists: d.exists(), fromCache: d.metadata.fromCache, data: d.data() as Partial<WellnessSettings> | undefined })
+          const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
+          if (shouldWriteDefaults(snap)) setDoc(wellnessDoc(), DEFAULT_WELLNESS).catch(fail)
+          const loaded = wellnessLoaded({ ...snap, data: d.data() as Partial<WellnessSettings> | undefined })
           if (loaded) setS(loaded)
         },
         fail,

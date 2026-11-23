@@ -1,5 +1,6 @@
 import type { Account, Bill, Budget, Currency, FinanceSettings, Goal, Tx } from '../types'
 import { addDays, daysInMonth, fromISO, shiftMonth } from './dates'
+import { graphemes } from './text'
 
 // 规则见 docs/2026-11-23-finance-design.md；金额都是「分」的整数
 
@@ -64,7 +65,7 @@ const DAILY = (id: string, name: string, emoji: string): Account => ({ id, name,
 // '🍜餐饮 🛒买菜' → [{ emoji: '🍜', name: '餐饮' }, …]：每项第一个字是 emoji
 const cats = (list: string) =>
   list.split(' ').map((x) => {
-    const [emoji, ...rest] = [...new Intl.Segmenter().segment(x)].map((g) => g.segment)
+    const [emoji, ...rest] = graphemes(x)
     return { emoji, name: rest.join('') }
   })
 

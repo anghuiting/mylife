@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { firstEmoji, switchKind } from '../lib/habits'
+import { graphemes } from '../lib/text'
 import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
 import { btn, chip, input, label, Sheet } from '../ui'
 
 // 按字（grapheme）拆开，组合 emoji（比如 🏋️）不会被拆坏
-const split = (s: string) => [...new Intl.Segmenter().segment(s)].map((x) => x.segment)
+const split = graphemes
 
 const EMOJI: [string, string[]][] = [
   ['健康', split('💧🏃🏋️🧘🚶🥗🍎😴🦷💊🚴🏊🥛🚭⚖️🤸')],

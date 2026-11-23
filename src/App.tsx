@@ -8,7 +8,7 @@ import Login from './pages/Login'
 import Wellness from './pages/Wellness'
 import Tasks from './pages/Tasks'
 import { exportData, exportJournalPhotos } from './store'
-import { Sheet } from './ui'
+import { ErrorBoundary, Sheet } from './ui'
 
 function NavButton({ icon, name, active, onClick }: { icon: ReactNode; name: string; active?: boolean; onClick?: () => void }) {
   return (
@@ -62,7 +62,7 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-40">
-      {mod === 'tasks' ? <Tasks /> : mod === 'habits' ? <Habits /> : mod === 'finance' ? <Finance /> : mod === 'journal' ? <Journal /> : <Wellness />}
+      <ErrorBoundary key={mod}>{mod === 'tasks' ? <Tasks /> : mod === 'habits' ? <Habits /> : mod === 'finance' ? <Finance /> : mod === 'journal' ? <Journal /> : <Wellness />}</ErrorBoundary>
       {/* 底部导航：只放已经做好的模块，每做完一个加一个 */}
       <nav className="fixed inset-x-0 bottom-0 flex justify-center gap-2.5 bg-cream/90 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur">
         <NavButton icon={TaskIcon} name="任务" active={mod === 'tasks'} onClick={() => go('tasks')} />

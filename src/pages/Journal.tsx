@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { dateLabel, fromISO, weekday } from '../lib/dates'
 import { MOODS, onThisDay, photoBytes, searchEntries, tagSuggestions, TYPES } from '../lib/journal'
-import { dayMood } from '../lib/wellness'
+import { moodsByDate } from '../lib/wellness'
 import { deleteEntry, useEntries, useWellDays } from '../store'
 import type { Entry, Mood } from '../types'
 import { btn, card, chip, label, Sheet, useToday } from '../ui'
@@ -99,7 +99,8 @@ export default function Journal() {
   const [shown, setShown] = useState(3) // 先显示最近 3 个月，照片小图不用一次全部下载
 
   if (!entries || !days) return <p className="pt-24 text-center text-muted">载入中…</p>
-  const moodOf = (d: string) => dayMood(d, days, entries)
+  const byDate = moodsByDate(days, entries) // 每天的心情一次算好，筛选时不用每篇都重算
+  const moodOf = (d: string) => byDate[d] ?? null
   const otd = onThisDay(entries, today)
   const searching = !!text.trim() || mood !== null || tag !== null
   const list = searchEntries(entries, { text, mood, tag }, moodOf)
