@@ -304,6 +304,7 @@ export function deletePhotos(ids: string[]) {
 export function useThumb(id: string) {
   const [src, setSrc] = useState(thumbCache.get(id) ?? null)
   useEffect(() => {
+    if (!id) return
     if (thumbCache.has(id)) return setSrc(thumbCache.get(id)!)
     let live = true
     getDoc(doc(thumbsCol(), id))

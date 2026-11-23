@@ -3,9 +3,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
 import Finance from './pages/Finance'
 import Habits from './pages/Habits'
+import Journal, { PhotoUsage } from './pages/Journal'
 import Login from './pages/Login'
 import Tasks from './pages/Tasks'
-import { exportData } from './store'
+import { exportData, exportJournalPhotos } from './store'
 import { Sheet } from './ui'
 
 function NavButton({ icon, name, active, onClick }: { icon: ReactNode; name: string; active?: boolean; onClick?: () => void }) {
@@ -21,10 +22,11 @@ const svg = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke:
 const TaskIcon = <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
 const HabitIcon = <svg {...svg}><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /><circle cx="12" cy="12" r="3" /></svg>
 const FinanceIcon = <svg {...svg}><circle cx="12" cy="12" r="8.5" /><path d="M14.5 9.5h-4a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3h-4M12 7.5V9M12 15v1.5" /></svg>
+const JournalIcon = <svg {...svg}><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg>
 const MoreIcon = <svg {...svg} fill="currentColor" stroke="none">{[6, 12, 18].flatMap((x) => [6, 12, 18].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}</svg>
 
-type Module = 'tasks' | 'habits' | 'finance'
-const MODULES: Module[] = ['tasks', 'habits', 'finance']
+type Module = 'tasks' | 'habits' | 'finance' | 'journal'
+const MODULES: Module[] = ['tasks', 'habits', 'finance', 'journal']
 
 // 记住上次停在哪个模块；浏览器不让存就算了，默认任务
 const MODULE_KEY = 'mylife.module'
@@ -57,12 +59,13 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-40">
-      {mod === 'tasks' ? <Tasks /> : mod === 'habits' ? <Habits /> : <Finance />}
+      {mod === 'tasks' ? <Tasks /> : mod === 'habits' ? <Habits /> : mod === 'finance' ? <Finance /> : <Journal />}
       {/* 底部导航：只放已经做好的模块，每做完一个加一个 */}
-      <nav className="fixed inset-x-0 bottom-0 flex justify-center gap-6 bg-cream/90 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur">
+      <nav className="fixed inset-x-0 bottom-0 flex justify-center gap-4 bg-cream/90 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur">
         <NavButton icon={TaskIcon} name="任务" active={mod === 'tasks'} onClick={() => go('tasks')} />
         <NavButton icon={HabitIcon} name="习惯" active={mod === 'habits'} onClick={() => go('habits')} />
         <NavButton icon={FinanceIcon} name="记账" active={mod === 'finance'} onClick={() => go('finance')} />
+        <NavButton icon={JournalIcon} name="日记" active={mod === 'journal'} onClick={() => go('journal')} />
         <NavButton icon={MoreIcon} name="更多" onClick={() => setMore(true)} />
       </nav>
       {more && (
@@ -70,6 +73,8 @@ export default function App() {
           <p className="mb-4 text-sm text-muted">已登录：{user.email}</p>
           <div className="space-y-3">
             <button className="block" onClick={exportData}>导出数据（备份成文件）</button>
+            <button className="block" onClick={exportJournalPhotos}>导出日记照片（单独一个文件，比较大）</button>
+            <PhotoUsage />
             <button className="block" onClick={() => signOut(auth)}>退出登录</button>
           </div>
         </Sheet>
