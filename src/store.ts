@@ -1,17 +1,21 @@
-import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, type CollectionReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
 import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
-import type { Category, DayLog, Habit, Logs, Task } from './types'
+import type { Bill, Category, DayLog, FinanceSettings, Goal, Habit, Logs, Task, Tx } from './types'
 
-// 数据结构：users/{uid}/tasks/{taskId}，users/{uid}/habits/{habitId}，users/{uid}/habitLogs/{habitId}_{YYYY}，users/{uid}/meta/settings
+// 数据结构见 README：tasks、habits、habitLogs、finance（每月一份）、bills、savings、meta/settings、meta/finance
 const uid = () => auth.currentUser!.uid
 const tasksCol = () => collection(db, 'users', uid(), 'tasks')
 const settingsDoc = () => doc(db, 'users', uid(), 'meta', 'settings')
 const habitsCol = () => collection(db, 'users', uid(), 'habits')
 const habitLogsCol = () => collection(db, 'users', uid(), 'habitLogs')
+const financeCol = () => collection(db, 'users', uid(), 'finance')
+const financeDoc = () => doc(db, 'users', uid(), 'meta', 'finance')
+const billsCol = () => collection(db, 'users', uid(), 'bills')
+const savingsCol = () => collection(db, 'users', uid(), 'savings')
 
 // 写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步
 const fail = (e: Error) => alert('保存失败：' + e.message)
@@ -74,13 +78,21 @@ export function reopenTask(t: Task) {
 }
 
 export async function exportData() {
-  const [tasks, settings, habits, habitLogs] = await Promise.all([getDocs(tasksCol()), getDoc(settingsDoc()), getDocs(habitsCol()), getDocs(habitLogsCol())])
+  const [tasks, settings, habits, habitLogs, finance, financeSettings, bills, savings] = await Promise.all([
+    getDocs(tasksCol()), getDoc(settingsDoc()), getDocs(habitsCol()), getDocs(habitLogsCol()),
+    getDocs(financeCol()), getDoc(financeDoc()), getDocs(billsCol()), getDocs(savingsCol()),
+  ])
+  const all = (s: typeof tasks) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
   const data = {
     exportedAt: new Date().toISOString(),
-    tasks: tasks.docs.map((d) => ({ id: d.id, ...d.data() })),
-    habits: habits.docs.map((d) => ({ id: d.id, ...d.data() })),
-    habitLogs: habitLogs.docs.map((d) => ({ id: d.id, ...d.data() })),
+    tasks: all(tasks),
+    habits: all(habits),
+    habitLogs: all(habitLogs),
+    finance: all(finance),
+    bills: all(bills),
+    savings: all(savings),
     settings: settings.data() ?? null,
+    financeSettings: financeSettings.data() ?? null,
   }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
@@ -152,3 +164,81 @@ export const pauseHabit = (h: Habit, from: string) => updateHabit(h.id, { pauses
 
 export const resumeHabit = (h: Habit, today: string) =>
   updateHabit(h.id, { pauses: h.pauses.map((p) => (p.to === null ? { ...p, to: today } : p)) })
+
+// ---------- 记账 ----------
+
+export const newId = () => doc(billsCol()).id
+
+const DAILY = (id: string, name: string, emoji: string) => ({ id, name, emoji, kind: 'daily' as const, opening: 0, archived: false })
+// '🍜餐饮 🛒买菜' → [{ emoji: '🍜', name: '餐饮' }, …]：每项第一个字是 emoji
+const cats = (list: string) =>
+  list.split(' ').map((x) => {
+    const [emoji, ...rest] = [...new Intl.Segmenter().segment(x)].map((g) => g.segment)
+    return { emoji, name: rest.join('') }
+  })
+
+export const DEFAULT_FINANCE: FinanceSettings = {
+  accounts: [DAILY('cash', '现金', '💵'), DAILY('bank', '银行卡', '💳'), DAILY('tng', "Touch 'n Go", '📱')],
+  expenseCats: cats('🍜餐饮 🛒买菜 🚗交通 🛍️购物 🏠居住 💡水电网 🎬娱乐 💊医疗 📚学习 📦其他'),
+  incomeCats: cats('💼工资 🎁奖金 💻副业 🏦利息 📦其他'),
+  budget: { total: null, byCategory: {} },
+  lastRates: {},
+}
+
+export function useFinanceSettings() {
+  const [s, setS] = useState(DEFAULT_FINANCE)
+  useEffect(() => onSnapshot(financeDoc(), (d) => setS({ ...DEFAULT_FINANCE, ...(d.data() as Partial<FinanceSettings> | undefined) }), fail), [])
+  return s
+}
+
+// 只替换传进来的那几项（整项替换，不是合并，删掉的分类预算才不会留下来）
+export const saveFinanceSettings = (p: Partial<FinanceSettings>) => setDoc(financeDoc(), p, { mergeFields: Object.keys(p) }).catch(fail)
+
+// 每个月的账存成一份：users/{uid}/finance/{YYYY-MM}，txs 里一笔一项
+export function useTxs() {
+  const [txs, setTxs] = useState<Tx[] | null>(null)
+  useEffect(
+    () =>
+      onSnapshot(
+        financeCol(),
+        (s) => setTxs(s.docs.flatMap((d) => Object.entries((d.data().txs ?? {}) as Record<string, Omit<Tx, 'id'>>).map(([id, t]) => ({ ...t, id })))),
+        fail,
+      ),
+    [],
+  )
+  return txs
+}
+
+// 新的一笔 id 为空；改一笔是整条替换。改了日期跨月时，从原来那个月删掉
+export function saveTx(tx: Tx, prev?: Tx) {
+  const id = tx.id || newId()
+  const { id: _, ...data } = tx
+  const month = tx.date.slice(0, 7)
+  setDoc(doc(financeCol(), month), { month, txs: { [id]: data } }, { mergeFields: ['month', new FieldPath('txs', id)] }).catch(fail)
+  if (prev && prev.date.slice(0, 7) !== month) deleteTx(prev)
+  return id
+}
+
+export const deleteTx = (tx: Tx) => updateDoc(doc(financeCol(), tx.date.slice(0, 7)), new FieldPath('txs', tx.id), deleteField()).catch(fail)
+
+function useDocs<T extends { createdAt: number }>(col: () => CollectionReference) {
+  const [items, setItems] = useState<T[] | null>(null)
+  useEffect(
+    () => onSnapshot(col(), (s) => setItems(s.docs.map((d) => ({ ...d.data(), id: d.id }) as unknown as T).sort((a, b) => a.createdAt - b.createdAt)), fail),
+    [col],
+  )
+  return items
+}
+
+function saveDoc<T extends { id: string }>(col: () => CollectionReference, item: T) {
+  const { id, ...data } = item
+  setDoc(doc(col(), id || newId()), data).catch(fail)
+}
+
+export const useBills = () => useDocs<Bill>(billsCol)
+export const saveBill = (b: Bill) => saveDoc(billsCol, b)
+export const deleteBill = (id: string) => deleteDoc(doc(billsCol(), id)).catch(fail)
+
+export const useGoals = () => useDocs<Goal>(savingsCol)
+export const saveGoal = (g: Goal) => saveDoc(savingsCol, g)
+export const deleteGoal = (id: string) => deleteDoc(doc(savingsCol(), id)).catch(fail)
