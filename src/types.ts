@@ -99,3 +99,24 @@ export type Goal = {
   moves: { date: string; amount: number; note: string }[] // 存入为正，取出为负
   createdAt: number
 }
+
+export type JournalType = 'diary' | 'note' | 'gratitude' | 'reflection'
+
+export type Mood = 1 | 2 | 3 | 4 | 5 // 1 = ✨ 很好 … 5 = ☔️ 很差
+
+export type JournalPhoto = { id: string; bytes: number } // bytes 是大图大小，用来估算空间
+
+export type Entry = {
+  id: string
+  type: JournalType
+  date: string
+  mood: Mood | null
+  title: string
+  body: string
+  items: string[] // 感恩类的 3 行
+  photos: JournalPhoto[]
+  tags: string[]
+  place: string
+  createdAt: number
+  updatedAt: number
+}
