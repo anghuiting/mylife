@@ -5,9 +5,9 @@ import { todayISO } from './lib/dates'
 import { loadedSettings } from './lib/finance'
 import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
-import type { Bill, Category, DayLog, FinanceSettings, Goal, Habit, Logs, Task, Tx } from './types'
+import type { Bill, Category, DayLog, Entry, FinanceSettings, Goal, Habit, Logs, Task, Tx } from './types'
 
-// 数据结构见 README：tasks、habits、habitLogs、finance（每月一份）、bills、savings、meta/settings、meta/finance
+// 数据结构见 README：tasks、habits、habitLogs、finance / journal（每月一份）、bills、savings、journalPhotos / journalThumbs、meta/settings、meta/finance
 const uid = () => auth.currentUser!.uid
 const tasksCol = () => collection(db, 'users', uid(), 'tasks')
 const settingsDoc = () => doc(db, 'users', uid(), 'meta', 'settings')
@@ -17,6 +17,9 @@ const financeCol = () => collection(db, 'users', uid(), 'finance')
 const financeDoc = () => doc(db, 'users', uid(), 'meta', 'finance')
 const billsCol = () => collection(db, 'users', uid(), 'bills')
 const savingsCol = () => collection(db, 'users', uid(), 'savings')
+const journalCol = () => collection(db, 'users', uid(), 'journal')
+const photosCol = () => collection(db, 'users', uid(), 'journalPhotos')
+const thumbsCol = () => collection(db, 'users', uid(), 'journalThumbs')
 
 // 写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步
 const fail = (e: Error) => alert('保存失败：' + e.message)
@@ -79,9 +82,9 @@ export function reopenTask(t: Task) {
 }
 
 export async function exportData() {
-  const [tasks, settings, habits, habitLogs, finance, financeSettings, bills, savings] = await Promise.all([
+  const [tasks, settings, habits, habitLogs, finance, financeSettings, bills, savings, journal] = await Promise.all([
     getDocs(tasksCol()), getDoc(settingsDoc()), getDocs(habitsCol()), getDocs(habitLogsCol()),
-    getDocs(financeCol()), getDoc(financeDoc()), getDocs(billsCol()), getDocs(savingsCol()),
+    getDocs(financeCol()), getDoc(financeDoc()), getDocs(billsCol()), getDocs(savingsCol()), getDocs(journalCol()),
   ])
   const all = (s: typeof tasks) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
   const data = {
@@ -92,12 +95,17 @@ export async function exportData() {
     finance: all(finance),
     bills: all(bills),
     savings: all(savings),
+    journal: all(journal),
     settings: settings.data() ?? null,
     financeSettings: financeSettings.data() ?? null,
   }
+  download(data, `mylife-${todayISO()}.json`)
+}
+
+function download(data: unknown, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-  a.download = `mylife-${todayISO()}.json`
+  a.download = name
   a.click()
 }
 
@@ -207,22 +215,25 @@ export function useTxs() {
   return txs
 }
 
-// 新的一笔 id 为空；改一笔是整条替换。改了日期跨月时，写进新月份和从旧月份删掉一起保存，不会只成功一半
-export function saveTx(tx: Tx, prev?: Tx) {
-  const id = tx.id || newId()
-  const { id: _, ...data } = tx
-  const month = tx.date.slice(0, 7)
-  const ref = doc(financeCol(), month)
-  const value = { month, txs: { [id]: data } }
-  const fields = { mergeFields: ['month', new FieldPath('txs', id)] }
+// 每月一份的文档（记账、日记）里存一项：新的 id 为空；改一项是整条替换。
+// 改了日期跨月时，写进新月份和从旧月份删掉一起保存，不会只成功一半
+function saveInMonth<T extends { id: string; date: string }>(col: () => CollectionReference, field: string, item: T, prev?: T) {
+  const id = item.id || newId()
+  const { id: _, ...data } = item
+  const month = item.date.slice(0, 7)
+  const ref = doc(col(), month)
+  const value = { month, [field]: { [id]: data } }
+  const fields = { mergeFields: ['month', new FieldPath(field, id)] }
   if (prev && prev.date.slice(0, 7) !== month) {
     const batch = writeBatch(db)
     batch.set(ref, value, fields)
-    batch.update(doc(financeCol(), prev.date.slice(0, 7)), new FieldPath('txs', prev.id), deleteField())
+    batch.update(doc(col(), prev.date.slice(0, 7)), new FieldPath(field, prev.id), deleteField())
     batch.commit().catch(fail)
   } else setDoc(ref, value, fields).catch(fail)
   return id
 }
+
+export const saveTx = (tx: Tx, prev?: Tx) => saveInMonth(financeCol, 'txs', tx, prev)
 
 export const deleteTx = (tx: Tx) => updateDoc(doc(financeCol(), tx.date.slice(0, 7)), new FieldPath('txs', tx.id), deleteField()).catch(fail)
 
@@ -247,3 +258,76 @@ export const deleteBill = (id: string) => deleteDoc(doc(billsCol(), id)).catch(f
 export const useGoals = () => useDocs<Goal>(savingsCol)
 export const saveGoal = (g: Goal) => saveDoc(savingsCol, g)
 export const deleteGoal = (id: string) => deleteDoc(doc(savingsCol(), id)).catch(fail)
+
+// ---------- 日记 ----------
+
+// 每个月一份：users/{uid}/journal/{YYYY-MM}，entries 里一篇一项
+export function useEntries() {
+  const [entries, setEntries] = useState<Entry[] | null>(null)
+  useEffect(
+    () =>
+      onSnapshot(
+        journalCol(),
+        (s) => setEntries(s.docs.flatMap((d) => Object.entries((d.data().entries ?? {}) as Record<string, Omit<Entry, 'id'>>).map(([id, e]) => ({ ...e, id })))),
+        fail,
+      ),
+    [],
+  )
+  return entries
+}
+
+export const saveEntry = (e: Entry, prev?: Entry) => saveInMonth(journalCol, 'entries', e, prev)
+
+// 删一篇时一并删掉它的照片
+export function deleteEntry(e: Entry) {
+  updateDoc(doc(journalCol(), e.date.slice(0, 7)), new FieldPath('entries', e.id), deleteField()).catch(fail)
+  deletePhotos(e.photos.map((p) => p.id))
+}
+
+// 照片：大图 journalPhotos/{id}，小图 journalThumbs/{id}；列表只读小图
+const thumbCache = new Map<string, string>()
+
+export function savePhoto(id: string, full: string, thumb: string) {
+  thumbCache.set(id, thumb)
+  setDoc(doc(photosCol(), id), { data: full }).catch(fail)
+  setDoc(doc(thumbsCol(), id), { data: thumb }).catch(fail)
+}
+
+export function deletePhotos(ids: string[]) {
+  for (const id of ids) {
+    thumbCache.delete(id)
+    deleteDoc(doc(photosCol(), id)).catch(fail)
+    deleteDoc(doc(thumbsCol(), id)).catch(fail)
+  }
+}
+
+export function useThumb(id: string) {
+  const [src, setSrc] = useState(thumbCache.get(id) ?? null)
+  useEffect(() => {
+    if (thumbCache.has(id)) return setSrc(thumbCache.get(id)!)
+    let live = true
+    getDoc(doc(thumbsCol(), id))
+      .then((d) => {
+        const v = d.data()?.data as string | undefined
+        if (!v) return
+        thumbCache.set(id, v)
+        if (live) setSrc(v)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [id])
+  return src
+}
+
+export const getPhoto = (id: string) =>
+  getDoc(doc(photosCol(), id))
+    .then((d) => (d.data()?.data as string | undefined) ?? null)
+    .catch(() => null)
+
+// 照片单独导出成一个文件（比较大）：{ 照片 id: 图片数据 }
+export async function exportJournalPhotos() {
+  const s = await getDocs(photosCol())
+  download(Object.fromEntries(s.docs.map((d) => [d.id, d.data().data])), `mylife-photos-${todayISO()}.json`)
+}
