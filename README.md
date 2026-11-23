@@ -2,7 +2,7 @@
 
 个人生活管理 App，做成 PWA：手机上添加到主屏幕后像普通 App 一样用，电脑上直接用浏览器打开。
 
-目前完成的模块：**任务**。
+目前完成的模块：**任务**、**习惯**。
 
 ## 用到的东西
 
@@ -22,7 +22,7 @@
 
 ## 备份数据
 
-App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务和分类。
+App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务、习惯、习惯记录和分类。
 
 ## 修改代码
 
@@ -31,7 +31,7 @@ App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面�
 ```bash
 npm install     # 安装依赖
 npm run dev     # 本地运行，浏览器打开显示的网址
-npm test        # 跑测试（日期计算、重复任务、视图分组）
+npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计）
 ```
 
 推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
@@ -42,7 +42,7 @@ npm test        # 跑测试（日期计算、重复任务、视图分组）
 |---|---|
 | `src/firebase.ts` | Firebase 项目配置 |
 | `src/store.ts` | 所有数据读写 |
-| `src/lib/` | 日期、重复任务、视图分组的计算（都有测试） |
+| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）的计算（都有测试） |
 | `src/pages/` | 页面 |
 | `src/ui.tsx` | 共用的样式和弹出面板 |
 | `firestore.rules` | 数据权限规则：每个人只能读写自己的数据。这个文件只是留底，实际生效的是贴在 Firebase 控制台 Firestore → Rules 里的那份，改了要重新贴 |
@@ -63,6 +63,21 @@ users/{uid}/tasks/{id}
   nextId              重复任务完成时生成的下一次任务 id
   createdAt           创建时间（毫秒）
 
+users/{uid}/habits/{id}
+  name, emoji         名称和 emoji
+  category            习惯分类名称或 null
+  kind                check（打勾）| count（数量）| duration（时长，分钟）
+  target, unit        每天目标和单位
+  schedule            { type: 'daily' } | { type: 'days', days: [1,3,5] }（0=周日）| { type: 'weekly', times: 3 }
+  start               'YYYY-MM-DD' 从这天开始算
+  pauses              [{ from, to }]，to 为 null 表示正在暂停
+  createdAt           创建时间（毫秒）
+
+users/{uid}/habitLogs/{habitId}_{YYYY}      每个习惯每年一份
+  habitId, year
+  days                { 'YYYY-MM-DD': { v: 数值, skip?: true, note?: 文字 } }
+
 users/{uid}/meta/settings
-  categories          [{ name, color }]
+  categories          任务分类 [{ name, color }]
+  habitCategories     习惯分类 [{ name, color }]
 ```
