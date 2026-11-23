@@ -2,6 +2,7 @@ import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, on
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
+import { loadedSettings } from './lib/finance'
 import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
 import type { Bill, Category, DayLog, FinanceSettings, Goal, Habit, Logs, Task, Tx } from './types'
@@ -169,25 +170,22 @@ export const resumeHabit = (h: Habit, today: string) =>
 
 export const newId = () => doc(billsCol()).id
 
-const DAILY = (id: string, name: string, emoji: string) => ({ id, name, emoji, kind: 'daily' as const, opening: 0, archived: false })
-// '🍜餐饮 🛒买菜' → [{ emoji: '🍜', name: '餐饮' }, …]：每项第一个字是 emoji
-const cats = (list: string) =>
-  list.split(' ').map((x) => {
-    const [emoji, ...rest] = [...new Intl.Segmenter().segment(x)].map((g) => g.segment)
-    return { emoji, name: rest.join('') }
-  })
-
-export const DEFAULT_FINANCE: FinanceSettings = {
-  accounts: [DAILY('cash', '现金', '💵'), DAILY('bank', '银行卡', '💳'), DAILY('tng', "Touch 'n Go", '📱')],
-  expenseCats: cats('🍜餐饮 🛒买菜 🚗交通 🛍️购物 🏠居住 💡水电网 🎬娱乐 💊医疗 📚学习 📦其他'),
-  incomeCats: cats('💼工资 🎁奖金 💻副业 🏦利息 📦其他'),
-  budget: { total: null, byCategory: {} },
-  lastRates: {},
-}
-
+// null = 还没从服务器确认（见 loadedSettings）
 export function useFinanceSettings() {
-  const [s, setS] = useState(DEFAULT_FINANCE)
-  useEffect(() => onSnapshot(financeDoc(), (d) => setS({ ...DEFAULT_FINANCE, ...(d.data() as Partial<FinanceSettings> | undefined) }), fail), [])
+  const [s, setS] = useState<FinanceSettings | null>(null)
+  useEffect(
+    () =>
+      onSnapshot(
+        financeDoc(),
+        { includeMetadataChanges: true },
+        (d) => {
+          const loaded = loadedSettings({ exists: d.exists(), fromCache: d.metadata.fromCache, data: d.data() as Partial<FinanceSettings> | undefined })
+          if (loaded) setS(loaded)
+        },
+        fail,
+      ),
+    [],
+  )
   return s
 }
 

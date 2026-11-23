@@ -1,4 +1,4 @@
-import type { Account, Bill, Budget, Currency, Goal, Tx } from '../types'
+import type { Account, Bill, Budget, Currency, FinanceSettings, Goal, Tx } from '../types'
 import { addDays, daysInMonth, fromISO, shiftMonth } from './dates'
 
 // 规则见 docs/2026-11-23-finance-design.md；金额都是「分」的整数
@@ -18,6 +18,68 @@ export function formatMoney(cents: number, currency: Currency = 'MYR') {
 }
 
 export const convert = (original: number, rate: number) => Math.round(original * rate)
+
+// 带正负的金额：negative 是界面上的「欠款」开关（iPhone 数字键盘没有负号），也接受直接打 -
+export function parseSigned(s: string, negative: boolean) {
+  const t = s.trim()
+  const v = parseMoney(t.replace(/^-/, ''))
+  if (v === null) return null
+  return v && (negative || t.startsWith('-')) ? -v : v
+}
+
+// 调整余额：按正在改的开始余额算，金额 = 实际 − 改完开始余额后的余额
+export const adjustBy = (balance: number, savedOpening: number, editedOpening: number, actual: number) => actual - (balance - savedOpening + editedOpening)
+
+// 看的月份：back = 往前几个月（0 是这个月），跟着今天走，过了午夜自动到新的月份
+export const shownMonth = (today: string, back: number) => shiftMonth(today.slice(0, 7), -back)
+
+// 切换币种时的汇率：回到这一笔原来的币种用它原来的汇率，否则用上次用的
+export function rateFor(currency: Currency, tx: Tx, lastRates: FinanceSettings['lastRates']) {
+  if (currency === tx.currency && tx.rate) return String(tx.rate)
+  return String(lastRates[currency] ?? '')
+}
+
+// 保存后要不要更新「上次用的汇率」：只有新记的外币账或改了汇率才更新；不用更新返回 null
+export function nextLastRates(before: Tx, after: Tx, lastRates: FinanceSettings['lastRates']) {
+  if (after.currency === 'MYR' || after.rate === null || lastRates[after.currency] === after.rate) return null
+  if (before.id && before.currency === after.currency && before.rate === after.rate) return null
+  return { ...lastRates, [after.currency]: after.rate }
+}
+
+// 换「每月 / 每年」；点已经选中的不动
+export function setRepeatType(r: Bill['repeat'], type: Bill['repeat']['type']): Bill['repeat'] {
+  if (r.type === type) return r
+  return type === 'monthly' ? { type, day: r.day } : { type, month: 1, day: r.day }
+}
+
+// 预算用了多少；退款多过支出时按 0 算
+export function budgetUse(spend: number, total: number) {
+  const s = Math.max(spend, 0)
+  return { pct: Math.round((s / total) * 100), fill: Math.min(s / total, 1), left: Math.max(total - s, 0), over: Math.max(s - total, 0) }
+}
+
+const DAILY = (id: string, name: string, emoji: string): Account => ({ id, name, emoji, kind: 'daily', opening: 0, archived: false })
+
+// '🍜餐饮 🛒买菜' → [{ emoji: '🍜', name: '餐饮' }, …]：每项第一个字是 emoji
+const cats = (list: string) =>
+  list.split(' ').map((x) => {
+    const [emoji, ...rest] = [...new Intl.Segmenter().segment(x)].map((g) => g.segment)
+    return { emoji, name: rest.join('') }
+  })
+
+export const DEFAULT_FINANCE: FinanceSettings = {
+  accounts: [DAILY('cash', '现金', '💵'), DAILY('bank', '银行卡', '💳'), DAILY('tng', "Touch 'n Go", '📱')],
+  expenseCats: cats('🍜餐饮 🛒买菜 🚗交通 🛍️购物 🏠居住 💡水电网 🎬娱乐 💊医疗 📚学习 📦其他'),
+  incomeCats: cats('💼工资 🎁奖金 💻副业 🏦利息 📦其他'),
+  budget: { total: null, byCategory: {} },
+  lastRates: {},
+}
+
+// 设置文档还没从服务器确认之前（新设备、没网）不要当成默认值，否则新增账户时会把原来的账户覆盖掉
+export function loadedSettings(snap: { exists: boolean; fromCache: boolean; data?: Partial<FinanceSettings> }): FinanceSettings | null {
+  if (!snap.exists && snap.fromCache) return null
+  return { ...DEFAULT_FINANCE, ...snap.data }
+}
 
 const inMonth = (t: Tx, month: string) => t.date.startsWith(month)
 

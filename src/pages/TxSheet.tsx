@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { addDays } from '../lib/dates'
-import { convert, formatMoney, parseMoney } from '../lib/finance'
+import { convert, formatMoney, nextLastRates, parseMoney, rateFor } from '../lib/finance'
 import { firstEmoji } from '../lib/habits'
 import { deleteTx, saveFinanceSettings, saveTx } from '../store'
 import type { Account, Currency, FinanceSettings, Tx, TxType } from '../types'
@@ -85,8 +85,9 @@ export default function TxSheet({ tx, settings, today, onClose }: { tx: Tx; sett
   }
 
   function setCurrency(currency: Currency) {
+    if (currency === f.currency) return
     set({ currency })
-    setRateText(String(settings.lastRates[currency] ?? ''))
+    setRateText(rateFor(currency, tx, settings.lastRates))
   }
 
   function newCategory() {
@@ -101,8 +102,10 @@ export default function TxSheet({ tx, settings, today, onClose }: { tx: Tx; sett
 
   function save() {
     if (!ok) return
-    saveTx({ ...f, amount: myr!, original: foreign ? typed : null, rate: foreign ? rate : null, note: f.note.trim(), createdAt: f.createdAt || Date.now() }, tx.id ? tx : undefined)
-    if (foreign) saveFinanceSettings({ lastRates: { ...settings.lastRates, [f.currency]: rate } })
+    const saved: Tx = { ...f, amount: myr!, original: foreign ? typed : null, rate: foreign ? rate : null, note: f.note.trim(), createdAt: f.createdAt || Date.now() }
+    saveTx(saved, tx.id ? tx : undefined)
+    const lastRates = nextLastRates(tx, saved, settings.lastRates)
+    if (lastRates) saveFinanceSettings({ lastRates })
     onClose()
   }
 

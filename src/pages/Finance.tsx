@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { dateLabel, fromISO, shiftMonth, weekday } from '../lib/dates'
-import { formatMoney, groupByDay, monthSummary, upcomingBills } from '../lib/finance'
+import { dateLabel, fromISO, weekday } from '../lib/dates'
+import { budgetUse, formatMoney, groupByDay, monthSummary, shownMonth, upcomingBills } from '../lib/finance'
 import { useBills, useFinanceSettings, useTxs } from '../store'
 import type { FinanceSettings, Tx } from '../types'
 import { card, chip, label, Section, useToday } from '../ui'
@@ -14,12 +14,13 @@ const TABS: [Tab, string][] = [['ledger', '明细'], ['report', '报表'], ['acc
 
 const md = (s: string) => `${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
 
-export function MonthSwitch({ month, current, onChange }: { month: string; current: string; onChange: (m: string) => void }) {
+// back = 往前几个月；不存具体月份，App 开着过了午夜也会跟着到新的月份
+function MonthSwitch({ month, back, onChange }: { month: string; back: number; onChange: (back: number) => void }) {
   return (
     <span className="flex items-center gap-1 text-sm text-muted">
-      <button aria-label="上个月" className="px-2" onClick={() => onChange(shiftMonth(month, -1))}>‹</button>
+      <button aria-label="上个月" className="px-2" onClick={() => onChange(back + 1)}>‹</button>
       {Number(month.slice(5))}月
-      <button aria-label="下个月" className="px-2 disabled:opacity-30" disabled={month >= current} onClick={() => onChange(shiftMonth(month, 1))}>›</button>
+      <button aria-label="下个月" className="px-2 disabled:opacity-30" disabled={back === 0} onClick={() => onChange(back - 1)}>›</button>
     </span>
   )
 }
@@ -28,6 +29,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
   const bills = useBills() ?? []
   const s = monthSummary(txs, month)
   const total = settings.budget.total
+  const use = total ? budgetUse(s.spend, total) : null
   const days = groupByDay(txs, month)
   const due = month === today.slice(0, 7) ? upcomingBills(bills, txs, today) : []
   const signed = (n: number) => (n > 0 ? '+' : '') + formatMoney(n)
@@ -40,14 +42,14 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
         <p className="mt-1 text-sm text-muted">
           收入 <span className="text-[#3a9d6e]">{formatMoney(s.income)}</span> · 结余 {formatMoney(s.net)}
         </p>
-        {total !== null && total > 0 && (
+        {total && use && (
           <>
             <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line">
-              <span className={`block h-full rounded-full ${s.spend > total ? 'bg-[#b4474f]' : 'bg-lav'}`} style={{ width: `${Math.min(s.spend / total, 1) * 100}%` }} />
+              <span className={`block h-full rounded-full ${use.over ? 'bg-[#b4474f]' : 'bg-lav'}`} style={{ width: `${use.fill * 100}%` }} />
             </span>
             <p className="mt-1.5 text-xs text-muted">
-              预算 {formatMoney(total)} · 已用 {Math.round((s.spend / total) * 100)}% ·{' '}
-              {s.spend > total ? <span className="text-[#b4474f]">⚠ 超出 {formatMoney(s.spend - total)}</span> : `还可以花 ${formatMoney(total - s.spend)}`}
+              预算 {formatMoney(total)} · 已用 {use.pct}% ·{' '}
+              {use.over ? <span className="text-[#b4474f]">⚠ 超出 {formatMoney(use.over)}</span> : `还可以花 ${formatMoney(use.left)}`}
             </p>
           </>
         )}
@@ -103,10 +105,11 @@ export default function Finance() {
   const settings = useFinanceSettings()
   const today = useToday()
   const [tab, setTab] = useState<Tab>('ledger')
-  const [month, setMonth] = useState(today.slice(0, 7))
+  const [back, setBack] = useState(0)
   const [editing, setEditing] = useState<Tx | null>(null)
+  const month = shownMonth(today, back)
 
-  if (!txs) return <p className="pt-24 text-center text-muted">载入中…</p>
+  if (!txs || !settings) return <p className="pt-24 text-center text-muted">载入中…</p>
 
   return (
     <>
@@ -114,7 +117,7 @@ export default function Finance() {
         <p className={label}>{`${month.slice(0, 4)}年${Number(month.slice(5))}月`}</p>
         <div className="mt-1 flex items-end justify-between">
           <h1 className="font-serif text-5xl">记账</h1>
-          {(tab === 'ledger' || tab === 'report') && <MonthSwitch month={month} current={today.slice(0, 7)} onChange={setMonth} />}
+          {(tab === 'ledger' || tab === 'report') && <MonthSwitch month={month} back={back} onChange={setBack} />}
         </div>
       </header>
 

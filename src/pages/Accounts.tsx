@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { accountTotals, balances, formatMoney, parseMoney } from '../lib/finance'
+import { accountTotals, adjustBy, balances, formatMoney, parseMoney, parseSigned, setRepeatType } from '../lib/finance'
 import { deleteBill, newId, saveBill, saveFinanceSettings, saveTx, useBills } from '../store'
 import type { Account, Bill, FinanceSettings, Tx } from '../types'
 import { btn, card, chip, EmojiInput, input, label, Section, Sheet } from '../ui'
@@ -14,37 +14,51 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
-// 可以带负号的金额（信用卡欠款）
-function parseSigned(s: string) {
-  const t = s.trim()
-  const v = parseMoney(t.replace(/^-/, ''))
-  return v === null ? null : t.startsWith('-') ? -v : v
+// 金额输入框 +「欠款」开关：iPhone 的数字键盘没有负号
+function SignedInput({ text, negative, placeholder, onText, onNegative }: {
+  text: string; negative: boolean; placeholder: string; onText: (s: string) => void; onNegative: (n: boolean) => void
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-muted">{negative ? '-RM' : 'RM'}</span>
+      <input className={input} inputMode="decimal" value={text} onChange={(e) => onText(e.target.value)} placeholder={placeholder} />
+      <button className={chip(negative) + ' shrink-0'} onClick={() => onNegative(!negative)}>欠款</button>
+    </div>
+  )
 }
 
 function AccountSheet({ account, balance, txs, settings, today, onClose, onEditTx }: {
   account: Account | null; balance: number; txs: Tx[]; settings: FinanceSettings; today: string; onClose: () => void; onEditTx: (t: Tx) => void
 }) {
   const [f, setF] = useState<Account>(account ?? { id: '', name: '', emoji: '💳', kind: 'daily', opening: 0, archived: false })
-  const [openingText, setOpeningText] = useState(account ? String(account.opening / 100) : '')
+  const [openingText, setOpeningText] = useState(account?.opening ? String(Math.abs(account.opening) / 100) : '')
+  const [openingNeg, setOpeningNeg] = useState(!!account && account.opening < 0)
   const [actualText, setActualText] = useState('')
+  const [actualNeg, setActualNeg] = useState(balance < 0)
   const set = (p: Partial<Account>) => setF({ ...f, ...p })
-  const opening = openingText.trim() === '' ? 0 : parseSigned(openingText)
-  const actual = parseSigned(actualText)
+  const opening = openingText.trim() === '' ? 0 : parseSigned(openingText, openingNeg)
+  const actual = actualText.trim() === '' ? null : parseSigned(actualText, actualNeg)
   const ok = !!f.name.trim() && opening !== null
   const mine = txs.filter((t) => t.account === f.id || t.toAccount === f.id).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 50)
 
-  function save() {
-    if (!ok) return
+  function saveAccount() {
     const a = { ...f, name: f.name.trim(), opening: opening! }
     const accounts = account ? settings.accounts.map((x) => (x.id === a.id ? a : x)) : [...settings.accounts, { ...a, id: newId() }]
     saveFinanceSettings({ accounts })
+  }
+
+  function save() {
+    if (!ok) return
+    saveAccount()
     onClose()
   }
 
-  // 调整余额：今天记一笔调整，金额 = 实际 − 现在算出来的
+  // 调整余额：先保存正在改的内容（包括开始余额），再今天记一笔调整，让余额刚好等于实际金额
   function adjust() {
-    if (actual === null || actual === balance) return
-    saveTx({ ...blankTx(settings, today), type: 'adjust', amount: actual - balance, account: f.id, note: '调整余额', createdAt: Date.now() })
+    if (!account || !ok || actual === null) return
+    const by = adjustBy(balance, account.opening, opening!, actual)
+    saveAccount()
+    if (by) saveTx({ ...blankTx(settings, today), type: 'adjust', amount: by, account: f.id, note: '调整余额', createdAt: Date.now() })
     setActualText('')
   }
 
@@ -61,20 +75,15 @@ function AccountSheet({ account, balance, txs, settings, today, onClose, onEditT
         </div>
       </Field>
       <Field name="开始余额">
-        <div className="flex items-center gap-2">
-          <span className="text-muted">RM</span>
-          <input className={input} inputMode="decimal" value={openingText} onChange={(e) => setOpeningText(e.target.value)} placeholder="0（信用卡欠款写负数，比如 -1200）" />
-        </div>
+        <SignedInput text={openingText} negative={openingNeg} placeholder="0" onText={setOpeningText} onNegative={setOpeningNeg} />
+        <p className="mt-1 text-xs text-muted">信用卡欠钱时点「欠款」。</p>
       </Field>
 
       {account && (
         <>
           <Field name={`现在余额 ${formatMoney(balance)}`}>
-            <div className="flex items-center gap-2">
-              <span className="text-muted">RM</span>
-              <input className={input} inputMode="decimal" value={actualText} onChange={(e) => setActualText(e.target.value)} placeholder="实际是多少" />
-              <button className={chip(false) + ' shrink-0'} disabled={actual === null} onClick={adjust}>调整余额</button>
-            </div>
+            <SignedInput text={actualText} negative={actualNeg} placeholder="实际是多少" onText={setActualText} onNegative={setActualNeg} />
+            <button className={chip(false) + ' mt-2'} disabled={actual === null || !ok} onClick={adjust}>调整余额</button>
             <p className="mt-1 text-xs text-muted">对不上时填实际金额；会记一笔「调整余额」，不算收入也不算支出。</p>
           </Field>
           {mine.length > 0 && (
@@ -136,8 +145,8 @@ function BillSheet({ bill, settings, onClose }: { bill: Bill | null; settings: F
       </Field>
       <Field name="什么时候付">
         <div className="flex gap-2">
-          <button className={chip(r.type === 'monthly')} onClick={() => set({ repeat: { type: 'monthly', day: r.day } })}>每月</button>
-          <button className={chip(r.type === 'yearly')} onClick={() => set({ repeat: { type: 'yearly', month: 1, day: r.day } })}>每年</button>
+          <button className={chip(r.type === 'monthly')} onClick={() => set({ repeat: setRepeatType(r, 'monthly') })}>每月</button>
+          <button className={chip(r.type === 'yearly')} onClick={() => set({ repeat: setRepeatType(r, 'yearly') })}>每年</button>
         </div>
         <div className="mt-3 flex items-center gap-2 text-muted">
           {r.type === 'yearly' && <>{num(r.month, (month) => set({ repeat: { ...r, month } }))}月</>}

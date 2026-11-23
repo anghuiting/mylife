@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Account, Bill, Goal, Tx } from '../types'
 import { daysInMonth, shiftMonth } from './dates'
 import {
-  accountTotals, balances, budgetRows, categorySpend, convert, dailySpend, formatMoney, groupByDay,
-  incomeVsSpend, monthSummary, nextDue, parseMoney, saved, upcomingBills,
+  accountTotals, adjustBy, balances, budgetRows, budgetUse, categorySpend, convert, dailySpend, formatMoney, groupByDay,
+  incomeVsSpend, loadedSettings, monthSummary, nextDue, nextLastRates, parseMoney, parseSigned, rateFor, saved, setRepeatType, shownMonth, upcomingBills,
 } from './finance'
 
 const T = '2026-11-23'
@@ -160,5 +160,55 @@ describe('存钱和报表', () => {
       ['2026-11-23', -3080, [b.id, a.id]],
       ['2026-11-20', 445450, [e.id, d.id, c.id]],
     ])
+  })
+})
+
+describe('审查发现的问题', () => {
+  it('看的月份跟着今天走，过了午夜自动到新的月份', () => {
+    expect(shownMonth('2026-11-30', 0)).toBe('2026-11')
+    expect(shownMonth('2026-12-01', 0)).toBe('2026-12')
+    expect(shownMonth('2026-12-01', 2)).toBe('2026-10')
+  })
+  it('切换币种：回到这一笔原来的币种时用它原来的汇率，否则用上次的', () => {
+    const old = tx({ currency: 'THB', original: 35000, rate: 0.13, amount: 4550 })
+    expect(rateFor('THB', old, { THB: 0.12 })).toBe('0.13')
+    expect(rateFor('SGD', old, { SGD: 3.4 })).toBe('3.4')
+    expect(rateFor('CNY', old, {})).toBe('')
+    expect(rateFor('THB', tx({}), { THB: 0.12 })).toBe('0.12')
+  })
+  it('只有新记的外币账或改了汇率才更新「上次用的汇率」', () => {
+    const old = tx({ currency: 'THB', original: 35000, rate: 0.13, amount: 4550 })
+    expect(nextLastRates(old, { ...old, note: '改备注' }, { THB: 0.12 })).toBe(null)
+    expect(nextLastRates(old, { ...old, rate: 0.125 }, { THB: 0.12 })).toEqual({ THB: 0.125 })
+    expect(nextLastRates(tx({ id: '' }), { ...old, id: '' }, { SGD: 3.4 })).toEqual({ SGD: 3.4, THB: 0.13 })
+    expect(nextLastRates(tx({ id: '' }), tx({ id: '' }), {})).toBe(null)
+  })
+  it('再点一下已经选中的「每年」不会把月份改成 1 月', () => {
+    const yearly = { type: 'yearly' as const, month: 3, day: 15 }
+    expect(setRepeatType(yearly, 'yearly')).toBe(yearly)
+    expect(setRepeatType(yearly, 'monthly')).toEqual({ type: 'monthly', day: 15 })
+    expect(setRepeatType({ type: 'monthly', day: 26 }, 'yearly')).toEqual({ type: 'yearly', month: 1, day: 26 })
+  })
+  it('退款比支出多时预算条是空的，不是满的', () => {
+    expect(budgetUse(-20000, 150000)).toEqual({ pct: 0, fill: 0, left: 150000, over: 0 })
+    expect(budgetUse(75000, 150000)).toEqual({ pct: 50, fill: 0.5, left: 75000, over: 0 })
+    expect(budgetUse(180000, 150000)).toEqual({ pct: 120, fill: 1, left: 0, over: 30000 })
+  })
+  it('负数可以用开关输入（iPhone 数字键盘没有负号）', () => {
+    expect(parseSigned('1200', true)).toBe(-120000)
+    expect(parseSigned('1200', false)).toBe(120000)
+    expect(parseSigned('-1200', false)).toBe(-120000)
+    expect(parseSigned('abc', true)).toBe(null)
+  })
+  it('设置还没从服务器确认前不当成默认值，免得覆盖原来的账户', () => {
+    expect(loadedSettings({ exists: false, fromCache: true })).toBe(null)
+    expect(loadedSettings({ exists: false, fromCache: false })?.accounts.map((a) => a.id)).toEqual(['cash', 'bank', 'tng'])
+    const mine = loadedSettings({ exists: true, fromCache: true, data: { accounts: [acc('asb', { kind: 'saving' })] } })
+    expect(mine?.accounts.map((a) => a.id)).toEqual(['asb'])
+    expect(mine?.expenseCats[0]).toEqual({ emoji: '🍜', name: '餐饮' })
+  })
+  it('调整余额按正在改的开始余额算', () => {
+    expect(adjustBy(0, 0, 50000, 80000)).toBe(30000)
+    expect(adjustBy(12000, 10000, 10000, 8000)).toBe(-4000)
   })
 })
