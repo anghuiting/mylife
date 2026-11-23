@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
 import { MOODS } from '../lib/journal'
 import { activeRun, blankDay, ENERGY, formatDuration, latestRun, parseWeight, periodKey, reconcile, runOf, SLEEP_QUALITY, sleepMinutes, STRESS, todaySops, toggleStep, waterHabit } from '../lib/wellness'
 import { newId, saveDay, saveRun, saveWellnessSettings, useEntries, useHabitLogs, useHabits, useSopRuns, useWellDays, useWellnessSettings } from '../store'
 import type { Exercise, Level, Sop, SopRun, WellDay, WellnessSettings } from '../types'
-import { btn, card, chip, input, label, Sheet, useToday } from '../ui'
+import { btn, card, chip, input, label, Sheet, Typed, useToday } from '../ui'
 import { SopListSheet } from './SopSheet'
 import WellnessTrends from './WellnessTrends'
 
@@ -122,27 +122,6 @@ function WaterPicker({ settings, habits, onClose }: { settings: WellnessSettings
       </div>
     </Sheet>
   )
-}
-
-// 体重、备注这类要打字的：离开输入框时保存；换页面、换日子（组件卸载）时没保存的也存上；
-// 没在打字时，存的内容变了（别的设备、刚读回来）就跟着更新
-function Typed({ value, onSave, children }: { value: string; onSave: (s: string) => void; children: (v: string, set: (s: string) => void, blur: () => void, focus: () => void) => ReactNode }) {
-  const [v, setV] = useState(value)
-  const focused = useRef(false)
-  const latest = useRef({ v, value, onSave })
-  latest.current = { v, value, onSave }
-  useEffect(() => {
-    if (!focused.current) setV(value)
-  }, [value])
-  useEffect(() => () => {
-    const l = latest.current
-    if (l.v !== l.value) l.onSave(l.v)
-  }, [])
-  const blur = () => {
-    focused.current = false
-    if (v !== value) onSave(v)
-  }
-  return <>{children(v, setV, blur, () => (focused.current = true))}</>
 }
 
 export default function Wellness() {

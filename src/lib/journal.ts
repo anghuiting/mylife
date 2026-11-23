@@ -26,13 +26,13 @@ export function normalizeTag(s: string, known: string[]) {
   return known.find((k) => k.toLowerCase() === t.toLowerCase()) ?? t
 }
 
-function countTags(entries: Entry[]) {
+function countTags(entries: { tags: string[] }[]) {
   const m = new Map<string, number>()
   for (const e of entries) for (const t of e.tags) m.set(t, (m.get(t) ?? 0) + 1)
   return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
 
-export const tagSuggestions = (entries: Entry[]) => countTags(entries).map(([t]) => t)
+export const tagSuggestions = (entries: { tags: string[] }[]) => countTags(entries).map(([t]) => t)
 
 // 把输入框里的标签加进去（打了字没点「添加」就保存也算）；这次已经加的也一起不分大小写合并
 export function withPendingTag(tags: string[], text: string, known: string[]) {

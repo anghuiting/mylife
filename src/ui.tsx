@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, type ReactNode } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { todayISO, watchToday } from './lib/dates'
 import { firstEmoji } from './lib/habits'
 import { graphemes } from './lib/text'
@@ -119,4 +119,25 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       </div>
     )
   }
+}
+
+// 体重、备注这类要打字的：离开输入框时保存；换页面、换日子（组件卸载）时没保存的也存上；
+// 没在打字时，存的内容变了（别的设备、刚读回来）就跟着更新
+export function Typed({ value, onSave, children }: { value: string; onSave: (s: string) => void; children: (v: string, set: (s: string) => void, blur: () => void, focus: () => void) => ReactNode }) {
+  const [v, setV] = useState(value)
+  const focused = useRef(false)
+  const latest = useRef({ v, value, onSave })
+  latest.current = { v, value, onSave }
+  useEffect(() => {
+    if (!focused.current) setV(value)
+  }, [value])
+  useEffect(() => () => {
+    const l = latest.current
+    if (l.v !== l.value) l.onSave(l.v)
+  }, [])
+  const blur = () => {
+    focused.current = false
+    if (v !== value) onSave(v)
+  }
+  return <>{children(v, setV, blur, () => (focused.current = true))}</>
 }

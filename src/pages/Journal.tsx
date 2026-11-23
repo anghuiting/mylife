@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dateLabel, fromISO, weekday } from '../lib/dates'
-import { MOODS, onThisDay, photoBytes, searchEntries, tagSuggestions, TYPES } from '../lib/journal'
+import { MOODS, onThisDay, searchEntries, tagSuggestions, TYPES } from '../lib/journal'
 import { moodsByDate } from '../lib/wellness'
 import { deleteEntry, useEntries, useWellDays } from '../store'
 import type { Entry, Mood } from '../types'
@@ -74,14 +74,6 @@ function EntryView({ e, mood, onEdit, onClose, onPhoto }: { e: Entry; mood: Mood
       </div>
     </Sheet>
   )
-}
-
-// 「更多」里显示照片大概用了多少空间
-export function PhotoUsage() {
-  const entries = useEntries()
-  if (!entries) return null
-  const mb = photoBytes(entries) / 1024 / 1024
-  return <p className="text-sm text-muted">日记照片约 {mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB（免费空间约 1 GB）</p>
 }
 
 export default function Journal() {
