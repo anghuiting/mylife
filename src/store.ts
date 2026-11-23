@@ -1,14 +1,17 @@
-import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
+import { groupLogs } from './lib/habits'
 import { nextAfter } from './lib/tasks'
-import type { Category, Task } from './types'
+import type { Category, DayLog, Habit, Logs, Task } from './types'
 
-// 数据结构：users/{uid}/tasks/{taskId}，users/{uid}/meta/settings
+// 数据结构：users/{uid}/tasks/{taskId}，users/{uid}/habits/{habitId}，users/{uid}/habitLogs/{habitId}_{YYYY}，users/{uid}/meta/settings
 const uid = () => auth.currentUser!.uid
 const tasksCol = () => collection(db, 'users', uid(), 'tasks')
 const settingsDoc = () => doc(db, 'users', uid(), 'meta', 'settings')
+const habitsCol = () => collection(db, 'users', uid(), 'habits')
+const habitLogsCol = () => collection(db, 'users', uid(), 'habitLogs')
 
 // 写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步
 const fail = (e: Error) => alert('保存失败：' + e.message)
@@ -35,9 +38,10 @@ export function useCategories() {
   return cats
 }
 
-export function addCategory(cats: Category[], name: string) {
-  const categories = [...cats, { name, color: PALETTE[cats.length % PALETTE.length] }]
-  setDoc(settingsDoc(), { categories }, { merge: true }).catch(fail)
+// 任务和习惯的分类分开存：settings.categories / settings.habitCategories
+export function addCategory(cats: Category[], name: string, field: 'categories' | 'habitCategories' = 'categories') {
+  const next = [...cats, { name, color: PALETTE[cats.length % PALETTE.length] }]
+  setDoc(settingsDoc(), { [field]: next }, { merge: true }).catch(fail)
 }
 
 export function addTask(p: Partial<Task> & { title: string }) {
@@ -70,10 +74,12 @@ export function reopenTask(t: Task) {
 }
 
 export async function exportData() {
-  const [tasks, settings] = await Promise.all([getDocs(tasksCol()), getDoc(settingsDoc())])
+  const [tasks, settings, habits, habitLogs] = await Promise.all([getDocs(tasksCol()), getDoc(settingsDoc()), getDocs(habitsCol()), getDocs(habitLogsCol())])
   const data = {
     exportedAt: new Date().toISOString(),
     tasks: tasks.docs.map((d) => ({ id: d.id, ...d.data() })),
+    habits: habits.docs.map((d) => ({ id: d.id, ...d.data() })),
+    habitLogs: habitLogs.docs.map((d) => ({ id: d.id, ...d.data() })),
     settings: settings.data() ?? null,
   }
   const a = document.createElement('a')
@@ -81,3 +87,63 @@ export async function exportData() {
   a.download = `mylife-${todayISO()}.json`
   a.click()
 }
+
+export function useHabits() {
+  const [habits, setHabits] = useState<Habit[] | null>(null)
+  useEffect(() => onSnapshot(habitsCol(), (s) => setHabits(s.docs.map((d) => ({ ...(d.data() as Habit), id: d.id }))), fail), [])
+  return habits
+}
+
+// 每个习惯每年一份记录，读进来合并成「习惯 id → 每天的记录」
+export function useHabitLogs() {
+  const [logs, setLogs] = useState<Record<string, Logs> | null>(null)
+  useEffect(
+    () => onSnapshot(habitLogsCol(), (s) => setLogs(groupLogs(s.docs.map((d) => d.data() as { habitId: string; days?: Logs }))), fail),
+    [],
+  )
+  return logs
+}
+
+export const DEFAULT_HABIT_CATEGORIES: Category[] = [
+  { name: '健康', color: '#9db89a' },
+  { name: '心态', color: '#a99bd0' },
+  { name: '生活', color: '#e0b49a' },
+  { name: '学习', color: '#93aecb' },
+]
+
+export function useHabitCategories() {
+  const [cats, setCats] = useState(DEFAULT_HABIT_CATEGORIES)
+  useEffect(() => onSnapshot(settingsDoc(), (s) => setCats(s.data()?.habitCategories ?? DEFAULT_HABIT_CATEGORIES), fail), [])
+  return cats
+}
+
+export type HabitInput = Pick<Habit, 'name' | 'emoji' | 'category' | 'kind' | 'target' | 'unit' | 'schedule'>
+
+export function addHabit(p: HabitInput, today: string) {
+  const ref = doc(habitsCol())
+  setDoc(ref, { ...p, start: today, pauses: [], createdAt: Date.now() }).catch(fail)
+  return ref.id
+}
+
+export const updateHabit = (id: string, p: Partial<Habit>) => updateDoc(doc(habitsCol(), id), p).catch(fail)
+
+// 删习惯时一并删掉它每一年的记录
+export async function deleteHabit(id: string) {
+  const logs = await getDocs(query(habitLogsCol(), where('habitId', '==', id)))
+  for (const d of logs.docs) deleteDoc(d.ref).catch(fail)
+  deleteDoc(doc(habitsCol(), id)).catch(fail)
+}
+
+// 写某一天：整条替换，不是合并，否则改掉的「跳过」「备注」会留下来；log 为 null 就删掉这天。
+// 补记早于开始日期的天，开始日期提前到那天
+export function setDayLog(h: Habit, date: string, log: DayLog | null) {
+  const year = Number(date.slice(0, 4))
+  const day = new FieldPath('days', date)
+  setDoc(doc(habitLogsCol(), `${h.id}_${year}`), { habitId: h.id, year, days: { [date]: log ?? deleteField() } }, { mergeFields: ['habitId', 'year', day] }).catch(fail)
+  if (date < h.start) updateHabit(h.id, { start: date })
+}
+
+export const pauseHabit = (h: Habit, today: string) => updateHabit(h.id, { pauses: [...h.pauses, { from: today, to: null }] })
+
+export const resumeHabit = (h: Habit, today: string) =>
+  updateHabit(h.id, { pauses: h.pauses.map((p) => (p.to === null ? { ...p, to: today } : p)) })
