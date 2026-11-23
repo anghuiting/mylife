@@ -43,3 +43,8 @@ export function dateLabel(s: string, today = todayISO()) {
   const md = `${d.getMonth() + 1}月${d.getDate()}日`
   return d.getFullYear() === fromISO(today).getFullYear() ? md : `${d.getFullYear()}年${md}`
 }
+
+export const dow = (s: string) => fromISO(s).getDay()
+
+// 一周从周一开始
+export const mondayOf = (s: string) => addDays(s, -((dow(s) + 6) % 7))

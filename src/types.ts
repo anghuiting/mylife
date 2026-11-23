@@ -16,3 +16,30 @@ export type Task = {
 }
 
 export type Category = { name: string; color: string }
+
+export type HabitKind = 'check' | 'count' | 'duration'
+
+export type Schedule =
+  | { type: 'daily' }
+  | { type: 'days'; days: number[] } // 0=周日 … 6=周六
+  | { type: 'weekly'; times: number } // 每周 N 次，哪天都行
+
+export type Pause = { from: string; to: string | null } // [from, to) 不算；to 为 null 表示正在暂停
+
+export type Habit = {
+  id: string
+  name: string
+  emoji: string
+  category: string | null
+  kind: HabitKind
+  target: number // 每天目标；check 固定为 1
+  unit: string
+  schedule: Schedule
+  start: string // 'YYYY-MM-DD'，从这天开始算
+  pauses: Pause[]
+  createdAt: number
+}
+
+export type DayLog = { v: number; skip?: boolean; note?: string }
+
+export type Logs = Record<string, DayLog> // 一个习惯：'YYYY-MM-DD' → 当天记录
