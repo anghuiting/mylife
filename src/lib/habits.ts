@@ -1,5 +1,5 @@
 import type { DayLog, Habit, HabitKind, Logs } from '../types'
-import { addDays, addMonths, dow, mondayOf } from './dates'
+import { addDays, addMonths, dow, mondayOf, monthStart } from './dates'
 
 // 规则见 docs/2026-11-23-habits-design.md
 
@@ -112,6 +112,29 @@ export function streaks(h: Habit, logs: Logs, today: string) {
   return { current, longest }
 }
 
+// 当前连续：从今天往回数，遇到漏掉就停，不用从开始那天一路数过来
+export function currentStreak(h: Habit, logs: Logs, today: string) {
+  let n = 0
+  if (h.schedule.type === 'weekly') {
+    for (let m = mondayOf(today); m >= mondayOf(h.start); m = addDays(m, -7)) {
+      const s = weekState(h, logs, m, today).state
+      if (s === 'achieved') n++
+      else if (s === 'missed') break
+    }
+    return n
+  }
+  for (let d = today; d >= h.start; d = addDays(d, -1)) {
+    if (!isDue(h, d)) continue
+    const s = dayState(h, logs, d, today)
+    if (s === 'done') n++
+    else if ((s === 'missed' || s === 'partial') && d !== today) break
+  }
+  return n
+}
+
+// 今天已经做到目标就从明天开始暂停，免得今天的打卡不算
+export const pauseFrom = (h: Habit, logs: Logs, today: string) => ((logs[today]?.v ?? 0) >= h.target ? addDays(today, 1) : today)
+
 // 完成率 0–1；没有可算的天返回 null。每周 N 次的习惯算周一落在 [from, to] 的周
 export function rate(h: Habit, logs: Logs, from: string, to: string, today: string): number | null {
   let sum = 0
@@ -159,7 +182,7 @@ export function weeklyTrend(h: Habit, logs: Logs, today: string) {
 
 export function monthlyTrend(h: Habit, logs: Logs, today: string) {
   return Array.from({ length: 12 }, (_, i) => {
-    const first = addMonths(today.slice(0, 8) + '01', i - 11)
+    const first = monthStart(today, 11 - i)
     return rate(h, logs, first, addDays(addMonths(first, 1), -1), today)
   })
 }

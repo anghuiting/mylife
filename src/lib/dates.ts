@@ -38,6 +38,9 @@ export function addMonths(s: string, n: number) {
   return toISO(d)
 }
 
+// 往前数 back 个月的那个月 1 号（先回到 1 号再算，月底不会多算一个月）
+export const monthStart = (s: string, back: number) => addMonths(s.slice(0, 8) + '01', -back)
+
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 
 export const weekday = (s: string) => '周' + WEEK[fromISO(s).getDay()]

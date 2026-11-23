@@ -129,9 +129,13 @@ export const updateHabit = (id: string, p: Partial<Habit>) => updateDoc(doc(habi
 
 // 删习惯时一并删掉它每一年的记录
 export async function deleteHabit(id: string) {
-  const logs = await getDocs(query(habitLogsCol(), where('habitId', '==', id)))
-  for (const d of logs.docs) deleteDoc(d.ref).catch(fail)
-  deleteDoc(doc(habitsCol(), id)).catch(fail)
+  try {
+    const logs = await getDocs(query(habitLogsCol(), where('habitId', '==', id)))
+    for (const d of logs.docs) deleteDoc(d.ref).catch(fail)
+    deleteDoc(doc(habitsCol(), id)).catch(fail)
+  } catch (e) {
+    fail(e as Error)
+  }
 }
 
 // 写某一天：整条替换，不是合并，否则改掉的「跳过」「备注」会留下来；log 为 null 就删掉这天。
@@ -144,7 +148,7 @@ export function setDayLog(h: Habit, date: string, log: DayLog | null) {
   if (start) updateHabit(h.id, { start })
 }
 
-export const pauseHabit = (h: Habit, today: string) => updateHabit(h.id, { pauses: [...h.pauses, { from: today, to: null }] })
+export const pauseHabit = (h: Habit, from: string) => updateHabit(h.id, { pauses: [...h.pauses, { from, to: null }] })
 
 export const resumeHabit = (h: Habit, today: string) =>
   updateHabit(h.id, { pauses: h.pauses.map((p) => (p.to === null ? { ...p, to: today } : p)) })

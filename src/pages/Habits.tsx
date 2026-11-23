@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addDays, fromISO, weekday } from '../lib/dates'
-import { buildLog, dayState, describe, streaks, todayList, type TodayItem } from '../lib/habits'
+import { buildLog, currentStreak, dayState, describe, todayList, type TodayItem } from '../lib/habits'
 import { setDayLog, useHabitCategories, useHabitLogs, useHabits } from '../store'
 import type { Habit, Logs } from '../types'
 import { card, chip, EmojiCircle, label, Section, useToday } from '../ui'
@@ -37,7 +37,7 @@ function TodayRow({ item, logs, today, onOpen }: { item: TodayItem; logs: Logs; 
   else if (week) sub = `本周 ${week.count}/${week.times} 次` + (amount && ` · 今天 ${amount}`)
   else if (amount) sub = amount
   else {
-    const n = streaks(h, logs, today).current
+    const n = currentStreak(h, logs, today)
     sub = n ? `连续 ${n} 天` : describe(h)
   }
 

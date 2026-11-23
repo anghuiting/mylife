@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { dateLabel, fromISO } from '../lib/dates'
-import { describe, heatmap, monthlyTrend, summary, weeklyTrend, type Cell } from '../lib/habits'
+import { dateLabel, fromISO, monthStart } from '../lib/dates'
+import { describe, heatmap, monthlyTrend, pauseFrom, summary, weeklyTrend, type Cell } from '../lib/habits'
 import { deleteHabit, pauseHabit, resumeHabit } from '../store'
 import type { Category, Habit, Logs } from '../types'
 import { card, EmojiCircle, label, Section } from '../ui'
@@ -72,8 +72,6 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
   const months = monthlyTrend(habit, logs, today)
   const cols = heatmap(habit, logs, today)
   const entries = Object.entries(logs).filter(([d]) => d <= today).sort((a, b) => b[0].localeCompare(a[0]))
-  const firstMonth = fromISO(today)
-  firstMonth.setMonth(firstMonth.getMonth() - 11)
 
   const tiles: [string, string, string][] = [
     ['连续', String(s.current), s.unit],
@@ -128,7 +126,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
 
       <div className={card + ' mt-3 p-4'}>
         <p className={label}>每月完成率 · 近 12 个月</p>
-        <Bars values={months} left={`${firstMonth.getMonth() + 1}月`} right="本月" />
+        <Bars values={months} left={`${month(monthStart(today, 11))}月`} right="本月" />
       </div>
 
       {entries.length > 0 && (
@@ -152,7 +150,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
 
       <div className="mt-6 flex gap-3">
         <button className={action} onClick={() => setEditing(true)}>编辑</button>
-        <button className={action} onClick={() => (paused ? resumeHabit(habit, today) : pauseHabit(habit, today))}>{paused ? '继续' : '暂停'}</button>
+        <button className={action} onClick={() => (paused ? resumeHabit(habit, today) : pauseHabit(habit, pauseFrom(habit, logs, today)))}>{paused ? '继续' : '暂停'}</button>
         <button className={action + ' text-[#a3445a]'} onClick={remove}>删除</button>
       </div>
 

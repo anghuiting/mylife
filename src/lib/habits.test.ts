@@ -1,7 +1,7 @@
 import { describe as group, expect, it, vi } from 'vitest'
 import type { Habit, Logs } from '../types'
-import { dow, mondayOf, watchToday } from './dates'
-import { buildLog, dayState, describe, firstEmoji, groupLogs, heatmap, isDue, monthlyTrend, newStart, rate, streaks, summary, switchKind, todayList, weeklyTrend, weekState } from './habits'
+import { addDays, dow, monthStart, mondayOf, watchToday } from './dates'
+import { buildLog, currentStreak, dayState, describe, firstEmoji, groupLogs, heatmap, isDue, monthlyTrend, newStart, pauseFrom, rate, streaks, summary, switchKind, todayList, weeklyTrend, weekState } from './habits'
 
 const T = '2026-11-23' // 周一
 const H = (p: Partial<Habit> = {}): Habit => ({
@@ -17,6 +17,11 @@ group('dates', () => {
     expect(mondayOf('2026-11-22')).toBe('2026-11-16')
     expect(mondayOf(T)).toBe(T)
     expect(mondayOf('2027-01-01')).toBe('2026-12-28')
+  })
+  it('往前数几个月的 1 号，月底也不会算错', () => {
+    expect(monthStart('2027-03-31', 11)).toBe('2026-04-01')
+    expect(monthStart('2027-01-30', 11)).toBe('2026-02-01')
+    expect(monthStart(T, 0)).toBe('2026-11-01')
   })
 })
 
@@ -274,5 +279,43 @@ group('watchToday', () => {
     expect(seen).toEqual(['2026-11-24'])
     stop()
     vi.useRealTimers()
+  })
+})
+
+group('currentStreak', () => {
+  it('从今天往回数，和 streaks 的当前连续一致', () => {
+    const C = check({ start: '2026-11-17' })
+    const skip19: Logs = { ...done('2026-11-17', '2026-11-18', '2026-11-20', '2026-11-21', '2026-11-22'), '2026-11-19': { v: 0, skip: true } }
+    expect(currentStreak(C, skip19, T)).toBe(5)
+    expect(currentStreak(C, { ...skip19, ...done(T) }, T)).toBe(6)
+    expect(currentStreak(C, done('2026-11-17', '2026-11-18', '2026-11-20', '2026-11-21', '2026-11-22'), T)).toBe(3)
+    const h = H({ start: '2026-11-21' })
+    expect(currentStreak(h, { '2026-11-21': { v: 8 }, '2026-11-22': { v: 8 }, [T]: { v: 5 } }, T)).toBe(2)
+    expect(currentStreak(h, { '2026-11-21': { v: 8 }, '2026-11-22': { v: 5 }, [T]: { v: 8 } }, T)).toBe(1)
+    const mwf = check({ schedule: { type: 'days', days: [1, 3, 5] }, start: '2026-11-16' })
+    expect(currentStreak(mwf, done('2026-11-16', '2026-11-18', '2026-11-20'), T)).toBe(3)
+    const W = check({ schedule: { type: 'weekly', times: 2 }, start: '2026-11-02' })
+    const two = done('2026-11-03', '2026-11-05', '2026-11-10', '2026-11-12', '2026-11-17')
+    expect(currentStreak(W, two, T)).toBe(0)
+    expect(currentStreak(W, { ...two, '2026-11-18': { v: 0, skip: true } }, T)).toBe(2)
+  })
+  it('不会从开始那天一路数过来', () => {
+    const old = check({ start: '2016-11-23' })
+    const logs: Logs = {}
+    for (let d = '2016-11-23'; d <= T; d = addDays(d, 1)) logs[d] = { v: 1 }
+    delete logs['2026-11-20']
+    const t0 = performance.now()
+    for (let i = 0; i < 20; i++) expect(currentStreak(old, logs, T)).toBe(3)
+    expect(performance.now() - t0).toBeLessThan(20)
+  })
+})
+
+group('pauseFrom', () => {
+  it('今天已经做完就从明天开始暂停，没做完从今天', () => {
+    expect(pauseFrom(check(), done(T), T)).toBe('2026-11-24')
+    expect(pauseFrom(check(), {}, T)).toBe(T)
+    expect(pauseFrom(H(), { [T]: { v: 5 } }, T)).toBe(T)
+    expect(pauseFrom(H(), { [T]: { v: 8 } }, T)).toBe('2026-11-24')
+    expect(pauseFrom(check({ schedule: { type: 'weekly', times: 3 } }), done(T), T)).toBe('2026-11-24')
   })
 })
