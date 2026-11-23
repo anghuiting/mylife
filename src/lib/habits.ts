@@ -1,5 +1,5 @@
 import type { DayLog, Habit, Logs } from '../types'
-import { addDays, dow } from './dates'
+import { addDays, addMonths, dow, mondayOf } from './dates'
 
 // 规则见 docs/2026-11-23-habits-design.md
 
@@ -27,15 +27,16 @@ export function dayState(h: Habit, logs: Logs, d: string, today: string): DaySta
   return d === today ? 'pending' : 'missed'
 }
 
+const timesOf = (h: Habit) => (h.schedule.type === 'weekly' ? h.schedule.times : 7)
+
 export type WeekState = 'achieved' | 'skipped' | 'missed' | 'pending' | 'none'
 
 export function weekState(h: Habit, logs: Logs, monday: string, today: string): { count: number; state: WeekState } {
   const sunday = addDays(monday, 6)
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const count = days.filter((d) => d <= today && isActive(h, d) && (logs[d]?.v ?? 0) >= h.target).length
-  const times = h.schedule.type === 'weekly' ? h.schedule.times : 7
   let state: WeekState
-  if (count >= times) state = 'achieved'
+  if (count >= timesOf(h)) state = 'achieved'
   else if (monday > today || sunday < h.start) state = 'none'
   else if (sunday >= today) state = 'pending'
   // 开始那周、暂停过的周没达标，不算失败
@@ -75,4 +76,121 @@ export function groupLogs(docs: { habitId: string; days?: Logs }[]) {
   const out: Record<string, Logs> = {}
   for (const d of docs) out[d.habitId] = { ...out[d.habitId], ...d.days }
   return out
+}
+
+
+// 连续：只看该做的天（每周 N 次的看周）；休息、跳过、今天还没做完都不打断
+export function streaks(h: Habit, logs: Logs, today: string) {
+  let current = 0
+  let longest = 0
+  const hit = () => (longest = Math.max(longest, ++current))
+  if (h.schedule.type === 'weekly') {
+    for (let m = mondayOf(h.start); m <= today; m = addDays(m, 7)) {
+      const s = weekState(h, logs, m, today).state
+      if (s === 'achieved') hit()
+      else if (s === 'missed') current = 0
+    }
+  } else {
+    for (let d = h.start; d <= today; d = addDays(d, 1)) {
+      if (!isDue(h, d)) continue
+      const s = dayState(h, logs, d, today)
+      if (s === 'done') hit()
+      else if ((s === 'missed' || s === 'partial') && d !== today) current = 0
+    }
+  }
+  return { current, longest }
+}
+
+// 完成率 0–1；没有可算的天返回 null。每周 N 次的习惯算周一落在 [from, to] 的周
+export function rate(h: Habit, logs: Logs, from: string, to: string, today: string): number | null {
+  let sum = 0
+  let n = 0
+  if (h.schedule.type === 'weekly') {
+    const first = mondayOf(from) === from ? from : addDays(mondayOf(from), 7)
+    for (let m = first; m <= to; m = addDays(m, 7)) {
+      const { count, state } = weekState(h, logs, m, today)
+      if (state === 'achieved' || state === 'missed') {
+        sum += Math.min(count / h.schedule.times, 1)
+        n++
+      }
+    }
+  } else {
+    const end = to < today ? to : today
+    for (let d = from > h.start ? from : h.start; d <= end; d = addDays(d, 1)) {
+      if (!isDue(h, d)) continue
+      const s = dayState(h, logs, d, today)
+      if (s === 'skipped' || (d === today && s !== 'done')) continue
+      if (s === 'done') sum++
+      n++
+    }
+  }
+  return n ? sum / n : null
+}
+
+export function summary(h: Habit, logs: Logs, today: string) {
+  const weekly = h.schedule.type === 'weekly'
+  return {
+    unit: weekly ? '周' : '天',
+    ...streaks(h, logs, today),
+    recentLabel: weekly ? '近 4 周' : '近 30 天',
+    recent: rate(h, logs, weekly ? addDays(mondayOf(today), -21) : addDays(today, -29), today, today),
+    all: rate(h, logs, weekly ? mondayOf(h.start) : h.start, today, today),
+  }
+}
+
+// 近 12 周 / 近 12 个月，从早到晚，最后一个是现在
+export function weeklyTrend(h: Habit, logs: Logs, today: string) {
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = addDays(mondayOf(today), -7 * (11 - i))
+    return rate(h, logs, m, addDays(m, 6), today)
+  })
+}
+
+export function monthlyTrend(h: Habit, logs: Logs, today: string) {
+  return Array.from({ length: 12 }, (_, i) => {
+    const first = addMonths(today.slice(0, 8) + '01', i - 11)
+    return rate(h, logs, first, addDays(addMonths(first, 1), -1), today)
+  })
+}
+
+export type Cell = { date: string; level: 0 | 1 | 2 | 3 | 4 | null; skipped: boolean }
+
+function level(h: Habit, log: DayLog | undefined, s: DayState): Cell['level'] {
+  if (s === 'done') return 4
+  if (s === 'missed') return 0
+  if (s !== 'partial') return null
+  const r = log!.v / h.target
+  return r < 1 / 3 ? 1 : r < 2 / 3 ? 2 : 3
+}
+
+// 过去 53 周，每列一周（周一到周日），最后一列是本周
+export function heatmap(h: Habit, logs: Logs, today: string): Cell[][] {
+  const first = addDays(mondayOf(today), -52 * 7)
+  return Array.from({ length: 53 }, (_, w) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(first, w * 7 + i)
+      const s = dayState(h, logs, date, today)
+      return { date, level: level(h, logs[date], s), skipped: s === 'skipped' }
+    }),
+  )
+}
+
+export type TodayItem = { habit: Habit; state: DayState; log?: DayLog; week?: { count: number; times: number; achieved: boolean } }
+
+export function todayList(habits: Habit[], logs: Record<string, Logs>, today: string) {
+  const due: TodayItem[] = []
+  const resting: Habit[] = []
+  for (const h of [...habits].sort((a, b) => a.createdAt - b.createdAt)) {
+    if (!isActive(h, today)) continue
+    const l = logs[h.id] ?? {}
+    const item: TodayItem = { habit: h, state: dayState(h, l, today, today), log: l[today] }
+    if (h.schedule.type === 'weekly') {
+      const { count } = weekState(h, l, mondayOf(today), today)
+      item.week = { count, times: timesOf(h), achieved: count >= timesOf(h) }
+      due.push(item)
+    } else if (isDue(h, today)) due.push(item)
+    else resting.push(h)
+  }
+  const counted = due.filter((i) => i.state !== 'skipped')
+  return { due, resting, done: counted.filter((i) => i.state === 'done' || i.week?.achieved).length, total: counted.length }
 }
