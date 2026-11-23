@@ -1,4 +1,4 @@
-import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type CollectionReference } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, getDocs, getDocsFromServer, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
@@ -103,8 +103,12 @@ export async function exportData() {
 }
 
 function download(data: unknown, name: string) {
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), name)
+}
+
+function downloadBlob(blob: Blob, name: string) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  a.href = URL.createObjectURL(blob)
   a.download = name
   a.click()
 }
@@ -301,34 +305,45 @@ export function deletePhotos(ids: string[]) {
   }
 }
 
+// 照片存好就不会再改，所以先从本机缓存读，读不到才上网（每次打开 App 不用重新下载）
+async function cacheFirst(ref: DocumentReference) {
+  const cached = await getDocFromCache(ref).then((d) => d.data()?.data as string | undefined).catch(() => undefined)
+  if (cached) return cached
+  return getDoc(ref)
+    .then((d) => (d.data()?.data as string | undefined) ?? null)
+    .catch(() => null)
+}
+
+export async function loadThumb(id: string) {
+  const v = thumbCache.get(id) ?? (await cacheFirst(doc(thumbsCol(), id)))
+  if (v) thumbCache.set(id, v)
+  return v
+}
+
+export const getPhoto = (id: string) => cacheFirst(doc(photosCol(), id))
+
 export function useThumb(id: string) {
-  const [src, setSrc] = useState(thumbCache.get(id) ?? null)
+  const [got, setGot] = useState<{ id: string; src: string | null }>({ id, src: thumbCache.get(id) ?? null })
   useEffect(() => {
     if (!id) return
-    if (thumbCache.has(id)) return setSrc(thumbCache.get(id)!)
     let live = true
-    getDoc(doc(thumbsCol(), id))
-      .then((d) => {
-        const v = d.data()?.data as string | undefined
-        if (!v) return
-        thumbCache.set(id, v)
-        if (live) setSrc(v)
-      })
-      .catch(() => {})
+    loadThumb(id).then((src) => live && setGot({ id, src }))
     return () => {
       live = false
     }
   }, [id])
-  return src
+  return got.id === id ? got.src : (thumbCache.get(id) ?? null) // 换了照片就不显示上一张
 }
 
-export const getPhoto = (id: string) =>
-  getDoc(doc(photosCol(), id))
-    .then((d) => (d.data()?.data as string | undefined) ?? null)
-    .catch(() => null)
-
-// 照片单独导出成一个文件（比较大）：{ 照片 id: 图片数据 }
+// 照片单独导出成一个文件（比较大）：{ 照片 id: 图片数据 }。从服务器读全部，没网就提示，不会只导出一部分
 export async function exportJournalPhotos() {
-  const s = await getDocs(photosCol())
-  download(Object.fromEntries(s.docs.map((d) => [d.id, d.data().data])), `mylife-photos-${todayISO()}.json`)
+  try {
+    const s = await getDocsFromServer(photosCol())
+    const parts = ['{']
+    s.docs.forEach((d, i) => parts.push(`${i ? ',' : ''}\n${JSON.stringify(d.id)}:${JSON.stringify(d.data().data)}`))
+    parts.push('\n}')
+    downloadBlob(new Blob(parts, { type: 'application/json' }), `mylife-photos-${todayISO()}.json`)
+  } catch (e) {
+    fail(e as Error)
+  }
 }

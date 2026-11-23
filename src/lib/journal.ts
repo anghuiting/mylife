@@ -15,6 +15,10 @@ export const TYPES: [JournalType, string][] = [['diary', '日记'], ['note', '�
 
 export const hasContent = (e: Entry) => [e.title, e.body, ...e.items].some((s) => s.trim())
 
+// 写日记时有没有改过（改过才在关掉时问「确定不要了吗」）
+export const entryChanged = (before: Entry, now: Entry, added: number, removed: number) =>
+  added > 0 || removed > 0 || JSON.stringify(before) !== JSON.stringify(now)
+
 // 去掉开头的 #；和用过的标签不分大小写合并
 export function normalizeTag(s: string, known: string[]) {
   const t = s.trim().replace(/^#+/, '').trim()
@@ -29,6 +33,12 @@ function countTags(entries: Entry[]) {
 }
 
 export const tagSuggestions = (entries: Entry[]) => countTags(entries).map(([t]) => t)
+
+// 把输入框里的标签加进去（打了字没点「添加」就保存也算）；这次已经加的也一起不分大小写合并
+export function withPendingTag(tags: string[], text: string, known: string[]) {
+  const t = normalizeTag(text, [...tags, ...known])
+  return t && !tags.includes(t) ? [...tags, t] : tags
+}
 
 const newestFirst = (a: Entry, b: Entry) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
 
@@ -80,7 +90,7 @@ export function yearRecap(entries: Entry[], year: number) {
 }
 
 export function searchEntries(entries: Entry[], q: { text: string; mood: Mood | null; tag: string | null }) {
-  const t = q.text.trim().toLowerCase()
+  const t = q.text.trim().replace(/^#+/, '').toLowerCase() // 卡片上标签显示成 #朋友，搜的时候也可能带 #
   return entries
     .filter(
       (e) =>

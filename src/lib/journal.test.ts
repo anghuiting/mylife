@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry } from '../types'
-import { hasContent, monthRecap, MOODS, normalizeTag, onThisDay, photoBytes, searchEntries, tagSuggestions, yearRecap } from './journal'
+import { entryChanged, hasContent, monthRecap, MOODS, normalizeTag, onThisDay, photoBytes, searchEntries, tagSuggestions, withPendingTag, yearRecap } from './journal'
+import { chooseStep } from './photo'
 
 let n = 0
 const en = (p: Partial<Entry>): Entry => ({
@@ -96,5 +97,30 @@ describe('搜索', () => {
 describe('照片空间', () => {
   it('大图加上小图（按大图的 1/10 估算）', () => {
     expect(photoBytes([en({ photos: [{ id: 'a', bytes: 150000 }] }), en({ photos: [{ id: 'b', bytes: 100000 }] })])).toBe(275000)
+  })
+})
+
+describe('审查发现的问题', () => {
+  it('有没有改过：改了才需要问「确定不要了吗」', () => {
+    const a = en({ body: '原来' })
+    expect(entryChanged(a, { ...a }, 0, 0)).toBe(false)
+    expect(entryChanged(a, { ...a, body: '改了' }, 0, 0)).toBe(true)
+    expect(entryChanged(a, { ...a }, 1, 0)).toBe(true)
+    expect(entryChanged(a, { ...a }, 0, 1)).toBe(true)
+  })
+  it('打了字没点「添加」的标签，保存时也加上；同一次加的不分大小写合并', () => {
+    expect(withPendingTag(['工作'], ' #旅行 ', [])).toEqual(['工作', '旅行'])
+    expect(withPendingTag(['Travel'], 'travel', [])).toEqual(['Travel'])
+    expect(withPendingTag(['工作'], '  ', [])).toEqual(['工作'])
+    expect(withPendingTag([], 'work', ['Work'])).toEqual(['Work'])
+  })
+  it('搜索时开头的 # 不影响', () => {
+    const a = en({ tags: ['朋友'] })
+    expect(searchEntries([a, en({})], { text: '#朋友', mood: null, tag: null })).toEqual([a])
+  })
+  it('照片压缩：选第一个够小的；都不够小但没超过上限就用最后一个；超过上限就放弃', () => {
+    expect(chooseStep([400, 300, 200, 100], 250, 700)).toBe(2)
+    expect(chooseStep([900, 800, 600], 250, 700)).toBe(2)
+    expect(chooseStep([900, 800, 750], 250, 700)).toBe(null)
   })
 })

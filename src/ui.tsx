@@ -10,10 +10,13 @@ export const chip = (on: boolean) =>
   `shrink-0 rounded-full px-4 py-1.5 text-sm ${on ? 'bg-lav text-white' : 'bg-paper text-muted shadow-soft'}`
 export const label = 'text-xs tracking-[0.25em] text-muted'
 
+// 按 Esc 关面板；打中文时用 Esc 取消候选字不算
+export const closesOnKey = (e: { key: string; isComposing: boolean; keyCode: number }) => e.key === 'Escape' && !e.isComposing && e.keyCode !== 229
+
 // 从底部弹出的面板（电脑上居中）
 export function Sheet({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => closesOnKey(e) && onClose()
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   }, [onClose])

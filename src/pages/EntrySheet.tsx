@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { addDays } from '../lib/dates'
-import { hasContent, MOODS, normalizeTag, tagSuggestions, TYPES } from '../lib/journal'
+import { entryChanged, hasContent, MOODS, tagSuggestions, TYPES, withPendingTag } from '../lib/journal'
 import { compressImage } from '../lib/photo'
 import { deletePhotos, newId, saveEntry, savePhoto } from '../store'
 import type { Entry, JournalType, Mood } from '../types'
@@ -27,7 +27,8 @@ function Field({ name, children }: { name?: string; children: ReactNode }) {
 
 // 写日记 / 改日记；取消时什么都不写，新加的照片也不会存
 export default function EntrySheet({ entry, entries, today, onClose }: { entry: Entry; entries: Entry[]; today: string; onClose: () => void }) {
-  const [f, setF] = useState<Entry>({ ...entry, items: entry.items.length === 3 ? entry.items : ['', '', ''] })
+  const [initial] = useState<Entry>(() => ({ ...entry, items: entry.items.length === 3 ? entry.items : ['', '', ''] }))
+  const [f, setF] = useState(initial)
   const [pending, setPending] = useState<Pending[]>([])
   const [removed, setRemoved] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -41,8 +42,10 @@ export default function EntrySheet({ entry, entries, today, onClose }: { entry: 
   async function addPhotos(files: FileList | null) {
     if (!files) return
     setBusy(true)
+    const room = MAX_PHOTOS - count
+    if (files.length > room) alert(`每篇最多 ${MAX_PHOTOS} 张，多出来的 ${files.length - room} 张没有加`)
     const added: Pending[] = []
-    for (const file of [...files].slice(0, MAX_PHOTOS - count)) {
+    for (const file of [...files].slice(0, room)) {
       try {
         added.push({ id: newId(), ...(await compressImage(file)) })
       } catch {
@@ -62,9 +65,16 @@ export default function EntrySheet({ entry, entries, today, onClose }: { entry: 
   }
 
   function addTag(s: string) {
-    const t = normalizeTag(s, known)
-    if (t && !f.tags.includes(t)) set({ tags: [...f.tags, t] })
+    set({ tags: withPendingTag(f.tags, s, known) })
     setTagText('')
+  }
+
+  // 点面板外面、按 Esc 关掉时：改过就先问，免得一篇日记不小心没了
+  function close() {
+    if (entryChanged(initial, f, pending.length, removed.length) || tagText.trim()) {
+      if (!confirm('这篇还没保存，确定不要了吗？')) return
+    }
+    onClose()
   }
 
   function save() {
@@ -72,14 +82,14 @@ export default function EntrySheet({ entry, entries, today, onClose }: { entry: 
     for (const p of pending) savePhoto(p.id, p.full, p.thumb)
     deletePhotos(removed)
     const now = Date.now()
-    saveEntry({ ...clean, photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))], createdAt: f.createdAt || now, updatedAt: now }, entry.id ? entry : undefined)
+    saveEntry({ ...clean, tags: withPendingTag(f.tags, tagText, known), photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))], createdAt: f.createdAt || now, updatedAt: now }, entry.id ? entry : undefined)
     onClose()
   }
 
   const yesterday = addDays(today, -1)
 
   return (
-    <Sheet onClose={onClose}>
+    <Sheet onClose={close}>
       <div className="flex flex-wrap gap-2">
         {TYPES.map(([t, name]) => (
           <button key={t} className={chip(f.type === t)} onClick={() => set({ type: t as JournalType })}>{name}</button>
@@ -91,6 +101,7 @@ export default function EntrySheet({ entry, entries, today, onClose }: { entry: 
           {MOODS.map((m, i) => (
             <button
               key={m.name}
+              aria-pressed={f.mood === i + 1}
               className={`flex w-14 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] ${f.mood === i + 1 ? 'bg-lav-soft text-lav-deep outline-2 outline-lav' : 'text-muted'}`}
               onClick={() => set({ mood: f.mood === i + 1 ? null : ((i + 1) as Mood) })}
             >

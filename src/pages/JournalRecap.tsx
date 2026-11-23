@@ -8,15 +8,18 @@ import { Thumb } from './Photos'
 // 回顾：没写的日子只显示日期数字，不标成「漏了」
 export default function JournalRecap({ entries, today, onPhoto }: { entries: Entry[]; today: string; onPhoto: (ids: string[], start: number) => void }) {
   const [mode, setMode] = useState<'month' | 'year'>('month')
-  const [back, setBack] = useState(0) // 往前几个月 / 几年，跟着今天走
+  // 往前几个月 / 几年，跟着今天走；按月、按年各记各的，切换时不会跳回今年
+  const [monthBack, setMonthBack] = useState(0)
+  const [yearBack, setYearBack] = useState(0)
+  const back = mode === 'month' ? monthBack : yearBack
+  const setBack = mode === 'month' ? setMonthBack : setYearBack
   const thisMonth = today.slice(0, 7)
-  const month = shiftMonth(thisMonth, mode === 'month' ? -back : 0)
-  const year = Number(today.slice(0, 4)) - (mode === 'year' ? back : 0)
+  const month = shiftMonth(thisMonth, -monthBack)
+  const year = Number(today.slice(0, 4)) - yearBack
 
   function openMonth(m: string) {
-    const diff = (Number(thisMonth.slice(0, 4)) - Number(m.slice(0, 4))) * 12 + Number(thisMonth.slice(5)) - Number(m.slice(5))
     setMode('month')
-    setBack(Math.max(diff, 0))
+    setMonthBack((Number(thisMonth.slice(0, 4)) - Number(m.slice(0, 4))) * 12 + Number(thisMonth.slice(5)) - Number(m.slice(5)))
   }
 
   const switcher = (
@@ -30,11 +33,11 @@ export default function JournalRecap({ entries, today, onPhoto }: { entries: Ent
   return (
     <>
       <div className="mt-3 flex items-center gap-2">
-        <button className={chip(mode === 'month') + ' px-3! py-1! text-sm'} onClick={() => { if (mode !== 'month') { setMode('month'); setBack(0) } }}>按月</button>
-        <button className={chip(mode === 'year') + ' px-3! py-1! text-sm'} onClick={() => { if (mode !== 'year') { setMode('year'); setBack(0) } }}>按年</button>
+        <button className={chip(mode === 'month') + ' px-3! py-1! text-sm'} onClick={() => setMode('month')}>按月</button>
+        <button className={chip(mode === 'year') + ' px-3! py-1! text-sm'} onClick={() => { setMode('year'); setYearBack(Number(today.slice(0, 4)) - Number(month.slice(0, 4))) }}>按年</button>
         {switcher}
       </div>
-      {mode === 'month' ? <Month entries={entries} month={month} today={today} onPhoto={onPhoto} /> : <Year entries={entries} year={year} onOpen={openMonth} />}
+      {mode === 'month' ? <Month entries={entries} month={month} today={today} onPhoto={onPhoto} /> : <Year entries={entries} year={year} thisMonth={thisMonth} onOpen={openMonth} />}
     </>
   )
 }
@@ -66,7 +69,7 @@ function Month({ entries, month, today, onPhoto }: { entries: Entry[]; month: st
             const date = `${month}-${String(i + 1).padStart(2, '0')}`
             const m = r.moodByDay[date]
             return (
-              <span key={date} title={m ? `${i + 1}日 ${MOODS[m - 1].name}` : undefined} className={`grid aspect-square place-items-center rounded-lg ${date > today ? '' : 'bg-line/50'}`}>
+              <span key={date} title={m ? `${i + 1}日 ${MOODS[m - 1].name}` : undefined} aria-label={m ? `${i + 1}日 ${MOODS[m - 1].name}` : `${i + 1}日`} className={`grid aspect-square place-items-center rounded-lg ${date > today ? '' : 'bg-line/50'}`}>
                 {m ? <span className="text-lg">{MOODS[m - 1].emoji}</span> : <span className="text-[10px] text-muted">{i + 1}</span>}
               </span>
             )
@@ -108,14 +111,14 @@ function Month({ entries, month, today, onPhoto }: { entries: Entry[]; month: st
   )
 }
 
-function Year({ entries, year, onOpen }: { entries: Entry[]; year: number; onOpen: (month: string) => void }) {
+function Year({ entries, year, thisMonth, onOpen }: { entries: Entry[]; year: number; thisMonth: string; onOpen: (month: string) => void }) {
   const months = yearRecap(entries, year)
   return (
     <div className="mt-4 grid grid-cols-3 gap-2">
       {months.map((m) => (
-        <button key={m.month} className={card + ' flex flex-col items-center gap-1 px-2 py-3'} onClick={() => onOpen(m.month)}>
+        <button key={m.month} disabled={m.month > thisMonth} className={card + ' flex flex-col items-center gap-1 px-2 py-3 disabled:opacity-40'} onClick={() => onOpen(m.month)}>
           <span className="text-sm">{Number(m.month.slice(5))}月</span>
-          {m.photo ? <Thumb id={m.photo.id} size={56} onClick={() => onOpen(m.month)} /> : <span className="grid size-14 place-items-center text-2xl">{m.mood ? MOODS[m.mood - 1].emoji : ''}</span>}
+          {m.photo ? <Thumb id={m.photo.id} size={56} /> : <span className="grid size-14 place-items-center text-2xl">{m.mood ? MOODS[m.mood - 1].emoji : ''}</span>}
           <span className="text-xs text-muted">{m.count ? `${m.count} 篇` : '—'}{m.photo && m.mood ? ` ${MOODS[m.mood - 1].emoji}` : ''}</span>
         </button>
       ))}

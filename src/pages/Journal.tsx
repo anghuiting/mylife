@@ -35,8 +35,9 @@ export function EntryCard({ e, today, years, onOpen, onPhoto }: { e: Entry; toda
       {e.title && <h3 className="mt-1.5 font-serif text-xl">{e.title}</h3>}
       <Body e={e} clamp />
       {e.photos.length > 0 && (
-        <div className="mt-2.5 flex gap-1.5">
-          {e.photos.map((p, i) => <Thumb key={p.id} id={p.id} size={years ? 96 : 68} onClick={() => onPhoto(i)} />)}
+        // 那年今天的照片大一点，用 4 格平分，4 张也不会超出手机屏幕
+        <div className={years ? 'mt-2.5 grid grid-cols-4 gap-1.5' : 'mt-2.5 flex gap-1.5'}>
+          {e.photos.map((p, i) => <Thumb key={p.id} id={p.id} size={years ? '100%' : 68} onClick={() => onPhoto(i)} />)}
         </div>
       )}
       {e.tags.length > 0 && <p className="mt-2 flex flex-wrap gap-2 text-xs text-lav-deep">{e.tags.map((t) => <span key={t}>#{t}</span>)}</p>}
@@ -92,6 +93,7 @@ export default function Journal() {
   const [writing, setWriting] = useState<Entry | null>(null)
   const [viewing, setViewing] = useState<string | null>(null)
   const [viewer, setViewer] = useState<{ ids: string[]; start: number } | null>(null)
+  const [shown, setShown] = useState(3) // 先显示最近 3 个月，照片小图不用一次全部下载
 
   if (!entries) return <p className="pt-24 text-center text-muted">载入中…</p>
   const otd = onThisDay(entries, today)
@@ -134,14 +136,15 @@ export default function Journal() {
               <div className="mt-2.5 border-t border-line pt-2.5">
                 <div className="flex flex-wrap gap-1.5">
                   {MOODS.map((m, i) => (
-                    <button key={m.name} className={chip(mood === i + 1) + ' px-3! py-1! text-xs'} onClick={() => setMood(mood === i + 1 ? null : ((i + 1) as Mood))}>
+                    <button key={m.name} aria-pressed={mood === i + 1} className={chip(mood === i + 1) + ' px-3! py-1! text-xs'} onClick={() => setMood(mood === i + 1 ? null : ((i + 1) as Mood))}>
                       {m.emoji} {m.name}
                     </button>
                   ))}
                 </div>
-                {tagSuggestions(entries).length > 0 && (
+                {(tagSuggestions(entries).length > 0 || tag) && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {tagSuggestions(entries).slice(0, 12).map((t) => (
+                    {/* 选中的标签一直显示，才能再点一下取消 */}
+                    {[...new Set([...(tag ? [tag] : []), ...tagSuggestions(entries).slice(0, 12)])].map((t) => (
                       <button key={t} className={chip(tag === t) + ' px-3! py-1! text-xs'} onClick={() => setTag(tag === t ? null : t)}>#{t}</button>
                     ))}
                   </div>
@@ -154,13 +157,16 @@ export default function Journal() {
 
           {searching && <p className="mt-5 px-1 text-sm text-muted">找到 {list.length} 篇</p>}
           {list.length
-            ? [...months].map(([m, es]) => (
+            ? [...months].slice(0, shown).map(([m, es]) => (
                 <section key={m}>
                   <h2 className={label + ' mt-6 px-1'}>{Number(m.slice(0, 4))}年{Number(m.slice(5))}月 · {es.length} 篇</h2>
                   {es.map((e) => cardOf(e))}
                 </section>
               ))
             : empty(searching ? '没有找到' : '还没有日记，写下今天的一件小事吧')}
+          {months.size > shown && (
+            <button className="mt-5 block w-full text-center text-sm text-muted" onClick={() => setShown(shown + 6)}>显示更早的日记</button>
+          )}
         </>
       )}
 

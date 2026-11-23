@@ -43,6 +43,7 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [more, setMore] = useState(false)
   const [mod, setMod] = useState<Module>(loadModule)
+  const [exporting, setExporting] = useState(false)
   useEffect(() => onAuthStateChanged(auth, setUser), [])
 
   if (user === undefined) return null
@@ -73,7 +74,9 @@ export default function App() {
           <p className="mb-4 text-sm text-muted">已登录：{user.email}</p>
           <div className="space-y-3">
             <button className="block" onClick={exportData}>导出数据（备份成文件）</button>
-            <button className="block" onClick={exportJournalPhotos}>导出日记照片（单独一个文件，比较大）</button>
+            <button className="block disabled:opacity-50" disabled={exporting} onClick={() => { setExporting(true); exportJournalPhotos().finally(() => setExporting(false)) }}>
+              {exporting ? '导出中…' : '导出日记照片（单独一个文件，比较大）'}
+            </button>
             <PhotoUsage />
             <button className="block" onClick={() => signOut(auth)}>退出登录</button>
           </div>

@@ -5,12 +5,17 @@ import { getPhoto, useThumb } from '../store'
 export function Thumb({ id, src, size, onClick }: { id: string; src?: string; size: number | string; onClick?: () => void }) {
   const loaded = useThumb(src ? '' : id)
   const url = src ?? loaded
+  const style = { width: size, height: typeof size === 'number' ? size : undefined, aspectRatio: '1' }
+  // 没有点击动作时只是一张图，不做成按钮（避免按钮套按钮）
+  if (!onClick) {
+    return <span className="block shrink-0 overflow-hidden rounded-xl bg-lav-soft" style={style}>{url && <img src={url} alt="" className="size-full object-cover" />}</span>
+  }
   return (
     <button
       type="button"
       aria-label="看照片"
       className="shrink-0 overflow-hidden rounded-xl bg-lav-soft"
-      style={{ width: size, height: typeof size === 'number' ? size : undefined, aspectRatio: '1' }}
+      style={style}
       onClick={(e) => {
         e.stopPropagation()
         onClick?.()
@@ -32,13 +37,16 @@ export function PhotoViewer({ ids, start, onClose }: { ids: string[]; start: num
     getPhoto(id).then((d) => d && setFull((f) => ({ ...f, [id]: d })))
   }, [i, ids, full])
   useEffect(() => {
+    // 先接到按键并拦下来，Esc 只关看图，不会连后面的日记面板一起关掉
     const onKey = (e: KeyboardEvent) => {
+      if (!['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+      e.stopImmediatePropagation()
       if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1))
       if (e.key === 'ArrowRight') setI((x) => Math.min(ids.length - 1, x + 1))
     }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
+    addEventListener('keydown', onKey, true)
+    return () => removeEventListener('keydown', onKey, true)
   }, [ids.length, onClose])
   const url = full[ids[i]] ?? thumb
   const nav = 'absolute top-1/2 -translate-y-1/2 px-4 py-8 text-3xl text-white/80 disabled:opacity-0'
