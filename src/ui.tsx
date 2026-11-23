@@ -47,10 +47,15 @@ export function useToday() {
   return today
 }
 
-export function Section({ title, children }: { title?: string; children: ReactNode }) {
+export function Section({ title, right, children }: { title?: string; right?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-6">
-      {title && <h2 className={label + ' mb-2 px-1'}>{title}</h2>}
+      {title && (
+        <h2 className={label + ' mb-2 flex justify-between gap-3 px-1'}>
+          <span>{title}</span>
+          {right}
+        </h2>
+      )}
       <ul className={card + ' divide-y divide-line px-5'}>{children}</ul>
     </section>
   )
