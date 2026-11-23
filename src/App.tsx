@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth'
 import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
+import Habits from './pages/Habits'
 import Login from './pages/Login'
 import Tasks from './pages/Tasks'
 import { exportData } from './store'
@@ -17,22 +18,46 @@ function NavButton({ icon, name, active, onClick }: { icon: ReactNode; name: str
 
 const svg = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const }
 const TaskIcon = <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></svg>
+const HabitIcon = <svg {...svg}><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /><circle cx="12" cy="12" r="3" /></svg>
 const MoreIcon = <svg {...svg} fill="currentColor" stroke="none">{[6, 12, 18].flatMap((x) => [6, 12, 18].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" />))}</svg>
+
+type Module = 'tasks' | 'habits'
+
+// 记住上次停在哪个模块；浏览器不让存就算了，默认任务
+const MODULE_KEY = 'mylife.module'
+function loadModule(): Module {
+  try {
+    return localStorage.getItem(MODULE_KEY) === 'habits' ? 'habits' : 'tasks'
+  } catch {
+    return 'tasks'
+  }
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [more, setMore] = useState(false)
+  const [mod, setMod] = useState<Module>(loadModule)
   useEffect(() => onAuthStateChanged(auth, setUser), [])
 
   if (user === undefined) return null
   if (!user) return <Login />
 
+  function go(m: Module) {
+    setMod(m)
+    try {
+      localStorage.setItem(MODULE_KEY, m)
+    } catch {
+      // 存不了就只在这次打开时有效
+    }
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 pb-40">
-      <Tasks />
+      {mod === 'tasks' ? <Tasks /> : <Habits />}
       {/* 底部导航：只放已经做好的模块，每做完一个加一个 */}
-      <nav className="fixed inset-x-0 bottom-0 flex justify-center gap-10 bg-cream/90 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur">
-        <NavButton icon={TaskIcon} name="任务" active />
+      <nav className="fixed inset-x-0 bottom-0 flex justify-center gap-8 bg-cream/90 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] backdrop-blur">
+        <NavButton icon={TaskIcon} name="任务" active={mod === 'tasks'} onClick={() => go('tasks')} />
+        <NavButton icon={HabitIcon} name="习惯" active={mod === 'habits'} onClick={() => go('habits')} />
         <NavButton icon={MoreIcon} name="更多" onClick={() => setMore(true)} />
       </nav>
       {more && (

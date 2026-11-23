@@ -1,25 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { addDays, dateLabel, fromISO, todayISO, weekday } from '../lib/dates'
+import { useState } from 'react'
+import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
 import { buckets } from '../lib/tasks'
 import { addTask, completeTask, reopenTask, updateTask, useCategories, useTasks } from '../store'
 import type { Category, Task } from '../types'
-import { card, chip, label, Sheet } from '../ui'
+import { card, chip, label, Section, Sheet, useToday } from '../ui'
 import TaskSheet, { DatePick } from './TaskSheet'
 
 type View = 'today' | 'upcoming' | 'inbox' | 'someday' | 'finished'
 const TABS: [View, string][] = [['today', '今天'], ['upcoming', '即将到来'], ['inbox', '收件箱'], ['someday', '以后再说']]
 const TITLES: Record<View, string> = { today: '今天', upcoming: '即将到来', inbox: '收件箱', someday: '以后再说', finished: '已完成' }
-
-// App 一直开着过了午夜，回到前台时更新"今天"
-function useToday() {
-  const [today, setToday] = useState(todayISO)
-  useEffect(() => {
-    const on = () => setToday(todayISO())
-    document.addEventListener('visibilitychange', on)
-    return () => document.removeEventListener('visibilitychange', on)
-  }, [])
-  return today
-}
 
 function QuickAdd({ onAdd }: { onAdd: (title: string) => void }) {
   const [v, setV] = useState('')
@@ -82,15 +71,6 @@ function Row({ t, today, cats, showDate, onOpen, onMove }: RowProps) {
         </button>
       )}
     </li>
-  )
-}
-
-function Section({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="mt-6">
-      {title && <h2 className={label + ' mb-2 px-1'}>{title}</h2>}
-      <ul className={card + ' divide-y divide-line px-5'}>{children}</ul>
-    </section>
   )
 }
 
