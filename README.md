@@ -2,7 +2,7 @@
 
 个人生活管理 App，做成 PWA：手机上添加到主屏幕后像普通 App 一样用，电脑上直接用浏览器打开。
 
-目前完成的模块：**任务**、**习惯**。
+目前完成的模块：**任务**、**习惯**、**记账**。
 
 ## 用到的东西
 
@@ -22,7 +22,7 @@
 
 ## 备份数据
 
-App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务、习惯、习惯记录和分类。
+App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务、习惯、习惯记录、记账（账目、账户、预算、固定支出、存钱目标）和分类。
 
 ## 修改代码
 
@@ -31,7 +31,7 @@ App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面�
 ```bash
 npm install     # 安装依赖
 npm run dev     # 本地运行，浏览器打开显示的网址
-npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计）
+npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算）
 ```
 
 推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
@@ -42,7 +42,7 @@ npm test        # 跑测试（日期计算、重复任务、视图分组、习�
 |---|---|
 | `src/firebase.ts` | Firebase 项目配置 |
 | `src/store.ts` | 所有数据读写 |
-| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）的计算（都有测试） |
+| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）、记账（金额、余额、预算、到期日）的计算（都有测试） |
 | `src/pages/` | 页面 |
 | `src/ui.tsx` | 共用的样式和弹出面板 |
 | `firestore.rules` | 数据权限规则：每个人只能读写自己的数据。这个文件只是留底，实际生效的是贴在 Firebase 控制台 Firestore → Rules 里的那份，改了要重新贴 |
@@ -80,4 +80,27 @@ users/{uid}/habitLogs/{habitId}_{YYYY}      每个习惯每年一份
 users/{uid}/meta/settings
   categories          任务分类 [{ name, color }]
   habitCategories     习惯分类 [{ name, color }]
+
+金额一律存「分」的整数（RM 12.50 存 1250）
+
+users/{uid}/finance/{YYYY-MM}             每个月的账一份
+  month
+  txs                 { [id]: { type, amount, currency, original, rate, category,
+                        account, toAccount, date, note, billId, createdAt } }
+                      type: expense | income | transfer | refund | adjust
+                      amount 是马币；外币时 original 是外币金额、rate 是 1 外币 = 多少马币
+
+users/{uid}/meta/finance
+  accounts            [{ id, name, emoji, kind: daily | saving, opening, archived }]
+  expenseCats, incomeCats   [{ name, emoji }]
+  budget              { total, byCategory: { 分类: 金额 } }
+  lastRates           每种外币上次用的汇率
+
+users/{uid}/bills/{id}                    固定支出
+  name, emoji, amount, category, account
+  repeat              { type: 'monthly', day } | { type: 'yearly', month, day }
+
+users/{uid}/savings/{id}                  存钱目标
+  name, emoji, target, deadline
+  moves               [{ date, amount（存入为正、取出为负）, note }]
 ```
