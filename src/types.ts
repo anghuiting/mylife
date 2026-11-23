@@ -43,3 +43,59 @@ export type Habit = {
 export type DayLog = { v: number; skip?: boolean; note?: string }
 
 export type Logs = Record<string, DayLog> // 一个习惯：'YYYY-MM-DD' → 当天记录
+
+export type Currency = 'MYR' | 'SGD' | 'CNY' | 'THB'
+
+export type TxType = 'expense' | 'income' | 'transfer' | 'refund' | 'adjust'
+
+// 金额一律是「分」的整数，amount 是马币
+export type Tx = {
+  id: string
+  type: TxType
+  amount: number // adjust 可以是负数，其他都是正数
+  currency: Currency
+  original: number | null // 外币金额（分）；马币为 null
+  rate: number | null // 1 外币 = 多少马币
+  category: string | null
+  account: string
+  toAccount: string | null // 转账的目标账户
+  date: string
+  note: string
+  billId: string | null // 从固定支出记的
+  createdAt: number
+}
+
+export type Account = { id: string; name: string; emoji: string; kind: 'daily' | 'saving'; opening: number; archived: boolean }
+
+export type FinCat = { name: string; emoji: string }
+
+export type Budget = { total: number | null; byCategory: Record<string, number> }
+
+export type FinanceSettings = {
+  accounts: Account[]
+  expenseCats: FinCat[]
+  incomeCats: FinCat[]
+  budget: Budget
+  lastRates: Partial<Record<Currency, number>>
+}
+
+export type Bill = {
+  id: string
+  name: string
+  emoji: string
+  amount: number
+  category: string
+  account: string
+  repeat: { type: 'monthly'; day: number } | { type: 'yearly'; month: number; day: number }
+  createdAt: number
+}
+
+export type Goal = {
+  id: string
+  name: string
+  emoji: string
+  target: number
+  deadline: string | null
+  moves: { date: string; amount: number; note: string }[] // 存入为正，取出为负
+  createdAt: number
+}

@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest'
+import type { Account, Bill, Goal, Tx } from '../types'
+import { daysInMonth, shiftMonth } from './dates'
+import {
+  accountTotals, balances, budgetRows, categorySpend, convert, dailySpend, formatMoney, groupByDay,
+  incomeVsSpend, monthSummary, nextDue, parseMoney, saved, upcomingBills,
+} from './finance'
+
+const T = '2026-11-23'
+let n = 0
+const tx = (p: Partial<Tx>): Tx => ({
+  id: `t${++n}`, type: 'expense', amount: 0, currency: 'MYR', original: null, rate: null, category: '餐饮',
+  account: 'cash', toAccount: null, date: T, note: '', billId: null, createdAt: 0, ...p,
+})
+const acc = (id: string, p: Partial<Account> = {}): Account => ({ id, name: id, emoji: '💳', kind: 'daily', opening: 0, archived: false, ...p })
+const bill = (id: string, repeat: Bill['repeat']): Bill => ({ id, name: id, emoji: '🏠', amount: 1000, category: '居住', account: 'bank', repeat, createdAt: 0 })
+
+describe('月份', () => {
+  it('天数和前后月份', () => {
+    expect(daysInMonth('2026-02')).toBe(28)
+    expect(daysInMonth('2028-02')).toBe(29)
+    expect(shiftMonth('2026-11', 2)).toBe('2027-01')
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+  })
+})
+
+describe('金额', () => {
+  it('输入的金额换成分', () => {
+    expect(parseMoney('12.5')).toBe(1250)
+    expect(parseMoney('1,200.5')).toBe(120050)
+    expect(parseMoney('12.')).toBe(1200)
+    expect(parseMoney('.5')).toBe(50)
+    expect(parseMoney('0.29')).toBe(29)
+    expect(parseMoney('0')).toBe(0)
+    for (const bad of ['abc', '-3', '1.234', '', '.']) expect(parseMoney(bad)).toBe(null)
+  })
+  it('显示金额', () => {
+    expect(formatMoney(184650)).toBe('RM 1,846.50')
+    expect(formatMoney(-1250)).toBe('-RM 12.50')
+    expect(formatMoney(35000, 'THB')).toBe('฿350.00')
+    expect(formatMoney(1200, 'SGD')).toBe('S$12.00')
+    expect(formatMoney(3000, 'CNY')).toBe('¥30.00')
+  })
+  it('外币按汇率换成马币，四舍五入到分', () => {
+    expect(convert(35000, 0.13)).toBe(4550)
+    expect(convert(1999, 3.1)).toBe(6197)
+  })
+})
+
+describe('月度汇总', () => {
+  const txs = [
+    tx({ amount: 1000 }), tx({ amount: 500 }), tx({ type: 'refund', amount: 300 }),
+    tx({ type: 'income', amount: 450000, category: '工资' }),
+    tx({ type: 'transfer', amount: 10000, category: null, toAccount: 'tng' }),
+    tx({ type: 'adjust', amount: 5000, category: null }),
+    tx({ amount: 9999, date: '2026-10-31' }),
+  ]
+  it('退款抵扣支出，转账和调整不算', () => {
+    expect(monthSummary(txs, '2026-11')).toEqual({ spend: 1200, income: 450000, net: 448800 })
+  })
+})
+
+describe('分类和预算', () => {
+  const txs = [
+    tx({ amount: 500 }), tx({ amount: 300 }), tx({ amount: 200, category: '交通' }),
+    tx({ amount: 1000, category: '购物' }), tx({ type: 'refund', amount: 1500, category: '购物' }),
+  ]
+  it('分类花费从多到少，退款多过花费时不会变负数', () => {
+    expect(categorySpend(txs, '2026-11')).toEqual([{ category: '餐饮', spent: 800 }, { category: '交通', spent: 200 }])
+  })
+  it('对比预算', () => {
+    expect(budgetRows(txs, '2026-11', { total: 2000, byCategory: { 餐饮: 600, 娱乐: 1000 } })).toEqual([
+      { category: '餐饮', spent: 800, budget: 600, over: 200 },
+      { category: '交通', spent: 200, budget: null, over: 0 },
+      { category: '娱乐', spent: 0, budget: 1000, over: 0 },
+    ])
+  })
+})
+
+describe('账户余额', () => {
+  const accounts = [acc('cash', { opening: 10000 }), acc('bank', { kind: 'saving' }), acc('tng')]
+  const txs = [
+    tx({ amount: 1250 }),
+    tx({ type: 'income', amount: 450000, account: 'bank', category: '工资' }),
+    tx({ type: 'transfer', amount: 10000, account: 'bank', toAccount: 'tng', category: null }),
+    tx({ type: 'refund', amount: 3990, account: 'bank', category: '购物' }),
+    tx({ type: 'adjust', amount: -500, category: null }),
+  ]
+  it('开始余额加上每一笔', () => {
+    const bal = balances(accounts, txs)
+    expect(bal).toEqual({ cash: 8250, bank: 443990, tng: 10000 })
+    expect(accountTotals(accounts, bal)).toEqual({ daily: 18250, saving: 443990, total: 462240 })
+  })
+})
+
+describe('固定支出', () => {
+  it('到期日：月底和 2 月 29 日', () => {
+    expect(nextDue(bill('a', { type: 'monthly', day: 31 }), '2026-02-01')).toBe('2026-02-28')
+    expect(nextDue(bill('a', { type: 'monthly', day: 31 }), T)).toBe('2026-11-30')
+    expect(nextDue(bill('a', { type: 'monthly', day: 1 }), T)).toBe('2026-12-01')
+    expect(nextDue(bill('a', { type: 'yearly', month: 2, day: 29 }), '2027-01-10')).toBe('2027-02-28')
+    expect(nextDue(bill('a', { type: 'yearly', month: 2, day: 29 }), '2028-01-10')).toBe('2028-02-29')
+    expect(nextDue(bill('a', { type: 'yearly', month: 3, day: 15 }), T)).toBe('2027-03-15')
+  })
+  it('即将要付：3 天前到 7 天后，记过的不再显示', () => {
+    const bills = [
+      bill('rent', { type: 'monthly', day: 30 }),
+      bill('netflix', { type: 'monthly', day: 26 }),
+      bill('gym', { type: 'monthly', day: 21 }),
+      bill('far', { type: 'monthly', day: 1 }),
+      bill('insurance', { type: 'yearly', month: 3, day: 15 }),
+    ]
+    const r = upcomingBills(bills, [], T)
+    expect(r.map((x) => [x.bill.id, x.due, x.days])).toEqual([
+      ['gym', '2026-11-21', -2],
+      ['netflix', '2026-11-26', 3],
+      ['rent', '2026-11-30', 7],
+    ])
+    const paid = upcomingBills(bills, [tx({ billId: 'netflix', date: '2026-11-24' }), tx({ billId: 'gym', date: '2026-11-18' })], T)
+    expect(paid.map((x) => x.bill.id)).toEqual(['rent'])
+  })
+})
+
+describe('存钱和报表', () => {
+  it('已存金额', () => {
+    const g: Goal = { id: 'g', name: '日本', emoji: '✈️', target: 600000, deadline: null, createdAt: 0, moves: [
+      { date: T, amount: 50000, note: '' }, { date: T, amount: 20000, note: '' }, { date: T, amount: -10000, note: '' },
+    ] }
+    expect(saved(g)).toBe(60000)
+  })
+  it('近几个月的收入和支出', () => {
+    const txs = [
+      tx({ type: 'income', amount: 400000, date: '2026-09-25' }), tx({ amount: 100000, date: '2026-09-02' }),
+      tx({ amount: 50000, date: '2026-10-10' }), tx({ type: 'refund', amount: 10000, date: '2026-10-12' }),
+      tx({ type: 'income', amount: 450000, date: '2026-11-20' }), tx({ amount: 20000, date: '2026-11-21' }),
+      tx({ amount: 77700, date: '2026-08-31' }),
+    ]
+    expect(incomeVsSpend(txs, T, 3)).toEqual([
+      { month: '2026-09', income: 400000, spend: 100000 },
+      { month: '2026-10', income: 0, spend: 40000 },
+      { month: '2026-11', income: 450000, spend: 20000 },
+    ])
+  })
+  it('每天花了多少', () => {
+    const d = dailySpend([
+      tx({ amount: 1000, date: '2026-02-03' }), tx({ type: 'refund', amount: 1500, date: '2026-02-03' }),
+      tx({ amount: 700, date: '2026-02-28' }), tx({ type: 'transfer', amount: 5000, date: '2026-02-10', category: null }),
+    ], '2026-02')
+    expect(d).toHaveLength(28)
+    expect([d[2], d[9], d[27]]).toEqual([0, 0, 700])
+  })
+  it('按天分组，新的在前', () => {
+    const a = tx({ amount: 1250, createdAt: 2 })
+    const b = tx({ amount: 1830, createdAt: 3 })
+    const c = tx({ type: 'income', amount: 450000, date: '2026-11-20', createdAt: 1 })
+    const d = tx({ amount: 4550, date: '2026-11-20', createdAt: 4 })
+    const e = tx({ type: 'transfer', amount: 10000, date: '2026-11-20', category: null, createdAt: 5 })
+    const g = groupByDay([c, a, d, b, e, tx({ amount: 1, date: '2026-10-01' })], '2026-11')
+    expect(g.map((x) => [x.date, x.net, x.txs.map((t) => t.id)])).toEqual([
+      ['2026-11-23', -3080, [b.id, a.id]],
+      ['2026-11-20', 445450, [e.id, d.id, c.id]],
+    ])
+  })
+})

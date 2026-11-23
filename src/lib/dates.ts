@@ -61,3 +61,8 @@ export const dow = (s: string) => fromISO(s).getDay()
 
 // 一周从周一开始
 export const mondayOf = (s: string) => addDays(s, -((dow(s) + 6) % 7))
+
+// 月份 'YYYY-MM'
+export const daysInMonth = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
+
+export const shiftMonth = (month: string, n: number) => addMonths(month + '-01', n).slice(0, 7)
