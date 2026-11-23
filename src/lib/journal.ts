@@ -90,4 +90,4 @@ export function searchEntries(entries: Entry[], q: { text: string; mood: Mood | 
 }
 
 // 照片大概占多少空间：大图加上小图（按大图的 1/10 估算）
-export const photoBytes = (entries: Entry[]) => Math.round(entries.reduce((s, e) => s + e.photos.reduce((p, x) => p + x.bytes, 0), 0) * 1.1)
+export const photoBytes = (entries: { photos: JournalPhoto[] }[]) => Math.round(entries.reduce((s, e) => s + e.photos.reduce((p, x) => p + x.bytes, 0), 0) * 1.1)

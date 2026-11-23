@@ -156,3 +156,40 @@ export type WellnessSettings = {
   symptoms: string[]
   waterHabitId: string | null // null = 自动找名字带「水」的数量类习惯
 }
+
+export type FieldType = 'text' | 'number' | 'date' | 'select'
+
+export type CField = { id: string; name: string; type: FieldType; options?: string[]; price?: boolean } // price：数字存「分」
+
+export type Folder = {
+  id: string
+  name: string
+  emoji: string
+  statuses: string[] // 最后一个算完成；[] = 没有状态
+  fields: CField[]
+  layout: 'list' | 'grid'
+  hidden: boolean
+  createdAt: number
+}
+
+export type ItemNote = { id: string; date: string; text: string }
+
+export type Item = {
+  id: string
+  folderId: string
+  title: string
+  status: string | null
+  values: Record<string, string | number | null> // 栏位 id → 值
+  photos: JournalPhoto[]
+  link: string
+  tags: string[]
+  note: string
+  rating: number | null // 1–5 星，5 最好
+  review: string // 感想，不限字数
+  notes: ItemNote[]
+  doneAt: string | null // 变成最后一个状态的日期
+  createdAt: number
+  updatedAt: number
+}
+
+export type CollectionsSettings = { folders: Folder[] }
