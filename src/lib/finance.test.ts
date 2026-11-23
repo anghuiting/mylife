@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Account, Bill, Goal, Tx } from '../types'
 import { daysInMonth, shiftMonth } from './dates'
 import {
-  accountTotals, adjustBy, balances, budgetRows, budgetUse, categorySpend, convert, dailySpend, formatMoney, groupByDay,
+  accountTotals, adjustBy, balances, budgetRows, budgetUse, canRemoveMove, categorySpend, convert, goalProgress, dailySpend, formatMoney, groupByDay,
   incomeVsSpend, loadedSettings, monthSummary, nextDue, nextLastRates, parseMoney, parseSigned, rateFor, saved, setRepeatType, shownMonth, upcomingBills,
 } from './finance'
 
@@ -210,5 +210,28 @@ describe('审查发现的问题', () => {
   it('调整余额按正在改的开始余额算', () => {
     expect(adjustBy(0, 0, 50000, 80000)).toBe(30000)
     expect(adjustBy(12000, 10000, 10000, 8000)).toBe(-4000)
+  })
+})
+
+describe('小问题', () => {
+  it('外币换算四舍五入不会因为小数误差少 1 分', () => {
+    expect(convert(100, 0.145)).toBe(15)
+    expect(convert(35000, 0.13)).toBe(4550)
+  })
+  it('逗号只能用在千分位', () => {
+    expect(parseMoney('1,5')).toBe(null)
+    expect(parseMoney('12,34')).toBe(null)
+    expect(parseMoney('1,234,567')).toBe(123456700)
+    expect(parseMoney('1,200.5')).toBe(120050)
+  })
+  it('删掉存钱记录不能让已存变成负数；进度条不会小于 0 或大于 1', () => {
+    const g: Goal = { id: 'g', name: '', emoji: '', target: 10000, deadline: null, createdAt: 0, moves: [
+      { date: T, amount: 10000, note: '' }, { date: T, amount: -8000, note: '' },
+    ] }
+    expect(canRemoveMove(g, 0)).toBe(false)
+    expect(canRemoveMove(g, 1)).toBe(true)
+    expect(goalProgress({ ...g, moves: [{ date: T, amount: -500, note: '' }] })).toBe(0)
+    expect(goalProgress({ ...g, moves: [{ date: T, amount: 25000, note: '' }] })).toBe(1)
+    expect(goalProgress({ ...g, target: 0 })).toBe(0)
   })
 })

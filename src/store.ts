@@ -1,4 +1,4 @@
-import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, type CollectionReference } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type CollectionReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
@@ -207,13 +207,20 @@ export function useTxs() {
   return txs
 }
 
-// 新的一笔 id 为空；改一笔是整条替换。改了日期跨月时，从原来那个月删掉
+// 新的一笔 id 为空；改一笔是整条替换。改了日期跨月时，写进新月份和从旧月份删掉一起保存，不会只成功一半
 export function saveTx(tx: Tx, prev?: Tx) {
   const id = tx.id || newId()
   const { id: _, ...data } = tx
   const month = tx.date.slice(0, 7)
-  setDoc(doc(financeCol(), month), { month, txs: { [id]: data } }, { mergeFields: ['month', new FieldPath('txs', id)] }).catch(fail)
-  if (prev && prev.date.slice(0, 7) !== month) deleteTx(prev)
+  const ref = doc(financeCol(), month)
+  const value = { month, txs: { [id]: data } }
+  const fields = { mergeFields: ['month', new FieldPath('txs', id)] }
+  if (prev && prev.date.slice(0, 7) !== month) {
+    const batch = writeBatch(db)
+    batch.set(ref, value, fields)
+    batch.update(doc(financeCol(), prev.date.slice(0, 7)), new FieldPath('txs', prev.id), deleteField())
+    batch.commit().catch(fail)
+  } else setDoc(ref, value, fields).catch(fail)
   return id
 }
 

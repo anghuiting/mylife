@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { dateLabel, fromISO } from '../lib/dates'
-import { formatMoney, parseMoney, saved } from '../lib/finance'
+import { canRemoveMove, formatMoney, goalProgress, parseMoney, saved } from '../lib/finance'
 import { deleteGoal, saveGoal, useGoals } from '../store'
 import type { Goal } from '../types'
 import { btn, card, chip, EmojiInput, input, label, Section, Sheet } from '../ui'
@@ -21,7 +21,7 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
 function Bar({ g }: { g: Goal }) {
   return (
     <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line">
-      <span className="block h-full rounded-full bg-[#3a9d6e]" style={{ width: `${Math.min(pct(g), 100)}%` }} />
+      <span className="block h-full rounded-full bg-[#3a9d6e]" style={{ width: `${goalProgress(g) * 100}%` }} />
     </span>
   )
 }
@@ -51,7 +51,9 @@ function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string;
   }
 
   function removeMove(i: number) {
-    if (!goal || !confirm('删除这条记录？')) return
+    if (!goal) return
+    if (!canRemoveMove(goal, i)) return alert('删掉这条后已存会变成负数，请先删掉后面取出的记录。')
+    if (!confirm('删除这条记录？')) return
     saveGoal({ ...goal, moves: goal.moves.filter((_, j) => j !== i) })
   }
 

@@ -104,7 +104,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
             })}
           </div>
         ) : (
-          <p className="mt-4 text-center text-sm text-muted">这个月还没有支出</p>
+          <p className="mt-4 text-center text-sm text-muted">{txs.some((t) => t.date.startsWith(month)) ? '这个月还没有支出' : '这个月还没有记账'}</p>
         )}
         <p className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted">
           <span><i className="mr-1 inline-block size-2.5 rounded-sm align-[-1px]" style={{ background: SPEND }} />已花</span>

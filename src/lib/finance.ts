@@ -3,11 +3,11 @@ import { addDays, daysInMonth, fromISO, shiftMonth } from './dates'
 
 // 规则见 docs/2026-11-23-finance-design.md；金额都是「分」的整数
 
-// 输入的金额换成分：允许千分位逗号、最多两位小数；不合法返回 null
+// 输入的金额换成分：逗号只能用在千分位（1,200.50）、最多两位小数；不合法返回 null
 export function parseMoney(s: string): number | null {
-  const t = s.replace(/[,\s]/g, '')
-  if (!/^\d*(\.\d{0,2})?$/.test(t) || !/\d/.test(t)) return null
-  return Math.round(Number(t) * 100)
+  const t = s.replace(/\s/g, '')
+  if (!/^(\d*|\d{1,3}(,\d{3})+)(\.\d{0,2})?$/.test(t) || !/\d/.test(t)) return null
+  return Math.round(Number(t.replace(/,/g, '')) * 100)
 }
 
 const SYMBOL: Record<Currency, string> = { MYR: 'RM ', SGD: 'S$', CNY: '¥', THB: '฿' }
@@ -17,7 +17,8 @@ export function formatMoney(cents: number, currency: Currency = 'MYR') {
   return (cents < 0 ? '-' : '') + SYMBOL[currency] + n
 }
 
-export const convert = (original: number, rate: number) => Math.round(original * rate)
+// 先抹掉浮点误差再四舍五入（100 × 0.145 算出来是 14.4999…，应该是 15）
+export const convert = (original: number, rate: number) => Math.round(Math.round(original * rate * 1e6) / 1e6)
 
 // 带正负的金额：negative 是界面上的「欠款」开关（iPhone 数字键盘没有负号），也接受直接打 -
 export function parseSigned(s: string, negative: boolean) {
@@ -182,6 +183,12 @@ export function upcomingBills(bills: Bill[], txs: Tx[], today: string) {
 }
 
 export const saved = (g: Goal) => g.moves.reduce((s, m) => s + m.amount, 0)
+
+// 删掉第 i 条记录后已存不能变成负数
+export const canRemoveMove = (g: Goal, i: number) => saved(g) - g.moves[i].amount >= 0
+
+// 进度条 0–1
+export const goalProgress = (g: Goal) => (g.target > 0 ? Math.min(Math.max(saved(g) / g.target, 0), 1) : 0)
 
 // 近 n 个月，从早到晚，最后一个是这个月
 export function incomeVsSpend(txs: Tx[], today: string, n: number) {
