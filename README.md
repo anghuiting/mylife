@@ -2,7 +2,7 @@
 
 个人生活管理 App，做成 PWA：手机上添加到主屏幕后像普通 App 一样用，电脑上直接用浏览器打开。
 
-目前完成的模块：**任务**、**习惯**、**记账**。
+目前完成的模块：**任务**、**习惯**、**记账**、**日记**。
 
 ## 用到的东西
 
@@ -22,7 +22,7 @@
 
 ## 备份数据
 
-App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务、习惯、习惯记录、记账（账目、账户、预算、固定支出、存钱目标）和分类。
+App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面是全部任务、习惯、习惯记录、记账（账目、账户、预算、固定支出、存钱目标）、日记文字和分类。日记照片比较大，另外用「更多 → 导出日记照片」导出成一个文件。
 
 ## 修改代码
 
@@ -31,7 +31,7 @@ App 里点「更多 → 导出数据」，会下载一个 JSON 文件，里面�
 ```bash
 npm install     # 安装依赖
 npm run dev     # 本地运行，浏览器打开显示的网址
-npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算）
+npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算、日记统计）
 ```
 
 推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
@@ -42,7 +42,7 @@ npm test        # 跑测试（日期计算、重复任务、视图分组、习�
 |---|---|
 | `src/firebase.ts` | Firebase 项目配置 |
 | `src/store.ts` | 所有数据读写 |
-| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）、记账（金额、余额、预算、到期日）的计算（都有测试） |
+| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）、记账（金额、余额、预算、到期日）、日记（那年今天、回顾、搜索）的计算（都有测试） |
 | `src/pages/` | 页面 |
 | `src/ui.tsx` | 共用的样式和弹出面板 |
 | `firestore.rules` | 数据权限规则：每个人只能读写自己的数据。这个文件只是留底，实际生效的是贴在 Firebase 控制台 Firestore → Rules 里的那份，改了要重新贴 |
@@ -103,4 +103,15 @@ users/{uid}/bills/{id}                    固定支出
 users/{uid}/savings/{id}                  存钱目标
   name, emoji, target, deadline
   moves               [{ date, amount（存入为正、取出为负）, note }]
+
+users/{uid}/journal/{YYYY-MM}             每个月的日记一份
+  month
+  entries             { [id]: { type, date, mood, title, body, items, photos,
+                        tags, place, createdAt, updatedAt } }
+                      type: diary | note | gratitude | reflection
+                      mood: 1 ✨ 很好 … 5 ☔️ 很差，或 null
+                      items: 感恩的 3 行；photos: [{ id, bytes }]，最多 4 张
+
+users/{uid}/journalPhotos/{id}            { data }  压缩后的大图（JPEG，长边 1600）
+users/{uid}/journalThumbs/{id}            { data }  小图（长边 320），列表只读小图
 ```
