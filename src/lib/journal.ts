@@ -53,23 +53,13 @@ export function onThisDay(entries: Entry[], today: string) {
     .map((entry) => ({ entry, years: year - Number(entry.date.slice(0, 4)) }))
 }
 
-const tally = (entries: Entry[]) => {
-  const c = [0, 0, 0, 0, 0]
-  for (const e of entries) if (e.mood) c[e.mood - 1]++
-  return c
-}
-
 export function monthRecap(entries: Entry[], month: string) {
+  // 心情搬到了身心健康，回顾里的心情日历、分布在那边
   const es = entries.filter((e) => e.date.startsWith(month)).sort(newestFirst)
-  // 同一天几篇：取最后写的、有填心情的那篇
-  const moodByDay: Record<string, Mood> = {}
-  for (const e of [...es].sort((a, b) => a.createdAt - b.createdAt)) if (e.mood) moodByDay[e.date] = e.mood
   return {
     count: es.length,
     days: new Set(es.map((e) => e.date)).size,
     photos: es.flatMap((e) => e.photos),
-    moodByDay,
-    moodCounts: tally(es),
     topTags: countTags(es).slice(0, 5).map(([tag, count]) => ({ tag, count })),
   }
 }
@@ -78,23 +68,21 @@ export function yearRecap(entries: Entry[], year: number) {
   return Array.from({ length: 12 }, (_, i) => {
     const month = `${year}-${String(i + 1).padStart(2, '0')}`
     const es = entries.filter((e) => e.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
-    const c = tally(es)
-    const top = Math.max(...c)
     return {
       month,
       count: es.length,
-      mood: top ? ((c.indexOf(top) + 1) as Mood) : null, // 一样多取比较好的那档
       photo: (es.find((e) => e.photos.length)?.photos[0] ?? null) as JournalPhoto | null,
     }
   })
 }
 
-export function searchEntries(entries: Entry[], q: { text: string; mood: Mood | null; tag: string | null }) {
+// 按心情筛选用「那天的心情」（来自身心健康，见 lib/wellness.ts 的 dayMood）
+export function searchEntries(entries: Entry[], q: { text: string; mood: Mood | null; tag: string | null }, moodOf: (date: string) => Mood | null) {
   const t = q.text.trim().replace(/^#+/, '').toLowerCase() // 卡片上标签显示成 #朋友，搜的时候也可能带 #
   return entries
     .filter(
       (e) =>
-        (!q.mood || e.mood === q.mood) &&
+        (!q.mood || moodOf(e.date) === q.mood) &&
         (!q.tag || e.tags.includes(q.tag)) &&
         (!t || [e.title, e.body, ...e.items, ...e.tags, e.place].join('\n').toLowerCase().includes(t)),
     )

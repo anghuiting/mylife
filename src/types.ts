@@ -120,3 +120,39 @@ export type Entry = {
   createdAt: number
   updatedAt: number
 }
+
+export type Level = Mood // 1 = 最好 … 5 = 最差
+
+export type SopFreq = { type: 'daily' } | { type: 'days'; days: number[] } | { type: 'weekly' } | { type: 'monthly' } | { type: 'ondemand' }
+
+export type Sop = {
+  id: string
+  name: string
+  emoji: string
+  freq: SopFreq
+  time: string | null // 'HH:MM'，用来排序
+  steps: { id: string; text: string }[]
+  createdAt: number
+}
+
+export type SopRun = { done: string[]; complete: boolean; at: number } // complete 是打勾当时算的，以后改步骤不变
+
+export type Exercise = { id: string; kind: string; minutes: number; note: string }
+
+export type WellDay = {
+  mood: Mood | null
+  energy: Level | null
+  stress: Level | null
+  sleep: { bed: string | null; wake: string | null; quality: Level | null } // 记在醒来那天
+  exercise: Exercise[]
+  symptoms: string[]
+  weight: number | null // kg
+  note: string
+}
+
+export type WellnessSettings = {
+  sops: Sop[]
+  exerciseKinds: { emoji: string; name: string }[]
+  symptoms: string[]
+  waterHabitId: string | null // null = 自动找名字带「水」的数量类习惯
+}

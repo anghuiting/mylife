@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { addDays } from '../lib/dates'
-import { entryChanged, hasContent, MOODS, tagSuggestions, TYPES, withPendingTag } from '../lib/journal'
+import { entryChanged, hasContent, tagSuggestions, TYPES, withPendingTag } from '../lib/journal'
 import { compressImage } from '../lib/photo'
 import { deletePhotos, newId, saveEntry, savePhoto } from '../store'
-import type { Entry, JournalType, Mood } from '../types'
+import type { Entry, JournalType } from '../types'
 import { btn, chip, input, label, Sheet } from '../ui'
 import { Thumb } from './Photos'
 import { DatePick } from './TaskSheet'
@@ -95,22 +95,6 @@ export default function EntrySheet({ entry, entries, today, onClose }: { entry: 
           <button key={t} className={chip(f.type === t)} onClick={() => set({ type: t as JournalType })}>{name}</button>
         ))}
       </div>
-
-      <Field name="心情">
-        <div className="flex justify-between">
-          {MOODS.map((m, i) => (
-            <button
-              key={m.name}
-              aria-pressed={f.mood === i + 1}
-              className={`flex w-14 flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] ${f.mood === i + 1 ? 'bg-lav-soft text-lav-deep outline-2 outline-lav' : 'text-muted'}`}
-              onClick={() => set({ mood: f.mood === i + 1 ? null : ((i + 1) as Mood) })}
-            >
-              <span className="text-2xl">{m.emoji}</span>
-              {m.name}
-            </button>
-          ))}
-        </div>
-      </Field>
 
       <Field>
         <input className={input + ' font-serif text-xl'} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="标题（可以不写）" />

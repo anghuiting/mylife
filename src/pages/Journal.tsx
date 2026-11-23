@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { dateLabel, fromISO, weekday } from '../lib/dates'
 import { MOODS, onThisDay, photoBytes, searchEntries, tagSuggestions, TYPES } from '../lib/journal'
-import { deleteEntry, useEntries } from '../store'
+import { dayMood } from '../lib/wellness'
+import { deleteEntry, useEntries, useWellDays } from '../store'
 import type { Entry, Mood } from '../types'
 import { btn, card, chip, label, Sheet, useToday } from '../ui'
 import EntrySheet, { blankEntry } from './EntrySheet'
@@ -22,12 +23,13 @@ function Body({ e, clamp }: { e: Entry; clamp?: boolean }) {
   return <p className={`mt-1 text-sm leading-relaxed whitespace-pre-wrap ${clamp ? 'line-clamp-3' : ''}`}>{e.body}</p>
 }
 
-export function EntryCard({ e, today, years, onOpen, onPhoto }: { e: Entry; today: string; years?: number; onOpen: () => void; onPhoto: (i: number) => void }) {
+// mood 是那天的心情（来自身心健康，见 dayMood）
+export function EntryCard({ e, mood, today, years, onOpen, onPhoto }: { e: Entry; mood: Mood | null; today: string; years?: number; onOpen: () => void; onPhoto: (i: number) => void }) {
   return (
     <div role="button" tabIndex={0} className={card + ' mt-3 block w-full cursor-pointer px-4 py-3.5 text-left'} onClick={onOpen} onKeyDown={(k) => k.key === 'Enter' && onOpen()}>
       <div className="flex items-center gap-2 text-xs text-muted">
         {years ? <span className="font-serif text-2xl text-ink">{years} 年前</span> : null}
-        {e.mood && <span className="text-lg" title={MOODS[e.mood - 1].name}>{MOODS[e.mood - 1].emoji}</span>}
+        {mood && <span className="text-lg" title={MOODS[mood - 1].name}>{MOODS[mood - 1].emoji}</span>}
         <span>{years ? `${fullDate(e.date)} ${weekday(e.date)}` : `${dateLabel(e.date, today) === '今天' ? '今天 · ' : ''}${Number(e.date.slice(5, 7))}月${Number(e.date.slice(8))}日 ${weekday(e.date)}`}</span>
         {e.type !== 'diary' && <span className="rounded-full bg-lav-soft px-2 py-0.5 text-[11px] text-lav-deep">{typeName(e)}</span>}
         {e.place && <span className="ml-auto truncate">📍 {e.place}</span>}
@@ -45,11 +47,11 @@ export function EntryCard({ e, today, years, onOpen, onPhoto }: { e: Entry; toda
   )
 }
 
-function EntryView({ e, onEdit, onClose, onPhoto }: { e: Entry; onEdit: () => void; onClose: () => void; onPhoto: (i: number) => void }) {
+function EntryView({ e, mood, onEdit, onClose, onPhoto }: { e: Entry; mood: Mood | null; onEdit: () => void; onClose: () => void; onPhoto: (i: number) => void }) {
   return (
     <Sheet onClose={onClose}>
       <div className="flex items-center gap-2 text-sm text-muted">
-        {e.mood && <span className="text-2xl">{MOODS[e.mood - 1].emoji}</span>}
+        {mood && <span className="text-2xl">{MOODS[mood - 1].emoji}</span>}
         <span>{fullDate(e.date)} {weekday(e.date)}</span>
         {e.type !== 'diary' && <span className="rounded-full bg-lav-soft px-2 py-0.5 text-xs text-lav-deep">{typeName(e)}</span>}
       </div>
@@ -84,6 +86,7 @@ export function PhotoUsage() {
 
 export default function Journal() {
   const entries = useEntries()
+  const days = useWellDays()
   const today = useToday()
   const [tab, setTab] = useState<Tab>('list')
   const [text, setText] = useState('')
@@ -95,15 +98,16 @@ export default function Journal() {
   const [viewer, setViewer] = useState<{ ids: string[]; start: number } | null>(null)
   const [shown, setShown] = useState(3) // 先显示最近 3 个月，照片小图不用一次全部下载
 
-  if (!entries) return <p className="pt-24 text-center text-muted">载入中…</p>
+  if (!entries || !days) return <p className="pt-24 text-center text-muted">载入中…</p>
+  const moodOf = (d: string) => dayMood(d, days, entries)
   const otd = onThisDay(entries, today)
   const searching = !!text.trim() || mood !== null || tag !== null
-  const list = searchEntries(entries, { text, mood, tag })
+  const list = searchEntries(entries, { text, mood, tag }, moodOf)
   const months = new Map<string, Entry[]>()
   for (const e of list) months.set(e.date.slice(0, 7), [...(months.get(e.date.slice(0, 7)) ?? []), e])
   const viewed = entries.find((e) => e.id === viewing)
   const photo = (e: Entry) => (i: number) => setViewer({ ids: e.photos.map((p) => p.id), start: i })
-  const cardOf = (e: Entry, years?: number) => <EntryCard key={e.id} e={e} today={today} years={years} onOpen={() => setViewing(e.id)} onPhoto={photo(e)} />
+  const cardOf = (e: Entry, years?: number) => <EntryCard key={e.id} e={e} mood={moodOf(e.date)} today={today} years={years} onOpen={() => setViewing(e.id)} onPhoto={photo(e)} />
   const empty = (s: string) => <p className="mt-10 text-center font-serif text-xl text-muted">{s}</p>
   const d = fromISO(today)
 
@@ -175,7 +179,7 @@ export default function Journal() {
       {tab === 'recap' && <JournalRecap entries={entries} today={today} onPhoto={(ids, start) => setViewer({ ids, start })} />}
 
       {viewed && (
-        <EntryView e={viewed} onClose={() => setViewing(null)} onPhoto={photo(viewed)} onEdit={() => { setWriting(viewed); setViewing(null) }} />
+        <EntryView e={viewed} mood={moodOf(viewed.date)} onClose={() => setViewing(null)} onPhoto={photo(viewed)} onEdit={() => { setWriting(viewed); setViewing(null) }} />
       )}
       {writing && <EntrySheet key={writing.id || 'new'} entry={writing} entries={entries} today={today} onClose={() => setWriting(null)} />}
       {viewer && <PhotoViewer ids={viewer.ids} start={viewer.start} onClose={() => setViewer(null)} />}

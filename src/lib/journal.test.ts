@@ -59,11 +59,9 @@ describe('回顾', () => {
     ]
     const r = monthRecap(es, '2026-11')
     expect([r.count, r.days, r.photos.length]).toEqual([5, 3, 2])
-    expect(r.moodByDay).toEqual({ '2026-11-23': 2, '2026-11-20': 3, '2026-11-02': 3 })
-    expect(r.moodCounts).toEqual([0, 1, 2, 1, 0])
     expect(r.topTags).toEqual([{ tag: 'a', count: 1 }])
   })
-  it('按年：12 个月，各月篇数、最多的心情（一样多取好的）、第一张照片', () => {
+  it('按年：12 个月，各月篇数、第一张照片（心情搬到了身心健康）', () => {
     const es = [
       en({ date: '2026-03-20', mood: 4, photos: [{ id: 'late', bytes: 1 }] }),
       en({ date: '2026-03-05', mood: 1, photos: [{ id: 'early', bytes: 1 }] }),
@@ -71,8 +69,8 @@ describe('回顾', () => {
     ]
     const y = yearRecap(es, 2026)
     expect(y).toHaveLength(12)
-    expect(y[2]).toEqual({ month: '2026-03', count: 2, mood: 1, photo: { id: 'early', bytes: 1 } })
-    expect(y[0]).toEqual({ month: '2026-01', count: 0, mood: null, photo: null })
+    expect(y[2]).toEqual({ month: '2026-03', count: 2, photo: { id: 'early', bytes: 1 } })
+    expect(y[0]).toEqual({ month: '2026-01', count: 0, photo: null })
   })
 })
 
@@ -81,16 +79,17 @@ describe('搜索', () => {
   const b = en({ date: '2026-11-23', createdAt: 1, place: '槟城', mood: 1 })
   const c = en({ date: '2026-11-22', type: 'gratitude', items: ['妈妈煮的汤', '', ''], tags: ['家人'] })
   const es = [c, b, a]
+  const moodOf = () => null
   it('文字搜标题、正文、感恩、标签、地点，不分大小写，新的在前', () => {
-    expect(searchEntries(es, { text: 'nasi', mood: null, tag: null })).toEqual([a])
-    expect(searchEntries(es, { text: '槟城', mood: null, tag: null })).toEqual([b])
-    expect(searchEntries(es, { text: '汤', mood: null, tag: null })).toEqual([c])
-    expect(searchEntries(es, { text: '家人', mood: null, tag: null })).toEqual([c])
-    expect(searchEntries(es, { text: '', mood: null, tag: null })).toEqual([a, b, c])
+    expect(searchEntries(es, { text: 'nasi', mood: null, tag: null }, moodOf)).toEqual([a])
+    expect(searchEntries(es, { text: '槟城', mood: null, tag: null }, moodOf)).toEqual([b])
+    expect(searchEntries(es, { text: '汤', mood: null, tag: null }, moodOf)).toEqual([c])
+    expect(searchEntries(es, { text: '家人', mood: null, tag: null }, moodOf)).toEqual([c])
+    expect(searchEntries(es, { text: '', mood: null, tag: null }, moodOf)).toEqual([a, b, c])
   })
-  it('按心情、标签筛选', () => {
-    expect(searchEntries(es, { text: '', mood: 1, tag: null })).toEqual([b])
-    expect(searchEntries(es, { text: '', mood: null, tag: '朋友' })).toEqual([a])
+  it('按那天的心情、标签筛选', () => {
+    expect(searchEntries(es, { text: '', mood: 1, tag: null }, (d) => (d === '2026-11-22' ? 1 : null))).toEqual([c])
+    expect(searchEntries(es, { text: '', mood: null, tag: '朋友' }, moodOf)).toEqual([a])
   })
 })
 
@@ -116,7 +115,7 @@ describe('审查发现的问题', () => {
   })
   it('搜索时开头的 # 不影响', () => {
     const a = en({ tags: ['朋友'] })
-    expect(searchEntries([a, en({})], { text: '#朋友', mood: null, tag: null })).toEqual([a])
+    expect(searchEntries([a, en({})], { text: '#朋友', mood: null, tag: null }, () => null)).toEqual([a])
   })
   it('照片压缩：选第一个够小的；都不够小但没超过上限就用最后一个；超过上限就放弃', () => {
     expect(chooseStep([400, 300, 200, 100], 250, 700)).toBe(2)

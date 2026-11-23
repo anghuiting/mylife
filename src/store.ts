@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
 import { loadedSettings } from './lib/finance'
+import { wellnessLoaded } from './lib/wellness'
 import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
-import type { Bill, Category, DayLog, Entry, FinanceSettings, Goal, Habit, Logs, Task, Tx } from './types'
+import type { Bill, Category, DayLog, Entry, FinanceSettings, Goal, Habit, Logs, SopRun, Task, Tx, WellDay, WellnessSettings } from './types'
 
 // 数据结构见 README：tasks、habits、habitLogs、finance / journal（每月一份）、bills、savings、journalPhotos / journalThumbs、meta/settings、meta/finance
 const uid = () => auth.currentUser!.uid
@@ -20,6 +21,9 @@ const savingsCol = () => collection(db, 'users', uid(), 'savings')
 const journalCol = () => collection(db, 'users', uid(), 'journal')
 const photosCol = () => collection(db, 'users', uid(), 'journalPhotos')
 const thumbsCol = () => collection(db, 'users', uid(), 'journalThumbs')
+const wellnessCol = () => collection(db, 'users', uid(), 'wellness')
+const wellnessDoc = () => doc(db, 'users', uid(), 'meta', 'wellness')
+const sopRunsCol = () => collection(db, 'users', uid(), 'sopRuns')
 
 // 写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步
 const fail = (e: Error) => alert('保存失败：' + e.message)
@@ -82,9 +86,10 @@ export function reopenTask(t: Task) {
 }
 
 export async function exportData() {
-  const [tasks, settings, habits, habitLogs, finance, financeSettings, bills, savings, journal] = await Promise.all([
+  const [tasks, settings, habits, habitLogs, finance, financeSettings, bills, savings, journal, wellness, wellnessSettings, sopRuns] = await Promise.all([
     getDocs(tasksCol()), getDoc(settingsDoc()), getDocs(habitsCol()), getDocs(habitLogsCol()),
     getDocs(financeCol()), getDoc(financeDoc()), getDocs(billsCol()), getDocs(savingsCol()), getDocs(journalCol()),
+    getDocs(wellnessCol()), getDoc(wellnessDoc()), getDocs(sopRunsCol()),
   ])
   const all = (s: typeof tasks) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
   const data = {
@@ -96,8 +101,11 @@ export async function exportData() {
     bills: all(bills),
     savings: all(savings),
     journal: all(journal),
+    wellness: all(wellness),
+    sopRuns: all(sopRuns),
     settings: settings.data() ?? null,
     financeSettings: financeSettings.data() ?? null,
+    wellnessSettings: wellnessSettings.data() ?? null,
   }
   download(data, `mylife-${todayISO()}.json`)
 }
@@ -343,6 +351,86 @@ export async function exportJournalPhotos() {
     s.docs.forEach((d, i) => parts.push(`${i ? ',' : ''}\n${JSON.stringify(d.id)}:${JSON.stringify(d.data().data)}`))
     parts.push('\n}')
     downloadBlob(new Blob(parts, { type: 'application/json' }), `mylife-photos-${todayISO()}.json`)
+  } catch (e) {
+    fail(e as Error)
+  }
+}
+
+// ---------- 身心健康 ----------
+
+// 每个月一份：users/{uid}/wellness/{YYYY-MM}，days 里一天一项
+export function useWellDays() {
+  const [days, setDays] = useState<Record<string, WellDay> | null>(null)
+  useEffect(() => onSnapshot(wellnessCol(), (s) => setDays(Object.assign({}, ...s.docs.map((d) => d.data().days ?? {}))), fail), [])
+  return days
+}
+
+// 写某一天：整天替换
+export function saveDay(date: string, day: WellDay) {
+  const month = date.slice(0, 7)
+  setDoc(doc(wellnessCol(), month), { month, days: { [date]: day } }, { mergeFields: ['month', new FieldPath('days', date)] }).catch(fail)
+}
+
+// null = 还没从服务器确认（见 wellnessLoaded）
+export function useWellnessSettings() {
+  const [s, setS] = useState<WellnessSettings | null>(null)
+  useEffect(
+    () =>
+      onSnapshot(
+        wellnessDoc(),
+        { includeMetadataChanges: true },
+        (d) => {
+          const loaded = wellnessLoaded({ exists: d.exists(), fromCache: d.metadata.fromCache, data: d.data() as Partial<WellnessSettings> | undefined })
+          if (loaded) setS(loaded)
+        },
+        fail,
+      ),
+    [],
+  )
+  return s
+}
+
+export const saveWellnessSettings = (p: Partial<WellnessSettings>) => setDoc(wellnessDoc(), p, { mergeFields: Object.keys(p) }).catch(fail)
+
+// SOP 打勾记录：每个清单每年一份 users/{uid}/sopRuns/{sopId}_{YYYY}；读进来合并成「清单 id → 周期 → 记录」
+export function useSopRuns() {
+  const [runs, setRuns] = useState<Record<string, Record<string, SopRun>> | null>(null)
+  useEffect(
+    () =>
+      onSnapshot(
+        sopRunsCol(),
+        (s) => {
+          const out: Record<string, Record<string, SopRun>> = {}
+          for (const d of s.docs) {
+            const { sopId, runs: r } = d.data() as { sopId: string; runs?: Record<string, SopRun> }
+            out[sopId] = { ...out[sopId], ...r }
+          }
+          setRuns(out)
+        },
+        fail,
+      ),
+    [],
+  )
+  return runs
+}
+
+// 周期 → 年份：'W2026-11-23' / 'M2026-11' / '2026-11-23' / '2026-11-23#id'
+const yearOf = (key: string) => (key[0] === 'W' || key[0] === 'M' ? key.slice(1, 5) : key.slice(0, 4))
+
+export function saveRun(sopId: string, key: string, run: SopRun | null) {
+  const year = yearOf(key)
+  setDoc(
+    doc(sopRunsCol(), `${sopId}_${year}`),
+    { sopId, year: Number(year), runs: { [key]: run ?? deleteField() } },
+    { mergeFields: ['sopId', 'year', new FieldPath('runs', key)] },
+  ).catch(fail)
+}
+
+// 删清单时一并删掉它的打勾记录
+export async function deleteSopRuns(sopId: string) {
+  try {
+    const s = await getDocs(query(sopRunsCol(), where('sopId', '==', sopId)))
+    for (const d of s.docs) deleteDoc(d.ref).catch(fail)
   } catch (e) {
     fail(e as Error)
   }
