@@ -4,12 +4,12 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 
 // 这段配置本来就设计成放在网页代码里；数据靠 firestore.rules 里的规则保护
 const config = {
-  apiKey: 'PASTE',
-  authDomain: 'PASTE',
-  projectId: 'PASTE',
-  storageBucket: 'PASTE',
-  messagingSenderId: 'PASTE',
-  appId: 'PASTE',
+  apiKey: 'AIzaSyAJ-jbYsHgMMJ3gSOkGRRaXvDgt2fQeJXo',
+  authDomain: 'mylife-6cf76.firebaseapp.com',
+  projectId: 'mylife-6cf76',
+  storageBucket: 'mylife-6cf76.firebasestorage.app',
+  messagingSenderId: '897266156800',
+  appId: '1:897266156800:web:e52c50cb5005e4d91fdfe5',
 }
 
 const app = initializeApp(config)
