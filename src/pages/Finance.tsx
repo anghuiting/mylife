@@ -4,6 +4,7 @@ import { formatMoney, groupByDay, monthSummary, upcomingBills } from '../lib/fin
 import { useBills, useFinanceSettings, useTxs } from '../store'
 import type { FinanceSettings, Tx } from '../types'
 import { card, chip, label, Section, useToday } from '../ui'
+import Accounts from './Accounts'
 import FinanceReport from './FinanceReport'
 import TxSheet, { blankTx } from './TxSheet'
 
@@ -151,6 +152,7 @@ export default function Finance() {
 
       {tab === 'ledger' && <Ledger txs={txs} settings={settings} month={month} today={today} onEdit={setEditing} />}
       {tab === 'report' && <FinanceReport key={month} txs={txs} settings={settings} month={month} today={today} />}
+      {tab === 'accounts' && <Accounts txs={txs} settings={settings} today={today} onEditTx={setEditing} />}
 
       {editing && <TxSheet key={editing.id || 'new'} tx={editing} settings={settings} today={today} onClose={() => setEditing(null)} />}
     </>
