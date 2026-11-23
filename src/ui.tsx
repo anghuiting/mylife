@@ -49,3 +49,23 @@ export function Section({ title, children }: { title?: string; children: ReactNo
     </section>
   )
 }
+
+// emoji 圆圈；progress（0–1）画成外面一圈
+export function EmojiCircle({ emoji, progress, done, dim, size = 46 }: { emoji: string; progress?: number; done?: boolean; dim?: boolean; size?: number }) {
+  const r = 24
+  const len = 2 * Math.PI * r
+  return (
+    <span
+      className={`relative grid shrink-0 place-items-center rounded-full ${done ? 'bg-lav' : 'bg-lav-soft'} ${dim ? 'opacity-50' : ''}`}
+      style={{ width: size, height: size, fontSize: size * 0.48 }}
+    >
+      {emoji}
+      {progress !== undefined && !done && (
+        <svg viewBox="0 0 52 52" className="absolute -inset-[3px] -rotate-90" style={{ width: size + 6, height: size + 6 }}>
+          <circle cx="26" cy="26" r={r} fill="none" stroke="var(--color-line)" strokeWidth="3" />
+          <circle cx="26" cy="26" r={r} fill="none" stroke="var(--color-lav)" strokeWidth="3" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - Math.min(progress, 1))} />
+        </svg>
+      )}
+    </span>
+  )
+}

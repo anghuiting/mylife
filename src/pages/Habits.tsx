@@ -3,33 +3,14 @@ import { addDays, fromISO, weekday } from '../lib/dates'
 import { buildLog, dayState, describe, streaks, todayList, type TodayItem } from '../lib/habits'
 import { setDayLog, useHabitCategories, useHabitLogs, useHabits } from '../store'
 import type { Habit, Logs } from '../types'
-import { card, chip, label, Section, useToday } from '../ui'
+import { card, chip, EmojiCircle, label, Section, useToday } from '../ui'
 import DaySheet from './DaySheet'
+import HabitDetail from './HabitDetail'
 import HabitSheet from './HabitSheet'
 
 type Tab = 'today' | 'all'
 
 const isPaused = (h: Habit) => h.pauses.some((p) => p.to === null)
-
-// emoji 圆圈；progress（0–1）画成外面一圈
-export function EmojiCircle({ emoji, progress, done, dim, size = 46 }: { emoji: string; progress?: number; done?: boolean; dim?: boolean; size?: number }) {
-  const r = 24
-  const len = 2 * Math.PI * r
-  return (
-    <span
-      className={`relative grid shrink-0 place-items-center rounded-full ${done ? 'bg-lav' : 'bg-lav-soft'} ${dim ? 'opacity-50' : ''}`}
-      style={{ width: size, height: size, fontSize: size * 0.48 }}
-    >
-      {emoji}
-      {progress !== undefined && !done && (
-        <svg viewBox="0 0 52 52" className="absolute -inset-[3px] -rotate-90" style={{ width: size + 6, height: size + 6 }}>
-          <circle cx="26" cy="26" r={r} fill="none" stroke="var(--color-line)" strokeWidth="3" />
-          <circle cx="26" cy="26" r={r} fill="none" stroke="var(--color-lav)" strokeWidth="3" strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - Math.min(progress, 1))} />
-        </svg>
-      )}
-    </span>
-  )
-}
 
 // 最近 7 天的小圆点
 function Week({ h, logs, today }: { h: Habit; logs: Logs; today: string }) {
@@ -97,8 +78,11 @@ export default function Habits() {
   const [tab, setTab] = useState<Tab>('today')
   const [editing, setEditing] = useState<Habit | 'new' | null>(null)
   const [day, setDay] = useState<{ habit: Habit; date: string } | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
 
   if (!habits || !logs) return <p className="pt-24 text-center text-muted">载入中…</p>
+  const opened = habits.find((h) => h.id === open)
+  if (opened) return <HabitDetail habit={opened} logs={logs[opened.id] ?? {}} cats={cats} today={today} onBack={() => setOpen(null)} />
   const d = fromISO(today)
   const sorted = [...habits].sort((a, b) => a.createdAt - b.createdAt)
   const active = sorted.filter((h) => !isPaused(h))
@@ -112,7 +96,7 @@ export default function Habits() {
 
   const row = (h: Habit) => (
     <li key={h.id}>
-      <button className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setEditing(h)}>
+      <button className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setOpen(h.id)}>
         <EmojiCircle emoji={h.emoji} size={40} dim={isPaused(h)} />
         <span className="min-w-0 flex-1">
           <span className="block truncate">{h.name}</span>
