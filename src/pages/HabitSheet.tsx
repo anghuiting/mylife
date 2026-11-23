@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { firstEmoji } from '../lib/habits'
+import { firstEmoji, switchKind } from '../lib/habits'
 import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
 import { btn, chip, input, label, Sheet } from '../ui'
@@ -44,12 +44,6 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
   const set = (p: Partial<Form>) => setF({ ...f, ...p })
 
   const ok = !!f.name.trim() && f.target >= 1 && (sched !== 'days' || days.length > 0) && (sched !== 'weekly' || (times >= 1 && times <= 7))
-
-  function setKind(kind: HabitKind) {
-    if (kind === 'check') set({ kind, target: 1, unit: '' })
-    else if (kind === 'duration') set({ kind, target: 30, unit: '分钟' })
-    else set({ kind, target: 1, unit: '次' })
-  }
 
   function newCategory() {
     const name = prompt('新分类的名称')?.trim()
@@ -128,7 +122,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
       <Field name="记录方式">
         <div className="flex flex-wrap gap-2">
           {KINDS.map(([k, name]) => (
-            <button key={k} className={chip(f.kind === k)} onClick={() => setKind(k)}>{name}</button>
+            <button key={k} className={chip(f.kind === k)} onClick={() => setF(switchKind(f, k))}>{name}</button>
           ))}
         </div>
       </Field>

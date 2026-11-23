@@ -11,6 +11,16 @@ export function fromISO(s: string) {
 
 export const todayISO = () => toISO(new Date())
 
+// 每分钟看一下日期变了没有（App 一直开着过了午夜）；返回停止的函数
+export function watchToday(onChange: (today: string) => void) {
+  let last = todayISO()
+  const id = setInterval(() => {
+    const now = todayISO()
+    if (now !== last) onChange((last = now))
+  }, 60_000)
+  return () => clearInterval(id)
+}
+
 export function addDays(s: string, n: number) {
   const d = fromISO(s)
   d.setDate(d.getDate() + n)

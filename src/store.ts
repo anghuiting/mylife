@@ -2,7 +2,7 @@ import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocs, on
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { todayISO } from './lib/dates'
-import { groupLogs } from './lib/habits'
+import { groupLogs, newStart } from './lib/habits'
 import { nextAfter } from './lib/tasks'
 import type { Category, DayLog, Habit, Logs, Task } from './types'
 
@@ -140,7 +140,8 @@ export function setDayLog(h: Habit, date: string, log: DayLog | null) {
   const year = Number(date.slice(0, 4))
   const day = new FieldPath('days', date)
   setDoc(doc(habitLogsCol(), `${h.id}_${year}`), { habitId: h.id, year, days: { [date]: log ?? deleteField() } }, { mergeFields: ['habitId', 'year', day] }).catch(fail)
-  if (date < h.start) updateHabit(h.id, { start: date })
+  const start = newStart(h, date, log)
+  if (start) updateHabit(h.id, { start })
 }
 
 export const pauseHabit = (h: Habit, today: string) => updateHabit(h.id, { pauses: [...h.pauses, { from: today, to: null }] })

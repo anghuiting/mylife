@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { todayISO } from './lib/dates'
+import { todayISO, watchToday } from './lib/dates'
 
 export const card = 'rounded-3xl bg-paper shadow-soft'
 // 输入框字号至少 16px，否则 iPhone 会自动放大页面
@@ -30,13 +30,19 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
   )
 }
 
-// App 一直开着过了午夜，回到前台时更新"今天"
+// App 一直开着过了午夜时更新"今天"：回到前台、窗口获得焦点、每分钟检查一次
 export function useToday() {
   const [today, setToday] = useState(todayISO)
   useEffect(() => {
     const on = () => setToday(todayISO())
     document.addEventListener('visibilitychange', on)
-    return () => document.removeEventListener('visibilitychange', on)
+    addEventListener('focus', on)
+    const stop = watchToday(setToday)
+    return () => {
+      document.removeEventListener('visibilitychange', on)
+      removeEventListener('focus', on)
+      stop()
+    }
   }, [])
   return today
 }

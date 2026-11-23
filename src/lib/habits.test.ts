@@ -1,7 +1,7 @@
-import { describe as group, expect, it } from 'vitest'
+import { describe as group, expect, it, vi } from 'vitest'
 import type { Habit, Logs } from '../types'
-import { dow, mondayOf } from './dates'
-import { buildLog, dayState, describe, firstEmoji, groupLogs, heatmap, isDue, monthlyTrend, rate, streaks, summary, todayList, weeklyTrend, weekState } from './habits'
+import { dow, mondayOf, watchToday } from './dates'
+import { buildLog, dayState, describe, firstEmoji, groupLogs, heatmap, isDue, monthlyTrend, newStart, rate, streaks, summary, switchKind, todayList, weeklyTrend, weekState } from './habits'
 
 const T = '2026-11-23' // 周一
 const H = (p: Partial<Habit> = {}): Habit => ({
@@ -99,6 +99,9 @@ group('firstEmoji', () => {
     expect(firstEmoji('💧')).toBe('💧')
     expect(firstEmoji('🏋️‍♀️abc')).toBe('🏋️‍♀️')
     expect(firstEmoji('  🌱')).toBe('🌱')
+    expect(firstEmoji('🇲🇾')).toBe('🇲🇾')
+    expect(firstEmoji('1️⃣')).toBe('1️⃣')
+    expect(firstEmoji('喝😀')).toBe('😀')
     expect(firstEmoji('abc')).toBe(null)
     expect(firstEmoji('')).toBe(null)
   })
@@ -236,5 +239,40 @@ group('todayList', () => {
     const r = todayList([C], { c: done('2026-11-23', '2026-11-24') }, '2026-11-26')
     expect(r.due[0].week).toEqual({ count: 2, times: 2, achieved: true })
     expect([r.done, r.total]).toEqual([1, 1])
+  })
+})
+
+group('newStart', () => {
+  it('只有真的补记了才把开始日期提前', () => {
+    const h = H({ start: '2026-11-10' })
+    expect(newStart(h, '2026-11-01', { v: 3 })).toBe('2026-11-01')
+    expect(newStart(h, '2026-11-01', null)).toBe(null)
+    expect(newStart(h, '2026-11-01', { v: 0, skip: true })).toBe(null)
+    expect(newStart(h, '2026-11-01', { v: 0, note: '忘了' })).toBe(null)
+    expect(newStart(h, '2026-11-12', { v: 3 })).toBe(null)
+  })
+})
+
+group('switchKind', () => {
+  it('换记录方式时用默认目标，点同一个不变', () => {
+    const f = { kind: 'count' as const, target: 8, unit: '杯' }
+    expect(switchKind(f, 'count')).toBe(f)
+    expect(switchKind(f, 'check')).toEqual({ kind: 'check', target: 1, unit: '' })
+    expect(switchKind(f, 'duration')).toEqual({ kind: 'duration', target: 30, unit: '分钟' })
+    expect(switchKind({ kind: 'check', target: 1, unit: '' }, 'count')).toEqual({ kind: 'count', target: 1, unit: '次' })
+  })
+})
+
+group('watchToday', () => {
+  it('一直开着过了午夜，日期会自己更新', () => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 23, 23, 59, 30) })
+    const seen: string[] = []
+    const stop = watchToday((d) => seen.push(d))
+    vi.advanceTimersByTime(60_000)
+    expect(seen).toEqual(['2026-11-24'])
+    vi.advanceTimersByTime(60_000)
+    expect(seen).toEqual(['2026-11-24'])
+    stop()
+    vi.useRealTimers()
   })
 })

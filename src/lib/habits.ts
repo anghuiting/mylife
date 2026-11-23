@@ -1,4 +1,4 @@
-import type { DayLog, Habit, Logs } from '../types'
+import type { DayLog, Habit, HabitKind, Logs } from '../types'
 import { addDays, addMonths, dow, mondayOf } from './dates'
 
 // 规则见 docs/2026-11-23-habits-design.md
@@ -58,11 +58,22 @@ export function describe(h: Habit) {
   return s.type === 'daily' ? `每天 ${h.target} ${h.unit}` : `${when} · 每次 ${h.target} ${h.unit}`
 }
 
-// 用户自己输入的 emoji：只取第一个，组合 emoji（比如 🏋️‍♀️）保持完整；不是 emoji 就不要
+// 用户自己输入的 emoji：取第一个 emoji，组合 emoji（比如 🏋️‍♀️、国旗、1️⃣）保持完整；没有 emoji 就不要
 export function firstEmoji(s: string) {
-  const first = [...new Intl.Segmenter().segment(s.trim())][0]?.segment
-  return first && /\p{Extended_Pictographic}/u.test(first) ? first : null
+  const isEmoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u
+  return [...new Intl.Segmenter().segment(s)].map((x) => x.segment).find((g) => isEmoji.test(g)) ?? null
 }
+
+// 换记录方式时换成那种方式的默认目标；点已经选中的不动，免得把目标重置掉
+export function switchKind<F extends Pick<Habit, 'kind' | 'target' | 'unit'>>(f: F, kind: HabitKind): F {
+  if (kind === f.kind) return f
+  if (kind === 'check') return { ...f, kind, target: 1, unit: '' }
+  if (kind === 'duration') return { ...f, kind, target: 30, unit: '分钟' }
+  return { ...f, kind, target: 1, unit: '次' }
+}
+
+// 补记了开始日期以前的某天，开始日期提前到那天；只是打开看看、清空、跳过或写备注都不算
+export const newStart = (h: Habit, date: string, log: DayLog | null) => (log && log.v > 0 && date < h.start ? date : null)
 
 // Firestore 不接受 undefined，空字段干脆不写；什么都没有就删掉这天
 export function buildLog(v: number, skip: boolean, note: string): DayLog | null {
