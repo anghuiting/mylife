@@ -19,9 +19,7 @@
 5. Back stack: back closes the top sheet, then returns home, then leaves; closing by button doesn't leave a stray history entry.
 6. Restore handles `deleted` maps per key and clears markers for backup records; schema version 2 with a v1→v2 backup upgrade.
 
-### Task 1: Split `src/store.ts` into `src/store/` modules (pure move, no behaviour change)
-### Task 2: `lib/shared.ts` (+ tests); hooks use shared sources; reset on logout
-### Task 3: `track` writes, sync status (`useSyncStatus`, backlog via `waitForPendingWrites`), Home status + `SyncSheet`
-### Task 4: `lib/sync.ts` `changes` (+ tests); soft delete markers; month moves; partial writes and callers; habit `increment`; category `arrayUnion`; restore `deleted` handling; schema v2 (+ tests)
-### Task 5: `lib/back.ts` (+ tests); `useBack` in Sheet, PhotoViewer, Switcher; module pages return home
-### Task 6: README; final check
+### Task 1: `lib/shared.ts`, `lib/sync.ts` (`changes`, `live`, `liveEntries`, `monthSave`), `lib/back.ts`; backup schema v2 + `deleted` maps (+ tests)
+### Task 2: Store rewrite into `src/store/` (split, shared sources, `track`, soft deletes, partial writes, `addToDayLog`, `arrayUnion` categories); update store tests
+### Task 3: Pages: callers pass prev / changed fields, +1 increments, `SyncBadge` + `SyncSheet`, `useBack` in Sheet / PhotoViewer / Switcher, module pages return home
+### Task 4: README; final check

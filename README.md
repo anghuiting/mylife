@@ -52,7 +52,7 @@ npm test        # 跑测试（日期计算、重复任务、视图分组、习�
 | 文件 | 作用 |
 |---|---|
 | `src/firebase.ts` | Firebase 项目配置 |
-| `src/store.ts` | 所有数据读写 |
+| `src/store/` | 所有数据读写：每个模块一个文件；`core.ts` 是共用的路径、写入追踪（同步状态）、共用监听、每月一份的写法 |
 | `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）、记账（金额、余额、预算、到期日）、日记（那年今天、回顾、搜索）、身心健康（睡眠、SOP 周期、趋势）的计算，以及备份检查和恢复规则（都有测试） |
 | `src/pages/` | 页面 |
 | `src/ui.tsx` | 共用的样式和弹出面板 |
@@ -61,8 +61,14 @@ npm test        # 跑测试（日期计算、重复任务、视图分组、习�
 
 ## 数据结构（Firestore）
 
+写入规则（详见 `docs/2026-11-24-write-rules-design.md`）：
+
+- 删除留记号，不直接删（回收站）：每条一份的写 `deletedAt`；每月一份的写 `deleted.{id}`；读的时候跳过
+- 修改只写改过的栏位，不会盖掉删除记号；换月份时旧月份留记号
+- 监听共用：每份资料只开一个监听，切换页面不重开，登出时关掉
+
 ```
-users/{uid}/tasks/{id}
+users/{uid}/tasks/{id}                    （任务、习惯、固定支出、存钱目标、收藏项：deletedAt = 删掉的时间，在回收站里）
   title, notes        文字
   date                'YYYY-MM-DD' 本地日期；null = 收件箱或以后再说
   someday             true = 以后再说
@@ -96,6 +102,7 @@ users/{uid}/meta/settings
 
 users/{uid}/finance/{YYYY-MM}             每个月的账一份
   month
+  deleted             { [id]: 删除时间 }（删掉的、换到别的月份的）
   txs                 { [id]: { type, amount, currency, original, rate, category,
                         account, toAccount, date, note, billId, createdAt } }
                       type: expense | income | transfer | refund | adjust
@@ -117,6 +124,7 @@ users/{uid}/savings/{id}                  存钱目标
 
 users/{uid}/journal/{YYYY-MM}             每个月的日记一份
   month
+  deleted             { [id]: 删除时间 }
   entries             { [id]: { type, date, mood, title, body, items, photos,
                         tags, place, createdAt, updatedAt } }
                       type: diary | note | gratitude | reflection
@@ -146,7 +154,7 @@ users/{uid}/meta/collections
                         layout: list | grid, hidden }]
 
 users/{uid}/meta/system
-  schemaVersion       资料版本（现在是 1）；资料比 App 新时页面顶部提示更新
+  schemaVersion       资料版本（现在是 2：删除改成留记号）；资料比 App 新时页面顶部提示更新
                       以后改结构：新栏位尽量可选、不升版本；必须改旧资料时版本 +1，
                       在 src/lib/backup.ts 的 UPGRADES 加一步（恢复旧备份用），再加启动迁移（先提示下载备份，每一步可重跑）
 
