@@ -115,9 +115,10 @@ export default function App() {
     setJumped(false)
   }
 
-  function go(p: Page) {
+  // t：从首页点某一行时要打开的那一项
+  function go(p: Page, t?: Target) {
     dropJump()
-    setTarget(null)
+    setTarget(t ?? null)
     if (p === 'home') {
       // 用按钮回首页：拿掉那层历史
       const release = pageBack.current

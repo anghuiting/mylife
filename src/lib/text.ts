@@ -12,3 +12,12 @@ export function safely(fn: () => string, fallback = '—') {
     return fallback
   }
 }
+
+// 同上，算不出来就是 null（那一块不显示）
+export function orNull<T>(fn: () => T): T | null {
+  try {
+    return fn()
+  } catch {
+    return null
+  }
+}

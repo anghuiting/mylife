@@ -43,6 +43,13 @@ export function bodyToday(days: Record<string, WellDay>, entries: Entry[], today
   return `${mood ? MOODS[mood - 1].emoji : '🌙'} ${parts.join(' · ')}`
 }
 
+// 日历上的一项写成一行：有时间的事件前面写时间；跨日的写几天或第几天；其他来源加上小字
+export function brief(i: CalItem) {
+  if (i.source !== 'event') return `${i.emoji} ${i.title}${i.sub ? ` · ${i.sub}` : ''}`
+  const days = i.days > 1 ? (i.dayN === 1 ? ` · ${i.days} 天` : ` · 第 ${i.dayN} 天`) : ''
+  return `${i.from ? `${i.from} ` : ''}${i.emoji} ${i.title}${days}`
+}
+
 // ---------- 接下来 7 天 ----------
 
 export type DayGroup = { date: string; items: CalItem[]; more: number }

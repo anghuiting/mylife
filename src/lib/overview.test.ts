@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CalEvent, Entry, Goal, Habit, Task, Tx, WellDay } from '../types'
 import type { CalData } from './calendar'
-import { bodyToday, habitsToday, lookBack, monthStats, nextDays, todaySpend, todayTasks, topGoals } from './overview'
+import { bodyToday, brief, habitsToday, lookBack, monthStats, nextDays, todaySpend, todayTasks, topGoals } from './overview'
 
 const today = '2026-11-24'
 const task = (p: Partial<Task>): Task => ({ id: 't', title: 'x', notes: '', date: today, someday: false, repeat: 'none', category: null, important: false, status: 'open', closedAt: null, createdAt: 1, ...p })
@@ -92,5 +92,12 @@ describe('lookBack', () => {
   it('up to 3, title falls back to the first line', () => {
     const r = lookBack([1, 2, 3, 4].map((n) => entry({ id: `e${n}`, date: `${2026 - n}-11-24`, body: `第${n}篇\n更多` })), today)
     expect(r.map((x) => [x.year, x.title])).toEqual([['2025', '第1篇'], ['2024', '第2篇'], ['2023', '第3篇']])
+  })
+})
+
+describe('brief', () => {
+  it('events with time and days; other sources with their small text', () => {
+    const items = nextDays(data({ events: [ev({ id: 'a', title: '牙医', emoji: '🦷', start: '2026-11-25', end: '2026-11-25', time: '10:00', endTime: '11:00' }), ev({ id: 'b', title: '旅行', emoji: '🏖️', start: '2026-11-26', end: '2026-11-28' })], tasks: [task({ title: '交房租', date: '2026-11-25', important: true })] }), today)
+    expect(items.flatMap((g) => g.items.map(brief))).toEqual(['✅ 交房租 · 重要', '10:00 🦷 牙医', '🏖️ 旅行 · 3 天'])
   })
 })

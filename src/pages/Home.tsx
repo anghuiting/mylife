@@ -9,11 +9,13 @@ import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
-import { safely } from '../lib/text'
+import { monthStats } from '../lib/overview'
+import { orNull, safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
+import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
+import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go } from './Overview'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
@@ -33,8 +35,8 @@ const greeting = () => {
   return h < 12 ? '早上好' : h < 18 ? '下午好' : '晚上好'
 }
 
-// 首页：每个模块一格，格子里是今天的重点（以后的「总览」从这里长出来）
-export default function Home({ go, email }: { go: (m: Module) => void; email: string }) {
+// 首页（总览）：今天 → 模块格子 → 接下来 7 天 → 我的目标 → 本月 → 那年今天；只看不改，每一行都点得进去
+export default function Home({ go, email }: { go: Go; email: string }) {
   const today = useToday()
   const now = useNow()
   const tasks = useTasks()
@@ -47,9 +49,19 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
   const items = useItems()
   const goals = useGoals()
   const events = useEvents()
+  const bills = useBills()
+  const savings = useSavingGoals()
+  const finance = useFinanceSettings()
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
 
+  // 总览用的资料：还没读到的先当没有（那块不出现），读到了再补上
+  const data = {
+    today, events: events ?? [], tasks: tasks ?? [], bills: bills ?? [], txs: txs ?? [], savings: savings ?? [], goals: goals ?? [], entries: entries ?? [],
+    days: days ?? {}, habits: habits ?? [], logs: logs ?? {}, folders: collections?.folders ?? [], items: items ?? [],
+  }
+  const links = { tasks: data.tasks, habits: data.habits, logs: data.logs, savings: data.savings, today }
+  const stats = orNull(() => monthStats({ ...data, budget: finance?.budget.total ?? null }))
 
   // 每一格各自算，某一格的数据坏了只显示「—」，不会让整个首页出错
   const text: Record<Module, string> = {
@@ -92,7 +104,10 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
         <SyncBadge />
       </header>
 
-      <div className="mt-5 grid grid-cols-2 gap-3">
+      <TodayCard data={data} go={go} />
+
+      <h2 className={label + ' mt-6 mb-2 px-1'}>模块</h2>
+      <div className="grid grid-cols-2 gap-3">
         {MODULES.map((m, i) => (
           // 目标占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单
           <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${m.id === 'goals' || (i === MODULES.length - 1 && MODULES.length % 2 === 0) ? 'col-span-2' : ''}`} onClick={() => go(m.id)}>
@@ -103,7 +118,12 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
         ))}
       </div>
 
-      <div className="mt-8 space-y-3 px-1 text-sm">
+      <NextDays data={data} go={go} />
+      <MyGoals goals={data.goals} links={links} go={go} />
+      <ThisMonth stats={stats} month={today.slice(0, 7)} go={go} />
+      <LookBack entries={data.entries} today={today} go={go} />
+
+      <div className="mt-10 space-y-3 px-1 text-sm">
         <button className="block text-lav-deep" onClick={exportData}>导出数据（备份成文件）</button>
         <button className="block text-lav-deep disabled:opacity-50" disabled={exporting} onClick={() => { setExporting(true); exportJournalPhotos().finally(() => setExporting(false)) }}>
           {exporting ? '导出中…' : '导出照片（日记和收藏，单独一个文件）'}
