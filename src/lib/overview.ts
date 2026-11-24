@@ -1,11 +1,12 @@
 // 首页总览：每一块从模块读到的资料现场算，用模块自己的函数，数字和模块里一样；没有资料的就不出现
-import type { Entry, Goal, Habit, Logs, Module, Task, Tx, WellDay } from '../types'
+import type { Entry, Goal, Habit, Logs, Meal, Module, Recipe, Task, Tx, WellDay } from '../types'
 import { calendarDays, type CalData, type CalItem, type Source } from './calendar'
 import { addDays, toISO } from './dates'
 import { budgetUse, formatMoney, monthSummary } from './finance'
 import { dueOf } from './goals'
 import { rate, todayList } from './habits'
 import { entryTitle, MOODS, onThisDay } from './journal'
+import { mealName, mealsByDay, slotName } from './meals'
 import { buckets } from './tasks'
 import { dayMood, formatDuration, sleepMinutes } from './wellness'
 
@@ -51,11 +52,19 @@ export function brief(i: CalItem) {
 }
 
 // 今天那张卡片里的日历：只放事件、记账、目标、收藏（任务、习惯、身心另外一行）；最多 4 个
-const TODAY_HIDDEN = new Set<Source>(['task', 'journal', 'health', 'habit'])
+const TODAY_HIDDEN = new Set<Source>(['task', 'meal', 'journal', 'health', 'habit'])
 
 export function todayCalendar(d: CalData, today: string): { items: CalItem[]; more: number } {
   const all = calendarDays(d, today, today, TODAY_HIDDEN).get(today) ?? []
   return { items: all.slice(0, 4), more: Math.max(all.length - 4, 0) }
+}
+
+// 今天的餐单：「午餐 番茄炒蛋 · 晚餐 咖喱面」
+export function mealsToday(meals: Meal[], recipes: Recipe[], today: string): string | null {
+  const list = mealsByDay(meals, today, today).get(today)
+  if (!list) return null
+  const byId = new Map(recipes.map((r) => [r.id, r]))
+  return list.map((m) => `${slotName(m.slot)} ${mealName(m, byId).title}`).join(' · ')
 }
 
 // ---------- 接下来 7 天 ----------
@@ -63,7 +72,7 @@ export function todayCalendar(d: CalData, today: string): { items: CalItem[]; mo
 export type DayGroup = { date: string; items: CalItem[]; more: number }
 
 // 明天起 7 天：日历上的事（日记、健康、习惯都是过去的事，不放）；跨日事件只放第一天；每天最多 4 项
-const NOT_AHEAD = new Set<Source>(['journal', 'health', 'habit'])
+const NOT_AHEAD = new Set<Source>(['meal', 'journal', 'health', 'habit'])
 
 export function nextDays(d: CalData, today: string): DayGroup[] {
   const out: DayGroup[] = []

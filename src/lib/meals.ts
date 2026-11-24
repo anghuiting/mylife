@@ -1,6 +1,6 @@
 import type { Amount, GroceryItem, GroceryList, Meal, MealSlot, Recipe } from '../types'
 import { addDays, mondayOf } from './dates'
-import { qtyText } from './recipes'
+import { parseQtyText, qtyText } from './recipes'
 
 export const SLOTS: [MealSlot, string][] = [['breakfast', '早餐'], ['lunch', '午餐'], ['dinner', '晚餐'], ['snack', '点心']]
 export const slotName = (s: MealSlot) => SLOTS.find(([x]) => x === s)![1]
@@ -57,7 +57,20 @@ export function addAmount(list: Amount[], a: Amount): Amount[] {
 }
 
 export const amountsText = (list: Amount[]) =>
-  list.map((a) => (a.qty === null ? a.unit || '适量' : `${qtyText(a.qty)}${a.unit ? ` ${a.unit}` : ''}`)).join(' · ') || '适量'
+  list.map((a) => (a.qty === null ? a.unit || '适量' : `${qtyText(a.qty)}${a.unit ? ` ${a.unit}` : ''}`)).join(' · ')
+
+// 编辑时打的数量「500 g · 2 只」：用 · , 、 分开，每段前面的数字是数量、后面是单位；没有数字的整段当单位
+export function parseAmounts(text: string): Amount[] {
+  return text
+    .split(/[·,，、]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      const m = s.match(/^([\d.\/½¼¾⅓⅔ ]*\d[\d.\/½¼¾⅓⅔]*|[½¼¾⅓⅔])\s*(.*)$/)
+      const q = m ? parseQtyText(m[1]) : null
+      return typeof q === 'number' ? { qty: q, unit: m![2].trim() } : { qty: null, unit: s }
+    })
+}
 
 const key = (name: string) => name.trim().toLowerCase()
 

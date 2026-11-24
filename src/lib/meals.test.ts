@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GroceryItem, GroceryList, Ingredient, Meal, Recipe } from '../types'
-import { addAmount, amountsText, estimate, groceryFrom, groupGrocery, guessCategory, mealName, mealsByDay, mergeInto, weekDays, weekSources } from './meals'
+import { addAmount, amountsText, parseAmounts, estimate, groceryFrom, groupGrocery, guessCategory, mealName, mealsByDay, mergeInto, weekDays, weekSources } from './meals'
 
 const ing = (name: string, qty: number | null = null, unit = ''): Ingredient => ({ id: name, name, qty, unit, note: '', alt: '' })
 const recipe = (p: Partial<Recipe>): Recipe => ({
@@ -50,7 +50,14 @@ describe('grocery', () => {
     expect(addAmount([{ qty: null, unit: '' }], { qty: 2, unit: '个' })).toEqual([{ qty: 2, unit: '个' }])
     expect(addAmount([{ qty: null, unit: '少许' }], { qty: null, unit: '少许' })).toEqual([{ qty: null, unit: '少许' }])
   })
+  it('parseAmounts', () => {
+    expect(parseAmounts('500 g · 2 只')).toEqual([{ qty: 500, unit: 'g' }, { qty: 2, unit: '只' }])
+    expect(parseAmounts('1½杯')).toEqual([{ qty: 1.5, unit: '杯' }])
+    expect(parseAmounts('适量')).toEqual([{ qty: null, unit: '适量' }])
+    expect(parseAmounts('')).toEqual([])
+  })
   it('amountsText', () => {
+    expect(amountsText([])).toBe('')
     expect(amountsText([{ qty: 500, unit: 'g' }, { qty: 2, unit: '只' }])).toBe('500 g · 2 只')
     expect(amountsText([{ qty: null, unit: '' }])).toBe('适量')
     expect(amountsText([{ qty: 1.5, unit: '杯' }])).toBe('1½ 杯')

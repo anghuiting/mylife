@@ -10,10 +10,10 @@ import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
 import { homeRecipeText } from '../lib/recipes'
-import { bodyToday, habitsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
+import { bodyToday, habitsToday, mealsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
 import { orNull, safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
+import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
@@ -52,6 +52,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const goals = useGoals()
   const events = useEvents()
   const recipes = useRecipes()
+  const meals = useMeals()
   const bills = useBills()
   const savings = useSavingGoals()
   const finance = useFinanceSettings()
@@ -62,7 +63,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   // 读到新资料或换日子才重算，不会每分钟、每次有一份资料更新就全部重算
   const ahead = useMemo(() => {
     if (!events || !tasks || !bills || !txs || !savings || !goals || !collections || !items) return null
-    const d = { today, events, tasks, bills, txs, savings, goals, entries: [], days: {}, habits: [], logs: {}, folders: collections.folders, items }
+    const d = { today, events, tasks, bills, txs, savings, goals, entries: [], days: {}, habits: [], logs: {}, folders: collections.folders, items, meals: [], recipes: [] }
     return { cal: orNull(() => todayCalendar(d, today)), days: orNull(() => nextDays(d, today)) }
   }, [today, events, tasks, bills, txs, savings, goals, collections, items])
   const todayData = useMemo<TodayData>(() => ({
@@ -70,9 +71,10 @@ export default function Home({ go, email }: { go: Go; email: string }) {
     tasks: tasks ? orNull(() => todayTasks(tasks, today)) : null,
     cal: ahead?.cal ?? null,
     habits: habits && logs ? orNull(() => habitsToday(habits, logs, today)) : null,
+    meals: meals && recipes ? orNull(() => mealsToday(meals, recipes, today)) : null,
     spend: txs ? orNull(() => todaySpend(txs, today)) : null,
     body: days && entries ? orNull(() => bodyToday(days, entries, today)) : null,
-  }), [today, tasks, ahead, habits, logs, txs, days, entries])
+  }), [today, tasks, ahead, habits, logs, meals, recipes, txs, days, entries])
   const goalList = useMemo(() => {
     if (!goals || !tasks || !habits || !logs || !savings) return null
     return orNull(() => topGoals(goals).map((g) => ({ g, pct: Math.round(progressOf(g, { tasks, habits, logs, savings, today }) * 100) })))

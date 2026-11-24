@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { blankEvent, calendarDays, dayText, dotCount, itemTime, layoutDay, monthDay, monthGrid, repeatText, SOURCES, type CalData, type CalItem, type Source } from '../lib/calendar'
 import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
-import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
+import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { CalEvent, Module, Target } from '../types'
 import { btn, card, chip, chipRow, label, useNow, useToday } from '../ui'
 import EventSheet from './EventSheet'
@@ -207,6 +207,8 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
   const logs = useHabitLogs()
   const collections = useCollections()
   const items = useItems()
+  const meals = useMeals()
+  const recipes = useRecipes()
   const [view, setView] = useState<View>(savedView)
   const [sel, setSel] = useState(target?.date ?? today) // 从别的模块按返回回来时，还是原来那一天
   const [hidden, setHidden] = useState(savedHidden)
@@ -238,7 +240,7 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
     // 其他模块还没读到就先当没有，事件先显示，读到了再补上
     const data: CalData = {
       today, events, tasks: tasks ?? [], bills: bills ?? [], txs: txs ?? [], savings: savings ?? [], goals: goals ?? [], entries: entries ?? [],
-      days: wellDays ?? {}, habits: habits ?? [], logs: logs ?? {}, folders: collections?.folders ?? [], items: items ?? [],
+      days: wellDays ?? {}, habits: habits ?? [], logs: logs ?? {}, folders: collections?.folders ?? [], items: items ?? [], meals: meals ?? [], recipes: recipes ?? [],
     }
     const cache = new Map<string, Map<string, CalItem[]>>()
     return (from, to) => {
@@ -246,7 +248,7 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
       if (!cache.has(key)) cache.set(key, calendarDays(data, from, to, hidden))
       return cache.get(key)!
     }
-  }, [today, events, tasks, bills, txs, savings, goals, entries, wellDays, habits, logs, collections, items, hidden])
+  }, [today, events, tasks, bills, txs, savings, goals, entries, wellDays, habits, logs, collections, items, meals, recipes, hidden])
 
   if (!events || !days) return <p className="pt-24 text-center text-muted">载入中…</p>
   const byId = new Map(events.map((e) => [e.id, e]))

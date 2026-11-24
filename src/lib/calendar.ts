@@ -1,17 +1,18 @@
-import type { Bill, CalEvent, Entry, Folder, Goal, Habit, Item, Logs, Module, Repeat, SavingGoal, Target, Task, Tx, WellDay } from '../types'
+import type { Bill, CalEvent, Entry, Folder, Goal, Habit, Item, Logs, Meal, Module, Recipe, Repeat, SavingGoal, Target, Task, Tx, WellDay } from '../types'
 import { addDays, clock, dateLabel, daysBetween, minutesOf, mondayOf, toISO, weekday } from './dates'
 import { formatMoney, nextDue, paidTx } from './finance'
 import { dueOf, isOpen } from './goals'
 import { todayList } from './habits'
 import { entryTitle, MOODS } from './journal'
+import { mealName, slotName, SLOTS } from './meals'
 import { changes, type FieldWrite } from './sync'
 import { step } from './tasks'
 import { formatDuration, moodsByDate, sleepMinutes } from './wellness'
 
 // 日历上的东西从哪里来；筛选的顺序和名称
-export type Source = 'event' | 'task' | 'money' | 'goal' | 'journal' | 'health' | 'habit' | 'collection'
+export type Source = 'event' | 'task' | 'meal' | 'money' | 'goal' | 'journal' | 'health' | 'habit' | 'collection'
 export const SOURCES: [Source, string, string][] = [
-  ['event', '📅', '事件'], ['task', '✅', '任务'], ['money', '💰', '记账'], ['goal', '🎯', '目标'],
+  ['event', '📅', '事件'], ['task', '✅', '任务'], ['meal', '🍽️', '餐单'], ['money', '💰', '记账'], ['goal', '🎯', '目标'],
   ['journal', '📖', '日记'], ['health', '🌿', '健康'], ['habit', '🌱', '习惯'], ['collection', '🔖', '收藏'],
 ]
 
@@ -33,6 +34,7 @@ export type CalItem = {
   sub: string // 小字（事件的在画面上用事件算）
   done: boolean // 做完的任务、已记的固定支出：划掉
   important: boolean
+  order: number // 同一类里的顺序（餐单按早午晚点心）
   go: { page: Module; target: Target } | null // 点了跳去哪里；事件是 null（在日历里编辑）
 }
 
@@ -91,7 +93,7 @@ export function itemsByDay(events: CalEvent[], from: string, to: string): Map<st
         const item: CalItem = {
           key: `event:${e.id}:${occ}`, source: 'event', id: e.id, occurrence: occ, date, title: e.title, emoji: e.emoji,
           from: timed && first ? e.time : null, to: timed && last ? endTime : null, allDay: !timed || (!first && !(last && endTime)),
-          dayN: n + 1, days, repeat: e.repeat, sub: '', done: false, important: false, go: null,
+          dayN: n + 1, days, repeat: e.repeat, sub: '', done: false, important: false, order: 0, go: null,
         }
         const list = out.get(date)
         if (list) list.push(item)
@@ -120,13 +122,15 @@ export type CalData = {
   logs: Record<string, Logs>
   folders: Folder[]
   items: Item[]
+  meals: Meal[]
+  recipes: Recipe[]
 }
 
-type Extra = Pick<CalItem, 'id' | 'date' | 'title' | 'emoji'> & Partial<Pick<CalItem, 'sub' | 'done' | 'important'>> & { go: CalItem['go'] }
+type Extra = Pick<CalItem, 'id' | 'date' | 'title' | 'emoji'> & Partial<Pick<CalItem, 'sub' | 'done' | 'important' | 'order'>> & { go: CalItem['go'] }
 
 const oneDay = (source: Source, x: Extra): CalItem => ({
   key: `${source}:${x.id}:${x.date}`, source, occurrence: x.date, from: null, to: null, allDay: true, dayN: 1, days: 1, repeat: 'none',
-  sub: '', done: false, important: false, ...x,
+  sub: '', done: false, important: false, order: 0, ...x,
 })
 
 const inRange = (d: string | null | undefined, from: string, to: string): d is string => !!d && d >= from && d <= to
@@ -143,6 +147,18 @@ function sourceItems(d: CalData, from: string, to: string, hidden: Set<Source>):
     if (!inRange(date, from, to)) continue
     const sub = [t.important && '重要', !done && date < d.today && '过期'].filter(Boolean).join(' · ')
     add('task', { id: t.id, date, title: t.title, emoji: '✅', sub, done, important: t.important, go: { page: 'tasks', target: { id: t.id } } })
+  }
+  // 餐单：「晚餐 · 番茄炒蛋」，按早午晚点心排；煮了、跳过的划掉；点了到那一周的餐单
+  if (shown('meal')) {
+    const recipes = new Map(d.recipes.map((r) => [r.id, r]))
+    for (const m of d.meals) {
+      if (!inRange(m.date, from, to)) continue
+      const { title, emoji } = mealName(m, recipes)
+      add('meal', {
+        id: m.id, date: m.date, title: `${slotName(m.slot)} · ${title}`, emoji, sub: m.status === 'cooked' ? '煮了' : m.status === 'skipped' ? '跳过' : '',
+        done: m.status !== 'planned', order: SLOTS.findIndex(([s]) => s === m.slot), go: { page: 'recipes', target: { tab: 'meals', date: m.date } },
+      })
+    }
   }
   // 固定支出：建立以后、范围里的每个到期日；已经记了就划掉，点了打开那一笔
   const byBill = new Map<string, Tx[]>()
@@ -200,8 +216,8 @@ function sourceItems(d: CalData, from: string, to: string, hidden: Set<Source>):
   return out
 }
 
-// 一天里的顺序：全天的事件、目标、任务、记账、收藏，有时间的事件按钟点，最后是日记、健康、习惯
-const RANK: Record<Source, number> = { event: 0, goal: 1, task: 2, money: 3, collection: 4, journal: 6, health: 7, habit: 8 }
+// 一天里的顺序：全天的事件、目标、任务、记账、收藏、餐单，有时间的事件按钟点，最后是日记、健康、习惯
+const RANK: Record<Source, number> = { event: 0, goal: 1, task: 2, money: 3, collection: 4, meal: 4.5, journal: 6, health: 7, habit: 8 }
 const rank = (i: CalItem) => (i.source === 'event' && !i.allDay ? 5 : RANK[i.source])
 
 // 事件加上其他模块，日期 → 那天的项目（只有有东西的天）
@@ -213,7 +229,7 @@ export function calendarDays(d: CalData, from: string, to: string, hidden: Set<S
     else out.set(i.date, [i])
   }
   for (const list of out.values()) {
-    list.sort((a, b) => rank(a) - rank(b) || Number(b.important) - Number(a.important) || (a.from ?? '00:00').localeCompare(b.from ?? '00:00') || a.title.localeCompare(b.title))
+    list.sort((a, b) => rank(a) - rank(b) || a.order - b.order || Number(b.important) - Number(a.important) || (a.from ?? '00:00').localeCompare(b.from ?? '00:00') || a.title.localeCompare(b.title))
   }
   return new Map([...out].sort(([a], [b]) => a.localeCompare(b)))
 }

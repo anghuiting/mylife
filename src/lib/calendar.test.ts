@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Bill, CalEvent, Entry, Folder, Goal, Habit, Item, SavingGoal, Task, Tx, WellDay } from '../types'
+import type { Bill, CalEvent, Entry, Folder, Goal, Habit, Item, Meal, SavingGoal, Task, Tx, WellDay } from '../types'
 import { MOODS } from './journal'
 import { blankEvent, calendarDays, dayText, dotCount, eventWrites, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, moveTime, occurrences, repeatText, type CalData, type CalItem, type Source } from './calendar'
 
@@ -146,7 +146,7 @@ describe('blankEvent', () => {
 
 describe('layoutDay', () => {
   const item = (title: string, from: string | null, to: string | null): CalItem => ({
-    key: title, source: 'event', id: title, occurrence: '2026-11-24', date: '2026-11-24', title, emoji: '', from, to, allDay: false, dayN: 1, days: 1, repeat: 'none', sub: '', done: false, important: false, go: null,
+    key: title, source: 'event', id: title, occurrence: '2026-11-24', date: '2026-11-24', title, emoji: '', from, to, allDay: false, dayN: 1, days: 1, repeat: 'none', sub: '', done: false, important: false, order: 0, go: null,
   })
   it('overlaps side by side', () => {
     const p = layoutDay([item('C', '19:30', '21:00'), item('A', '10:00', '11:00'), item('B', '10:30', '11:30')])
@@ -207,7 +207,7 @@ describe('text', () => {
 
 describe('calendarDays (sources)', () => {
   const base = (p: Partial<CalData> = {}): CalData => ({
-    today: '2026-11-24', events: [], tasks: [], bills: [], txs: [], savings: [], goals: [], entries: [], days: {}, habits: [], logs: {}, folders: [], items: [], ...p,
+    today: '2026-11-24', events: [], tasks: [], bills: [], txs: [], savings: [], goals: [], entries: [], days: {}, habits: [], logs: {}, folders: [], items: [], meals: [], recipes: [], ...p,
   })
   const task = (p: Partial<Task>): Task => ({ id: 't', title: '交报告', notes: '', date: null, someday: false, repeat: 'none', category: null, important: false, status: 'open', closedAt: null, createdAt: 1, ...p })
   const all = (d: CalData, from = '2026-11-01', to = '2026-12-31', hidden = new Set<Source>()) => calendarDays(d, from, to, hidden)
@@ -290,5 +290,17 @@ describe('calendarDays (sources)', () => {
   it('dotCount', () => {
     const mk = (source: Source) => ({ source }) as CalItem
     expect(dotCount([mk('task'), mk('health'), mk('habit')])).toBe(1)
+  })
+})
+
+describe('calendar meals', () => {
+  it('slot order, done when cooked or skipped, goes to that week', () => {
+    const meal = (p: Partial<Meal>): Meal => ({ id: 'm', date: '2026-11-24', slot: 'dinner', recipeId: null, title: '外面吃', emoji: '🥡', servings: 1, note: '', status: 'planned', cookedId: null, createdAt: 1, ...p })
+    const m = calendarDays({
+      today: '2026-11-24', events: [], tasks: [], bills: [], txs: [], savings: [], goals: [], entries: [], days: {}, habits: [], logs: {}, folders: [], items: [], recipes: [],
+      meals: [meal({ id: 'd', status: 'cooked' }), meal({ id: 'b', slot: 'breakfast', title: '燕麦', emoji: '🥣' })],
+    }, '2026-11-24', '2026-11-24', new Set())
+    expect(m.get('2026-11-24')!.map((i) => [i.title, i.done])).toEqual([['早餐 · 燕麦', false], ['晚餐 · 外面吃', true]])
+    expect(m.get('2026-11-24')![0].go).toEqual({ page: 'recipes', target: { tab: 'meals', date: '2026-11-24' } })
   })
 })

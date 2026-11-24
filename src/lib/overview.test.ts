@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CalEvent, Entry, Goal, Habit, Task, Tx, WellDay } from '../types'
 import type { CalData } from './calendar'
-import { bodyToday, brief, habitsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from './overview'
+import { bodyToday, brief, habitsToday, mealsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from './overview'
 
 const today = '2026-11-24'
 const task = (p: Partial<Task>): Task => ({ id: 't', title: 'x', notes: '', date: today, someday: false, repeat: 'none', category: null, important: false, status: 'open', closedAt: null, createdAt: 1, ...p })
@@ -10,7 +10,7 @@ const entry = (p: Partial<Entry>): Entry => ({ id: 'e', type: 'diary', date: tod
 const day = (p: Partial<WellDay>): WellDay => ({ mood: null, energy: null, stress: null, sleep: { bed: null, wake: null, quality: null }, exercise: [], symptoms: [], weight: null, note: '', ...p })
 const habit = (p: Partial<Habit>): Habit => ({ id: 'h', name: '喝水', emoji: '💧', category: null, kind: 'check', target: 1, unit: '', schedule: { type: 'daily' }, start: '2026-11-01', pauses: [], createdAt: 1, ...p })
 const ev = (p: Partial<CalEvent>): CalEvent => ({ id: 'ev', title: '事', emoji: '📅', note: '', start: today, end: today, time: null, endTime: null, repeat: 'none', until: null, skips: [], createdAt: 1, updatedAt: 1, ...p })
-const data = (p: Partial<CalData>): CalData => ({ today, events: [], tasks: [], bills: [], txs: [], savings: [], goals: [], entries: [], days: {}, habits: [], logs: {}, folders: [], items: [], ...p })
+const data = (p: Partial<CalData>): CalData => ({ today, events: [], tasks: [], bills: [], txs: [], savings: [], goals: [], entries: [], days: {}, habits: [], logs: {}, folders: [], items: [], meals: [], recipes: [], ...p })
 
 describe('today', () => {
   it('todayTasks: today first (important first), then overdue; up to 3', () => {
@@ -131,5 +131,13 @@ describe('monthStats edge cases', () => {
 describe('lookBack titles', () => {
   it('gratitude entries use their first line', () => {
     expect(lookBack([entry({ date: '2025-11-24', type: 'gratitude', items: ['', '家人健康', ''] })], today)[0].title).toBe('家人健康')
+  })
+})
+
+describe('mealsToday', () => {
+  it('slot order with names; none → null', () => {
+    const m = (p: object) => ({ id: 'm', date: today, slot: 'dinner', recipeId: null, title: '外面吃', emoji: '🥡', servings: 1, note: '', status: 'planned', cookedId: null, createdAt: 1, ...p }) as never
+    expect(mealsToday([m({}), m({ id: 'l', slot: 'lunch', title: '剩菜' })], [], today)).toBe('午餐 剩菜 · 晚餐 外面吃')
+    expect(mealsToday([], [], today)).toBeNull()
   })
 })

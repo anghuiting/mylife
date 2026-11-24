@@ -18,19 +18,20 @@ import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
 
 type Page = 'home' | Module
 
-type Jump = (page: Module, target: Target, sel: string) => void
+// 从一个模块跳到另一个模块打开某一项；按返回回到原来的模块（back 是回去时要停在哪里）
+type Jump = (page: Module, target: Target, from: Module, back: Target) => void
 
-// target：从日历跳过来时要打开的那一项（回到日历时是日历当时选的那天）
+// target：跳过来时要打开的那一项（回到原来的模块时是当时停的地方，例如日历的那一天）
 const PAGES: Record<Module, (target: Target | null, jump: Jump) => ReactNode> = {
   goals: (t) => <Goals target={t} />,
   tasks: (t) => <Tasks target={t} />,
-  calendar: (t, jump) => <Calendar target={t} onJump={jump} />,
+  calendar: (t, jump) => <Calendar target={t} onJump={(p, x, sel) => jump(p, x, 'calendar', { date: sel })} />,
   habits: () => <Habits />,
   finance: (t) => <Finance target={t} />,
   journal: (t) => <Journal target={t} />,
   wellness: (t) => <Wellness target={t} />,
   collections: (t) => <Collections target={t} />,
-  recipes: (t) => <Recipes target={t} />,
+  recipes: (t, jump) => <Recipes target={t} onJump={(p, x, back) => jump(p, x, 'recipes', back)} />,
 }
 
 // 右下角圆按钮：点开弹出首页和各模块，直接切换
@@ -96,7 +97,7 @@ export default function App() {
   const pageBack = useRef<(() => void) | null>(null) // 在模块里时有一层历史：按返回回到首页
   const jumpBack = useRef<(() => void) | null>(null) // 从日历跳到某个模块时再多一层：按返回回到日历
   const [target, setTarget] = useState<Target | null>(null)
-  const [jumped, setJumped] = useState(false)
+  const [jumpedFrom, setJumpedFrom] = useState<Module | null>(null) // 跳过来的：左上角写「‹ 原来的模块」
   useEffect(
     () =>
       onAuthStateChanged(auth, (u) => {
@@ -109,12 +110,12 @@ export default function App() {
   if (user === undefined) return null
   if (!user) return <Login />
 
-  // 拿掉「回日历」那一层（用按钮回首页、切到别的模块时）
+  // 拿掉「回原来的模块」那一层（用按钮回首页、切到别的模块时）
   function dropJump() {
     const release = jumpBack.current
     jumpBack.current = null
     release?.()
-    setJumped(false)
+    setJumpedFrom(null)
   }
 
   // t：从首页点某一行时要打开的那一项
@@ -140,18 +141,18 @@ export default function App() {
     scrollTo(0, 0)
   }
 
-  // 从日历点了某一项：去那个模块打开它；按返回回到日历的那一天
-  function jump(p: Module, t: Target, sel: string) {
+  // 从某个模块点了别的模块的东西（例如日历上的任务、买菜清单的「记到记账」）：去那里打开它；按返回回到原来的地方
+  function jump(p: Module, t: Target, from: Module, back: Target) {
     jumpBack.current = pushBack(() => {
       const release = jumpBack.current
       jumpBack.current = null
       release?.()
       scrollTo(0, 0) // 先卷回顶端；日程视图画好后自己卷到那一天
-      setJumped(false)
-      setTarget({ date: sel })
-      setPage('calendar')
+      setJumpedFrom(null)
+      setTarget(back)
+      setPage(from)
     })
-    setJumped(true)
+    setJumpedFrom(from)
     setTarget(t)
     setPage(p)
     scrollTo(0, 0)
@@ -173,9 +174,9 @@ export default function App() {
           <Home go={go} email={user.email ?? ''} />
         ) : (
           <>
-            {jumped ? (
+            {jumpedFrom ? (
               <button className="mt-5 -mb-6 flex items-center gap-2 text-sm text-muted" onClick={() => history.back()}>
-                <span className="grid size-9 place-items-center rounded-full bg-paper text-lg text-ink shadow-soft">‹</span>日历
+                <span className="grid size-9 place-items-center rounded-full bg-paper text-lg text-ink shadow-soft">‹</span>{MODULES.find((m) => m.id === jumpedFrom)?.name}
               </button>
             ) : (
               <button className="mt-5 -mb-6 flex items-center gap-2 text-sm text-muted" onClick={() => go('home')}>

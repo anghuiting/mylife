@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { dayText } from '../lib/calendar'
 import { amountText, blankRecipe, categoriesOf, DIFFICULTIES, filterRecipes, leftovers, pickRandom, searchRecipes, STATUSES, totalTime } from '../lib/recipes'
 import { addCooked, newId, saveEntry, saveRecipe, useRecipes, useThumb } from '../store'
-import type { Recipe, Target } from '../types'
+import type { Module, Recipe, Target } from '../types'
 import { btn, card, chip, chipRow, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
 import { blankEntry } from './EntrySheet'
 import { PhotoViewer } from './Photos'
+import Grocery from './Grocery'
+import Meals from './Meals'
 import RecipeSheet from './RecipeSheet'
 
 // 没有照片时的封面底色：按 id 挑一个，同一道菜每次都一样
@@ -208,38 +210,24 @@ function LeftoverSheet({ list, onPick, onClose }: { list: Recipe[]; onPick: (r: 
   )
 }
 
-export default function Recipes({ target }: { target?: Target | null }) {
-  const recipes = useRecipes()
-  const today = useToday()
+// 食谱本：搜索、随便来一道、用剩下的食材找、筛选、卡片
+function RecipeBook({ recipes, onView }: { recipes: Recipe[]; onView: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
-  const [viewing, setViewing] = useState<string | null>(target?.id ?? null)
-  const [editing, setEditing] = useState<Recipe | null>(null)
   const [finding, setFinding] = useState(false)
-
-  if (!recipes) return <p className="pt-24 text-center text-muted">载入中…</p>
   const used = new Set(recipes.map((r) => r.category))
   const filters: [string, string][] = [['all', '全部'], ['fav', '最爱'], ['try', '想试'], ...categoriesOf(recipes).filter((c) => used.has(c)).map((c): [string, string] => [c, c])]
   // 选的分类已经没有食谱了（例如刚改了分类）：当作全部
   const active = filters.some(([f]) => f === filter) ? filter : 'all'
   const shown = filterRecipes(searchRecipes([...recipes].sort((a, b) => b.updatedAt - a.updatedAt), q), active)
-  const viewed = recipes.find((r) => r.id === viewing)
 
   return (
     <>
-      <header className="flex items-end gap-3 pt-10">
-        <div className="min-w-0 flex-1">
-          <p className={label}>RECIPES</p>
-          <h1 className="mt-1 font-serif text-5xl">食谱</h1>
-        </div>
-        <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => setEditing(blankRecipe())}>＋ 食谱</button>
-      </header>
-
       {recipes.length > 0 && (
         <>
-          <input className={input + ' mt-5'} value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 搜索菜名、食材" />
+          <input className={input + ' mt-3'} value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 搜索菜名、食材" />
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button className="rounded-2xl border border-line py-2.5 text-sm" disabled={!shown.length} onClick={() => setViewing(pickRandom(shown)?.id ?? null)}>🎲 随便来一道</button>
+            <button className="rounded-2xl border border-line py-2.5 text-sm" disabled={!shown.length} onClick={() => { const r = pickRandom(shown); if (r) onView(r.id) }}>🎲 随便来一道</button>
             <button className="rounded-2xl border border-line py-2.5 text-sm" onClick={() => setFinding(true)}>🥕 用剩下的食材找</button>
           </div>
           <nav className={chipRow + ' -mt-2'}>
@@ -251,7 +239,7 @@ export default function Recipes({ target }: { target?: Target | null }) {
       {shown.length ? (
         <div className="mt-1 grid grid-cols-2 gap-3">
           {shown.map((r) => (
-            <button key={r.id} className={card + ' overflow-hidden text-left'} onClick={() => setViewing(r.id)}>
+            <button key={r.id} className={card + ' overflow-hidden text-left'} onClick={() => onView(r.id)}>
               <Cover r={r} className="h-24 w-full" />
               <span className="block truncate px-3 pt-2 font-semibold">{r.name}</span>
               <span className="block truncate px-3 pb-2.5 text-xs text-muted">{[totalTime(r) ? `${totalTime(r)} 分钟` : '', r.status === 'try' ? r.category ?? '想试' : statusName(r)].filter(Boolean).join(' · ')}</span>
@@ -261,10 +249,67 @@ export default function Recipes({ target }: { target?: Target | null }) {
       ) : (
         <p className="mt-16 text-center font-serif text-xl text-muted">{recipes.length ? '没有符合的食谱' : '存下第一道食谱'}</p>
       )}
+      {finding && <LeftoverSheet list={recipes} onPick={(r) => { setFinding(false); onView(r.id) }} onClose={() => setFinding(false)} />}
+    </>
+  )
+}
+
+type Tab = 'recipes' | 'meals' | 'grocery'
+const TABS: [Tab, string][] = [['recipes', '食谱'], ['meals', '餐单'], ['grocery', '买菜']]
+// 记住上次用的标签，只是方便；读不到就用食谱
+const TAB_KEY = 'mylife.recipesTab'
+function savedTab(): Tab {
+  try {
+    const v = localStorage.getItem(TAB_KEY)
+    return v === 'meals' || v === 'grocery' ? v : 'recipes'
+  } catch {
+    return 'recipes'
+  }
+}
+
+// 食谱模块：食谱 / 餐单 / 买菜三个标签；onJump：跳到别的模块（例如记到记账），按返回回到这里
+export default function Recipes({ target, onJump }: { target?: Target | null; onJump: (page: Module, target: Target, back: Target) => void }) {
+  const recipes = useRecipes()
+  const today = useToday()
+  const [tab, setTab] = useState<Tab>(() => (target?.tab === 'meals' || target?.tab === 'grocery' ? target.tab : savedTab()))
+  const [viewing, setViewing] = useState<string | null>(target?.id ?? null)
+  const [editing, setEditing] = useState<Recipe | null>(null)
+  const [genWeek, setGenWeek] = useState<string | null>(null) // 从餐单按「生成买菜清单」：那一周的某一天
+
+  function pick(t: Tab) {
+    setTab(t)
+    try {
+      localStorage.setItem(TAB_KEY, t)
+    } catch {
+      // 存不了就算了
+    }
+  }
+
+  if (!recipes) return <p className="pt-24 text-center text-muted">载入中…</p>
+  const viewed = recipes.find((r) => r.id === viewing)
+
+  return (
+    <>
+      <header className="flex items-end gap-3 pt-10">
+        <div className="min-w-0 flex-1">
+          <p className={label}>RECIPES</p>
+          <h1 className="mt-1 font-serif text-5xl">食谱</h1>
+        </div>
+        {tab === 'recipes' && <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => setEditing(blankRecipe())}>＋ 食谱</button>}
+      </header>
+
+      <nav className="mt-5 flex gap-2 py-1">
+        {TABS.map(([t, name]) => <button key={t} className={chip(tab === t) + ' px-3!'} onClick={() => pick(t)}>{name}</button>)}
+      </nav>
+
+      {tab === 'recipes' && <RecipeBook recipes={recipes} onView={setViewing} />}
+      {tab === 'meals' && <Meals recipes={recipes} start={target?.date ?? null} onView={setViewing} onGrocery={(d) => { setGenWeek(d); pick('grocery') }} />}
+      {tab === 'grocery' && (
+        <Grocery recipes={recipes} genWeek={genWeek} onGenDone={() => setGenWeek(null)} onSpend={(amount, note) => onJump('finance', { amount, note }, { tab: 'grocery' })} />
+      )}
 
       {viewed && <RecipeView key={viewed.id} r={viewed} today={today} onEdit={() => { setEditing(viewed); setViewing(null) }} onClose={() => setViewing(null)} />}
       {editing && <RecipeSheet key={editing.id || 'new'} recipe={editing} all={recipes} onClose={() => setEditing(null)} />}
-      {finding && <LeftoverSheet list={recipes} onPick={(r) => { setFinding(false); setViewing(r.id) }} onClose={() => setFinding(false)} />}
     </>
   )
 }
