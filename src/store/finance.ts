@@ -2,7 +2,7 @@ import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { DEFAULT_FINANCE, loadedSettings } from '../lib/finance'
 import { liveEntries } from '../lib/sync'
 import { shouldWriteDefaults } from '../lib/wellness'
-import type { Bill, FinanceSettings, Goal, Tx } from '../types'
+import type { Bill, FinanceSettings, SavingGoal, Tx } from '../types'
 import { col, deleteInMonth, docsSource, meta, saveDoc, saveInMonth, shared, softDelete, track, useShared } from './core'
 
 const financeCol = () => col('finance')
@@ -43,7 +43,7 @@ export const useBills = () => useShared(billsSrc)
 export const saveBill = (b: Bill, prev?: Bill) => saveDoc(billsCol, b, prev)
 export const deleteBill = (id: string) => softDelete(doc(billsCol(), id))
 
-const goalsSrc = docsSource<Goal>(savingsCol)
-export const useGoals = () => useShared(goalsSrc)
-export const saveGoal = (g: Goal, prev?: Goal) => saveDoc(savingsCol, g, prev)
-export const deleteGoal = (id: string) => softDelete(doc(savingsCol(), id))
+const savingsSrc = docsSource<SavingGoal>(savingsCol)
+export const useSavingGoals = () => useShared(savingsSrc)
+export const saveSavingGoal = (g: SavingGoal, prev?: SavingGoal) => saveDoc(savingsCol, g, prev)
+export const deleteSavingGoal = (id: string) => softDelete(doc(savingsCol(), id))

@@ -1,4 +1,4 @@
-import type { Account, Bill, Budget, Currency, FinanceSettings, Goal, Tx } from '../types'
+import type { Account, Bill, Budget, Currency, FinanceSettings, SavingGoal, Tx } from '../types'
 import { addDays, daysInMonth, fromISO, shiftMonth } from './dates'
 import { graphemes } from './text'
 
@@ -183,13 +183,13 @@ export function upcomingBills(bills: Bill[], txs: Tx[], today: string) {
     .sort((a, b) => a.due.localeCompare(b.due))
 }
 
-export const saved = (g: Goal) => g.moves.reduce((s, m) => s + m.amount, 0)
+export const saved = (g: SavingGoal) => g.moves.reduce((s, m) => s + m.amount, 0)
 
 // 删掉第 i 条记录后已存不能变成负数
-export const canRemoveMove = (g: Goal, i: number) => saved(g) - g.moves[i].amount >= 0
+export const canRemoveMove = (g: SavingGoal, i: number) => saved(g) - g.moves[i].amount >= 0
 
 // 进度条 0–1
-export const goalProgress = (g: Goal) => (g.target > 0 ? Math.min(Math.max(saved(g) / g.target, 0), 1) : 0)
+export const savingProgress = (g: SavingGoal) => (g.target > 0 ? Math.min(Math.max(saved(g) / g.target, 0), 1) : 0)
 
 // 近 n 个月，从早到晚，最后一个是这个月
 export function incomeVsSpend(txs: Tx[], today: string, n: number) {

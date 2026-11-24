@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { dateLabel, fromISO } from '../lib/dates'
-import { canRemoveMove, formatMoney, goalProgress, parseMoney, saved } from '../lib/finance'
-import { deleteGoal, saveGoal, useGoals } from '../store'
-import type { Goal } from '../types'
+import { canRemoveMove, formatMoney, savingProgress, parseMoney, saved } from '../lib/finance'
+import { deleteSavingGoal, saveSavingGoal, useSavingGoals } from '../store'
+import type { SavingGoal } from '../types'
 import { btn, card, chip, EmojiInput, input, label, Section, Sheet } from '../ui'
 import { DatePick } from './TaskSheet'
 
 const fullDate = (s: string) => `${fromISO(s).getFullYear()}年${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
-const pct = (g: Goal) => (g.target ? Math.round((saved(g) / g.target) * 100) : 0)
+const pct = (g: SavingGoal) => (g.target ? Math.round((saved(g) / g.target) * 100) : 0)
 
 function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -18,34 +18,34 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
-function Bar({ g }: { g: Goal }) {
+function Bar({ g }: { g: SavingGoal }) {
   return (
     <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line">
-      <span className="block h-full rounded-full bg-[#3a9d6e]" style={{ width: `${goalProgress(g) * 100}%` }} />
+      <span className="block h-full rounded-full bg-[#3a9d6e]" style={{ width: `${savingProgress(g) * 100}%` }} />
     </span>
   )
 }
 
 // goal 是从列表传进来的最新数据；存入 / 取出立刻保存，名称这些按「保存」才存
-function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string; onClose: () => void }) {
+function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today: string; onClose: () => void }) {
   const [f, setF] = useState(goal ?? { id: '', name: '', emoji: '🎯', target: 0, deadline: null, moves: [], createdAt: 0 })
   const [targetText, setTargetText] = useState(goal ? String(goal.target / 100) : '')
   const [moveText, setMoveText] = useState('')
   const [note, setNote] = useState('')
-  const set = (p: Partial<Goal>) => setF({ ...f, ...p })
+  const set = (p: Partial<SavingGoal>) => setF({ ...f, ...p })
   const target = parseMoney(targetText)
   const move = parseMoney(moveText)
   const ok = !!f.name.trim() && !!target
 
   function save() {
     if (!ok) return
-    saveGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
+    saveSavingGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
     onClose()
   }
 
   function addMove(sign: 1 | -1) {
     if (!goal || !move) return
-    saveGoal({ ...goal, moves: [...goal.moves, { date: today, amount: sign * move, note: note.trim() }] }, goal)
+    saveSavingGoal({ ...goal, moves: [...goal.moves, { date: today, amount: sign * move, note: note.trim() }] }, goal)
     setMoveText('')
     setNote('')
   }
@@ -54,7 +54,7 @@ function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string;
     if (!goal) return
     if (!canRemoveMove(goal, i)) return alert('删掉这条后已存会变成负数，请先删掉后面取出的记录。')
     if (!confirm('删除这条记录？')) return
-    saveGoal({ ...goal, moves: goal.moves.filter((_, j) => j !== i) }, goal)
+    saveSavingGoal({ ...goal, moves: goal.moves.filter((_, j) => j !== i) }, goal)
   }
 
   return (
@@ -114,7 +114,7 @@ function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string;
       )}
 
       <div className="mt-6 flex items-center gap-4">
-        {goal && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个存钱目标和它的记录？')) { deleteGoal(goal.id); onClose() } }}>删除</button>}
+        {goal && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个存钱目标和它的记录？')) { deleteSavingGoal(goal.id); onClose() } }}>删除</button>}
         <button className={btn + ' flex-1'} disabled={!ok} onClick={save}>保存</button>
       </div>
     </Sheet>
@@ -122,7 +122,7 @@ function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string;
 }
 
 export default function Savings({ today }: { today: string }) {
-  const goals = useGoals()
+  const goals = useSavingGoals()
   const [open, setOpen] = useState<string | 'new' | null>(null)
   if (!goals) return null
   const opened = goals.find((g) => g.id === open) ?? null
@@ -155,7 +155,7 @@ export default function Savings({ today }: { today: string }) {
       )}
       <button className={card + ' mt-4 block w-full py-3 text-center text-lav-deep'} onClick={() => setOpen('new')}>＋ 新目标</button>
 
-      {open && <GoalSheet key={open} goal={open === 'new' ? null : opened} today={today} onClose={() => setOpen(null)} />}
+      {open && <SavingSheet key={open} goal={open === 'new' ? null : opened} today={today} onClose={() => setOpen(null)} />}
     </>
   )
 }

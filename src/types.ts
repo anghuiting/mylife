@@ -90,7 +90,7 @@ export type Bill = {
   createdAt: number
 }
 
-export type Goal = {
+export type SavingGoal = {
   id: string
   name: string
   emoji: string

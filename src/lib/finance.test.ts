@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Bill, Goal, Tx } from '../types'
+import type { Account, Bill, SavingGoal, Tx } from '../types'
 import { daysInMonth, shiftMonth } from './dates'
 import {
-  accountTotals, adjustBy, balances, budgetRows, budgetUse, canRemoveMove, categorySpend, convert, goalProgress, dailySpend, formatMoney, groupByDay,
+  accountTotals, adjustBy, balances, budgetRows, budgetUse, canRemoveMove, categorySpend, convert, savingProgress, dailySpend, formatMoney, groupByDay,
   incomeVsSpend, loadedSettings, monthSummary, nextDue, nextLastRates, parseMoney, parseSigned, rateFor, saved, setRepeatType, shownMonth, upcomingBills,
 } from './finance'
 
@@ -123,7 +123,7 @@ describe('固定支出', () => {
 
 describe('存钱和报表', () => {
   it('已存金额', () => {
-    const g: Goal = { id: 'g', name: '日本', emoji: '✈️', target: 600000, deadline: null, createdAt: 0, moves: [
+    const g: SavingGoal = { id: 'g', name: '日本', emoji: '✈️', target: 600000, deadline: null, createdAt: 0, moves: [
       { date: T, amount: 50000, note: '' }, { date: T, amount: 20000, note: '' }, { date: T, amount: -10000, note: '' },
     ] }
     expect(saved(g)).toBe(60000)
@@ -225,13 +225,13 @@ describe('小问题', () => {
     expect(parseMoney('1,200.5')).toBe(120050)
   })
   it('删掉存钱记录不能让已存变成负数；进度条不会小于 0 或大于 1', () => {
-    const g: Goal = { id: 'g', name: '', emoji: '', target: 10000, deadline: null, createdAt: 0, moves: [
+    const g: SavingGoal = { id: 'g', name: '', emoji: '', target: 10000, deadline: null, createdAt: 0, moves: [
       { date: T, amount: 10000, note: '' }, { date: T, amount: -8000, note: '' },
     ] }
     expect(canRemoveMove(g, 0)).toBe(false)
     expect(canRemoveMove(g, 1)).toBe(true)
-    expect(goalProgress({ ...g, moves: [{ date: T, amount: -500, note: '' }] })).toBe(0)
-    expect(goalProgress({ ...g, moves: [{ date: T, amount: 25000, note: '' }] })).toBe(1)
-    expect(goalProgress({ ...g, target: 0 })).toBe(0)
+    expect(savingProgress({ ...g, moves: [{ date: T, amount: -500, note: '' }] })).toBe(0)
+    expect(savingProgress({ ...g, moves: [{ date: T, amount: 25000, note: '' }] })).toBe(1)
+    expect(savingProgress({ ...g, target: 0 })).toBe(0)
   })
 })
