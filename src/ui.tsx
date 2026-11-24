@@ -14,6 +14,9 @@ export const btn = 'rounded-full bg-lav-deep px-6 py-2.5 text-white active:opaci
 export const chip = (on: boolean) =>
   `shrink-0 rounded-full px-4 py-1.5 text-sm ${on ? 'bg-lav text-white' : 'bg-paper text-muted shadow-soft'}`
 export const label = 'text-xs tracking-[0.25em] text-muted'
+// 可以横向滑动的一排 chip：滑动的框会切掉 chip 的阴影，看起来后面多一块底色；
+// 所以框比 chip 大一圈（左右到屏幕边、上下 24px），下面用负边距抵掉，排版不变
+export const chipRow = '-mx-4 -mb-4 flex gap-2 overflow-x-auto px-4 py-6'
 
 // 按 Esc 关面板；打中文时用 Esc 取消候选字不算
 export const closesOnKey = (e: { key: string; isComposing: boolean; keyCode: number }) => e.key === 'Escape' && !e.isComposing && e.keyCode !== 229

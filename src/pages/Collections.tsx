@@ -5,7 +5,7 @@ import { formatMoney } from '../lib/finance'
 import { reconcile } from '../lib/wellness'
 import { addTask, deleteItem, newId, saveItem, useCollections, useFinanceSettings, useItems } from '../store'
 import type { CollectionsSettings, Folder, Item } from '../types'
-import { card, chip, input, label, Typed, useToday } from '../ui'
+import { card, chip, chipRow, input, label, Typed, useToday } from '../ui'
 import { blankItem, FolderSheet, ItemSheet, type ItemPatch } from './CollectionSheets'
 import { PhotoViewer, Thumb } from './Photos'
 import TxSheet, { blankTx } from './TxSheet'
@@ -265,7 +265,7 @@ export default function Collections() {
         <h1 className="mt-2 font-serif text-5xl">{folder.emoji} {folder.name}</h1>
         {stats.openPrice !== null && stats.openPrice > 0 && <p className="mt-1 text-sm text-muted">还没买的加起来 {formatMoney(stats.openPrice)}</p>}
         {folder.statuses.length > 0 && (
-          <nav className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 py-2">
+          <nav className={chipRow}>
             <button aria-pressed={active === null} className={chip(active === null)} onClick={() => setFilter(null)}>全部 <span className="opacity-70">{stats.total}</span></button>
             {folder.statuses.map((s) => <button key={s} aria-pressed={active === s} className={chip(active === s)} onClick={() => setFilter(active === s ? null : s)}>{s} <span className="opacity-70">{stats.counts[s]}</span></button>)}
           </nav>

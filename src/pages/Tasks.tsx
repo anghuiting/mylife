@@ -3,7 +3,7 @@ import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
 import { buckets } from '../lib/tasks'
 import { addTask, completeTask, reopenTask, updateTask, useCategories, useGoals, useTasks } from '../store'
 import type { Category, Task } from '../types'
-import { card, chip, label, Section, Sheet, useToday } from '../ui'
+import { card, chip, chipRow, label, Section, Sheet, useToday } from '../ui'
 import TaskSheet, { DatePick } from './TaskSheet'
 
 type View = 'today' | 'upcoming' | 'inbox' | 'someday' | 'finished'
@@ -120,7 +120,7 @@ export default function Tasks() {
         <button className="mt-5 text-sm text-muted" onClick={() => setView('today')}>← 返回今天</button>
       ) : (
         <>
-          <nav className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 py-2">
+          <nav className={chipRow + ' mt-1'}>
             {TABS.map(([v, name]) => (
               <button key={v} className={chip(view === v)} onClick={() => setView(v)}>
                 {name}

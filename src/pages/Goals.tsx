@@ -5,7 +5,7 @@ import { actionsFor, dueOf, filterGoals, goalLog, habitRateFor, LINK_BY, linkCan
 import { DELETE } from '../lib/sync'
 import { completeTask, deleteGoal, newId, reopenTask, saveSavingGoal, updateGoal, updateHabit, updateTask, useGoals, useHabitLogs, useHabits, useSavingGoals, useTasks } from '../store'
 import type { Goal, LinkBy } from '../types'
-import { btn, card, chip, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
+import { btn, card, chip, chipRow, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
 import GoalSheet, { blankGoal } from './GoalSheet'
 import { fullDate } from './Journal'
 
@@ -303,7 +303,7 @@ export default function Goals() {
         <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => setEditing(blankGoal(today))}>＋ 新目标</button>
       </header>
 
-      <nav className="mt-5 flex gap-2 overflow-x-auto py-2">
+      <nav className={chipRow + ' mt-1'}>
         {FILTERS.map(([f, name]) => (
           <button key={f} className={chip(filter === f) + ' px-3!'} onClick={() => setFilter(f)}>{name}</button>
         ))}

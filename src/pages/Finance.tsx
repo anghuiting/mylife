@@ -3,7 +3,7 @@ import { dateLabel, fromISO, weekday } from '../lib/dates'
 import { budgetUse, formatMoney, groupByDay, monthSummary, shownMonth, upcomingBills } from '../lib/finance'
 import { useBills, useFinanceSettings, useTxs } from '../store'
 import type { FinanceSettings, Tx } from '../types'
-import { card, chip, label, Section, useToday } from '../ui'
+import { card, chip, chipRow, label, Section, useToday } from '../ui'
 import Accounts from './Accounts'
 import FinanceReport from './FinanceReport'
 import Savings from './Savings'
@@ -121,7 +121,7 @@ export default function Finance() {
         </div>
       </header>
 
-      <nav className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 py-2">
+      <nav className={chipRow + ' mt-1'}>
         {TABS.map(([t, name]) => (
           <button key={t} className={chip(tab === t)} onClick={() => setTab(t)}>{name}</button>
         ))}
