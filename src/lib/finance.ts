@@ -173,11 +173,14 @@ export function nextDue(bill: Bill, onOrAfter: string) {
 }
 
 
-// 即将要付：到期日在 3 天前到 7 天后；到期日前后 10 天内记过这个固定支出就不再显示
+// 这次到期已经记了：到期日前后 10 天内有一笔记的是这个固定支出（日历也用）
+export const paidTx = (bill: Bill, due: string, txs: Tx[]) => txs.find((t) => t.billId === bill.id && Math.abs(daysBetween(t.date, due)) <= 10)
+
+// 即将要付：到期日在 3 天前到 7 天后；这次已经记了就不再显示
 export function upcomingBills(bills: Bill[], txs: Tx[], today: string) {
   return bills
     .map((bill) => ({ bill, due: nextDue(bill, addDays(today, -3)) }))
-    .filter(({ bill, due }) => due <= addDays(today, 7) && !txs.some((t) => t.billId === bill.id && Math.abs(daysBetween(t.date, due)) <= 10))
+    .filter(({ bill, due }) => due <= addDays(today, 7) && !paidTx(bill, due, txs))
     .map(({ bill, due }) => ({ bill, due, days: daysBetween(today, due) }))
     .sort((a, b) => a.due.localeCompare(b.due))
 }

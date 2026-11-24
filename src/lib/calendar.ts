@@ -1,12 +1,24 @@
-import type { CalEvent, Repeat } from '../types'
-import { addDays, clock, dateLabel, daysBetween, minutesOf, mondayOf, weekday } from './dates'
+import type { Bill, CalEvent, Entry, Folder, Goal, Habit, Item, Logs, Module, Repeat, SavingGoal, Target, Task, Tx, WellDay } from '../types'
+import { addDays, clock, dateLabel, daysBetween, minutesOf, mondayOf, toISO, weekday } from './dates'
+import { formatMoney, nextDue, paidTx } from './finance'
+import { dueOf, isOpen } from './goals'
+import { todayList } from './habits'
+import { MOODS, TYPES } from './journal'
 import { changes, type FieldWrite } from './sync'
 import { step } from './tasks'
+import { dayMood, formatDuration, sleepMinutes } from './wellness'
 
-// 日历上的一项：某一天里的一段。现在只有事件，Sprint 5 会加任务、固定支出等来源
+// 日历上的东西从哪里来；筛选的顺序和名称
+export type Source = 'event' | 'task' | 'money' | 'goal' | 'journal' | 'health' | 'habit' | 'collection'
+export const SOURCES: [Source, string, string][] = [
+  ['event', '📅', '事件'], ['task', '✅', '任务'], ['money', '💰', '记账'], ['goal', '🎯', '目标'],
+  ['journal', '📖', '日记'], ['health', '🌿', '健康'], ['habit', '🌱', '习惯'], ['collection', '🔖', '收藏'],
+]
+
+// 日历上的一项：某一天里的一段。事件以外的都是一天、没有时间
 export type CalItem = {
   key: string // 同一天里唯一
-  source: 'event'
+  source: Source
   id: string
   occurrence: string // 这一次的开始日期（「只删这一次」要用）
   date: string // 出现在哪一天
@@ -18,6 +30,10 @@ export type CalItem = {
   dayN: number // 第几天，从 1 开始
   days: number // 共几天
   repeat: Repeat
+  sub: string // 小字（事件的在画面上用事件算）
+  done: boolean // 做完的任务、已记的固定支出：划掉
+  important: boolean
+  go: { page: Module; target: Target } | null // 点了跳去哪里；事件是 null（在日历里编辑）
 }
 
 type Every = Exclude<Repeat, 'none'>
@@ -75,7 +91,7 @@ export function itemsByDay(events: CalEvent[], from: string, to: string): Map<st
         const item: CalItem = {
           key: `event:${e.id}:${occ}`, source: 'event', id: e.id, occurrence: occ, date, title: e.title, emoji: e.emoji,
           from: timed && first ? e.time : null, to: timed && last ? endTime : null, allDay: !timed || (!first && !(last && endTime)),
-          dayN: n + 1, days, repeat: e.repeat,
+          dayN: n + 1, days, repeat: e.repeat, sub: '', done: false, important: false, go: null,
         }
         const list = out.get(date)
         if (list) list.push(item)
@@ -87,6 +103,118 @@ export function itemsByDay(events: CalEvent[], from: string, to: string): Map<st
   for (const list of out.values()) list.sort((a, b) => Number(b.allDay) - Number(a.allDay) || (a.from ?? '00:00').localeCompare(b.from ?? '00:00') || a.title.localeCompare(b.title))
   return out
 }
+
+// ---------- 其他模块（Sprint 5）：从读到的资料现场算，不另外存 ----------
+
+export type CalData = {
+  today: string
+  events: CalEvent[]
+  tasks: Task[]
+  bills: Bill[]
+  txs: Tx[]
+  savings: SavingGoal[]
+  goals: Goal[]
+  entries: Entry[]
+  days: Record<string, WellDay>
+  habits: Habit[]
+  logs: Record<string, Logs>
+  folders: Folder[]
+  items: Item[]
+}
+
+type Extra = Pick<CalItem, 'id' | 'date' | 'title' | 'emoji'> & Partial<Pick<CalItem, 'sub' | 'done' | 'important'>> & { go: CalItem['go'] }
+
+const oneDay = (source: Source, x: Extra): CalItem => ({
+  key: `${source}:${x.id}:${x.date}`, source, occurrence: x.date, from: null, to: null, allDay: true, dayN: 1, days: 1, repeat: 'none',
+  sub: '', done: false, important: false, ...x,
+})
+
+const inRange = (d: string | null | undefined, from: string, to: string): d is string => !!d && d >= from && d <= to
+
+function sourceItems(d: CalData, from: string, to: string, hidden: Set<Source>): CalItem[] {
+  const out: CalItem[] = []
+  const add = (source: Source, x: Extra) => hidden.has(source) || out.push(oneDay(source, x))
+  // 任务：没做完的放在日期那天；做完的放在完成那天；取消的不放
+  for (const t of d.tasks) {
+    const done = t.status === 'done'
+    const date = done ? (t.closedAt ? toISO(new Date(t.closedAt)) : null) : t.status === 'open' ? t.date : null
+    if (!inRange(date, from, to)) continue
+    const sub = [t.important && '重要', !done && date < d.today && '过期'].filter(Boolean).join(' · ')
+    add('task', { id: t.id, date, title: t.title, emoji: '✅', sub, done, important: t.important, go: { page: 'tasks', target: { id: t.id } } })
+  }
+  // 固定支出：范围里每个到期日；已经记了就划掉，点了打开那一笔
+  for (const b of d.bills) {
+    for (let due = nextDue(b, from); due <= to; due = nextDue(b, addDays(due, 1))) {
+      const paid = paidTx(b, due, d.txs)
+      add('money', {
+        id: b.id, date: due, title: `${b.name} ${formatMoney(b.amount)}`, emoji: b.emoji, sub: paid ? '已记' : '还没记', done: !!paid,
+        go: { page: 'finance', target: paid ? { id: paid.id } : { billId: b.id, date: due } },
+      })
+    }
+  }
+  for (const g of d.savings) {
+    if (inRange(g.deadline, from, to)) add('money', { id: g.id, date: g.deadline, title: g.name, emoji: g.emoji, sub: '存钱截止', go: { page: 'finance', target: { tab: 'savings' } } })
+  }
+  for (const g of d.goals) {
+    const due = dueOf(g)
+    if (isOpen(g) && inRange(due, from, to)) add('goal', { id: g.id, date: due, title: g.title, emoji: g.emoji, sub: '截止日', go: { page: 'goals', target: { id: g.id } } })
+  }
+  for (const e of d.entries) {
+    if (!inRange(e.date, from, to)) continue
+    const title = e.title.trim() || e.body.trim().split('\n')[0] || TYPES.find(([t]) => t === e.type)?.[1] || '日记'
+    add('journal', { id: e.id, date: e.date, title, emoji: e.mood ? MOODS[e.mood - 1].emoji : '📖', go: { page: 'journal', target: { id: e.id } } })
+  }
+  // 健康和习惯：不放未来
+  const last = to < d.today ? to : d.today
+  for (const [date, day] of Object.entries(d.days)) {
+    if (!inRange(date, from, last)) continue
+    const mood = dayMood(date, d.days, d.entries)
+    const sleep = sleepMinutes(day.sleep)
+    const moved = day.exercise.reduce((s, x) => s + x.minutes, 0)
+    const parts = [mood && `心情${MOODS[mood - 1].name}`, sleep !== null && `睡 ${formatDuration(sleep)}`, moved > 0 && `运动 ${moved} 分钟`, day.weight !== null && `${day.weight} kg`]
+    const title = parts.filter(Boolean).join(' · ') || '有记录'
+    add('health', { id: date, date, title, emoji: mood ? MOODS[mood - 1].emoji : '🌿', go: { page: 'wellness', target: { date } } })
+  }
+  if (!hidden.has('habit') && d.habits.length) {
+    for (let date = from; date <= last; date = addDays(date, 1)) {
+      const { done, total } = todayList(d.habits, d.logs, date)
+      if (total) add('habit', { id: date, date, title: `完成 ${done}/${total}`, emoji: '🌱', go: { page: 'habits', target: {} } })
+    }
+  }
+  // 收藏：没隐藏的文件夹里「日期」栏位的值
+  const folders = new Map(d.folders.filter((f) => !f.hidden).map((f) => [f.id, f]))
+  for (const it of d.items) {
+    const f = folders.get(it.folderId)
+    for (const field of f?.fields ?? []) {
+      const v = it.values[field.id]
+      if (field.type === 'date' && typeof v === 'string' && inRange(v, from, to)) {
+        add('collection', { id: `${it.id}:${field.id}`, date: v, title: it.title, emoji: f!.emoji, sub: field.name, go: { page: 'collections', target: { id: it.id, folderId: f!.id } } })
+      }
+    }
+  }
+  return out
+}
+
+// 一天里的顺序：全天的事件、目标、任务、记账、收藏，有时间的事件按钟点，最后是日记、健康、习惯
+const RANK: Record<Source, number> = { event: 0, goal: 1, task: 2, money: 3, collection: 4, journal: 6, health: 7, habit: 8 }
+const rank = (i: CalItem) => (i.source === 'event' && !i.allDay ? 5 : RANK[i.source])
+
+// 事件加上其他模块，日期 → 那天的项目（只有有东西的天）
+export function calendarDays(d: CalData, from: string, to: string, hidden: Set<Source>): Map<string, CalItem[]> {
+  const out = hidden.has('event') ? new Map<string, CalItem[]>() : itemsByDay(d.events, from, to)
+  for (const i of sourceItems(d, from, to, hidden)) {
+    const list = out.get(i.date)
+    if (list) list.push(i)
+    else out.set(i.date, [i])
+  }
+  for (const list of out.values()) {
+    list.sort((a, b) => rank(a) - rank(b) || Number(b.important) - Number(a.important) || (a.from ?? '00:00').localeCompare(b.from ?? '00:00') || a.title.localeCompare(b.title))
+  }
+  return new Map([...out].sort(([a], [b]) => a.localeCompare(b)))
+}
+
+// 月视图的小点：健康和习惯几乎每天都有，不算
+export const dotCount = (items: CalItem[]) => items.filter((i) => i.source !== 'health' && i.source !== 'habit').length
 
 // 不能保存的原因；可以保存是 null
 export function eventProblem(e: Pick<CalEvent, 'start' | 'end' | 'time' | 'endTime' | 'repeat' | 'until'>): string | null {

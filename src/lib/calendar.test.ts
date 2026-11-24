@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CalEvent } from '../types'
-import { blankEvent, dayText, eventWrites, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, moveTime, occurrences, repeatText, type CalItem } from './calendar'
+import type { Bill, CalEvent, Entry, Folder, Goal, Habit, Item, SavingGoal, Task, Tx, WellDay } from '../types'
+import { MOODS } from './journal'
+import { blankEvent, calendarDays, dayText, dotCount, eventWrites, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, moveTime, occurrences, repeatText, type CalData, type CalItem, type Source } from './calendar'
 
 const ev = (p: Partial<CalEvent> = {}): CalEvent => ({
   id: 'e', title: 'x', emoji: '📅', note: '', start: '2026-11-24', end: '2026-11-24', time: null, endTime: null,
@@ -145,7 +146,7 @@ describe('blankEvent', () => {
 
 describe('layoutDay', () => {
   const item = (title: string, from: string | null, to: string | null): CalItem => ({
-    key: title, source: 'event', id: title, occurrence: '2026-11-24', date: '2026-11-24', title, emoji: '', from, to, allDay: false, dayN: 1, days: 1, repeat: 'none',
+    key: title, source: 'event', id: title, occurrence: '2026-11-24', date: '2026-11-24', title, emoji: '', from, to, allDay: false, dayN: 1, days: 1, repeat: 'none', sub: '', done: false, important: false, go: null,
   })
   it('overlaps side by side', () => {
     const p = layoutDay([item('C', '19:30', '21:00'), item('A', '10:00', '11:00'), item('B', '10:30', '11:30')])
@@ -201,5 +202,90 @@ describe('text', () => {
     const both = [ev({ id: 'b', title: '生日' }), ev({ id: 'a', title: '看牙医', time: '10:00', endTime: '11:00' })]
     expect(homeCalendarText(both, '2026-11-24', '08:00')).toBe('今天 2 件 · 10:00 看牙医')
     expect(homeCalendarText(both, '2026-11-24', '12:00')).toBe('今天 2 件 · 全天 生日')
+  })
+})
+
+describe('calendarDays (sources)', () => {
+  const base = (p: Partial<CalData> = {}): CalData => ({
+    today: '2026-11-24', events: [], tasks: [], bills: [], txs: [], savings: [], goals: [], entries: [], days: {}, habits: [], logs: {}, folders: [], items: [], ...p,
+  })
+  const task = (p: Partial<Task>): Task => ({ id: 't', title: '交报告', notes: '', date: null, someday: false, repeat: 'none', category: null, important: false, status: 'open', closedAt: null, createdAt: 1, ...p })
+  const all = (d: CalData, from = '2026-11-01', to = '2026-12-31', hidden = new Set<Source>()) => calendarDays(d, from, to, hidden)
+  const on = (m: Map<string, CalItem[]>, date: string) => m.get(date) ?? []
+
+  it('task open on its date', () => {
+    const m = all(base({ tasks: [task({ date: '2026-11-26' }), task({ id: 'o', date: '2026-11-20', important: true })] }))
+    expect(on(m, '2026-11-26')[0]).toMatchObject({ source: 'task', title: '交报告', sub: '', done: false, go: { page: 'tasks', target: { id: 't' } } })
+    expect(on(m, '2026-11-20')[0].sub).toBe('重要 · 过期')
+  })
+  it('task done goes on completion day', () => {
+    const closedAt = new Date(2026, 10, 23, 23, 30).getTime()
+    const m = all(base({ tasks: [task({ status: 'done', date: '2026-11-20', closedAt }), task({ id: 'c', status: 'cancelled', date: '2026-11-21', closedAt })] }))
+    expect(on(m, '2026-11-23')).toHaveLength(1)
+    expect(on(m, '2026-11-23')[0]).toMatchObject({ id: 't', done: true })
+    expect(m.has('2026-11-20')).toBe(false)
+    expect(m.has('2026-11-21')).toBe(false)
+  })
+  it('bill dues in range', () => {
+    const bill: Bill = { id: 'b', name: '电费', emoji: '💡', amount: 12000, category: '水电', account: 'cash', repeat: { type: 'monthly', day: 31 }, createdAt: 1 }
+    const tx = { id: 'x', billId: 'b', date: '2026-11-29' } as Tx
+    const m = all(base({ bills: [bill], txs: [tx] }))
+    expect(on(m, '2026-11-30')[0]).toMatchObject({ source: 'money', title: '电费 RM 120.00', emoji: '💡', sub: '已记', done: true, go: { page: 'finance', target: { id: 'x' } } })
+    expect(on(m, '2026-12-31')[0]).toMatchObject({ sub: '还没记', done: false, go: { page: 'finance', target: { billId: 'b', date: '2026-12-31' } } })
+    expect([...m.keys()]).toEqual(['2026-11-30', '2026-12-31'])
+  })
+  it('saving deadline', () => {
+    const g = { id: 's', name: '去日本', emoji: '🗾', target: 600000, deadline: '2026-12-01', moves: [], createdAt: 1 } as SavingGoal
+    expect(on(all(base({ savings: [g] })), '2026-12-01')[0]).toMatchObject({ sub: '存钱截止', go: { page: 'finance', target: { tab: 'savings' } } })
+  })
+  it('goal due', () => {
+    const goal = (p: Partial<Goal>) => ({ id: 'g', title: '跑完半马', emoji: '🏃', note: '', level: 'life', period: null, due: '2026-11-24', status: 'doing', progress: { type: 'manual', pct: 0 }, milestones: {}, log: [], createdAt: 1, updatedAt: 1, ...p }) as Goal
+    const m = all(base({ goals: [goal({}), goal({ id: 'd', status: 'done' }), goal({ id: 'y', level: 'year', period: '2026', due: null })] }))
+    expect(on(m, '2026-11-24')).toHaveLength(1)
+    expect(on(m, '2026-11-24')[0]).toMatchObject({ source: 'goal', sub: '截止日', go: { page: 'goals', target: { id: 'g' } } })
+    expect(on(m, '2026-12-31')[0].id).toBe('y')
+  })
+  it('journal', () => {
+    const e = { id: 'e', type: 'diary', date: '2026-11-22', mood: 1, title: '', body: '今天很开心\n第二行', items: [], photos: [], tags: [], place: '', createdAt: 1, updatedAt: 1 } as Entry
+    expect(on(all(base({ entries: [e] })), '2026-11-22')[0]).toMatchObject({ source: 'journal', title: '今天很开心', emoji: MOODS[0].emoji, go: { page: 'journal', target: { id: 'e' } } })
+  })
+  it('health', () => {
+    const day = { mood: 2, energy: null, stress: null, sleep: { bed: '23:00', wake: '06:40', quality: null }, exercise: [], symptoms: [], weight: null, note: '' } as WellDay
+    const m = all(base({ days: { '2026-11-23': day, '2026-11-25': day } }))
+    expect(on(m, '2026-11-23')[0].title).toContain('睡 7 小时 40 分')
+    expect(on(m, '2026-11-23')[0].go).toEqual({ page: 'wellness', target: { date: '2026-11-23' } })
+    expect(m.has('2026-11-25')).toBe(false)
+  })
+  it('habit', () => {
+    const h = { id: 'h', name: '喝水', emoji: '💧', category: null, kind: 'check', target: 1, unit: '', schedule: { type: 'daily' }, start: '2026-11-01', pauses: [], createdAt: 1 } as Habit
+    const m = all(base({ habits: [h], logs: { h: { '2026-11-23': { v: 1 } } } }))
+    expect(on(m, '2026-11-23')[0]).toMatchObject({ source: 'habit', title: '完成 1/1' })
+    expect(on(m, '2026-11-22')[0].title).toBe('完成 0/1')
+    expect(m.has('2026-11-25')).toBe(false)
+  })
+  it('collection', () => {
+    const folder = (p: Partial<Folder>) => ({ id: 'f', name: '电影', emoji: '🎬', statuses: [], fields: [{ id: 'd', name: '上映日期', type: 'date' }], layout: 'list', hidden: false, createdAt: 1, ...p }) as Folder
+    const item = (p: Partial<Item>) => ({ id: 'i', folderId: 'f', title: '沙丘 3', status: null, values: { d: '2026-11-26' }, photos: [], link: '', tags: [], note: '', rating: null, review: '', notes: [], doneAt: null, createdAt: 1, updatedAt: 1, ...p }) as Item
+    const m = all(base({ folders: [folder({}), folder({ id: 'h', hidden: true })], items: [item({}), item({ id: 'j', folderId: 'h' })] }))
+    expect(on(m, '2026-11-26')).toHaveLength(1)
+    expect(on(m, '2026-11-26')[0]).toMatchObject({ source: 'collection', emoji: '🎬', sub: '上映日期', go: { page: 'collections', target: { id: 'i', folderId: 'f' } } })
+  })
+  it('order', () => {
+    const e = { id: 'e', type: 'diary', date: '2026-11-24', mood: null, title: '日记', body: '', items: [], photos: [], tags: [], place: '', createdAt: 1, updatedAt: 1 } as Entry
+    const goal = { id: 'g', title: '目标', emoji: '🎯', level: 'life', period: null, due: '2026-11-24', status: 'doing' } as Goal
+    const m = all(base({
+      events: [ev({ id: 'a', title: '牙医', time: '10:00', endTime: '11:00' }), ev({ id: 'b', title: '生日' })],
+      entries: [e], tasks: [task({ date: '2026-11-24' })], goals: [goal],
+    }))
+    expect(on(m, '2026-11-24').map((i) => i.title)).toEqual(['生日', '目标', '交报告', '牙医', '日记'])
+  })
+  it('hidden sources', () => {
+    const d = base({ tasks: [task({ date: '2026-11-26' })], events: [ev({ start: '2026-11-26', end: '2026-11-26' })] })
+    expect(on(all(d, undefined, undefined, new Set<Source>(['task'])), '2026-11-26').map((i) => i.source)).toEqual(['event'])
+    expect(on(all(d, undefined, undefined, new Set<Source>(['event'])), '2026-11-26').map((i) => i.source)).toEqual(['task'])
+  })
+  it('dotCount', () => {
+    const mk = (source: Source) => ({ source }) as CalItem
+    expect(dotCount([mk('task'), mk('health'), mk('habit')])).toBe(1)
   })
 })

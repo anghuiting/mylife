@@ -13,10 +13,11 @@ import { safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useNow, useToday } from '../ui'
+import type { Module } from '../types'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
-export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
+export type { Module }
 
 export const MODULES: { id: Module; emoji: string; name: string }[] = [
   { id: 'goals', emoji: '🎯', name: '目标' },
