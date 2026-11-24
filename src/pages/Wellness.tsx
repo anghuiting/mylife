@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
+import { addDays, dateLabel, daysBetween, fromISO, weekday } from '../lib/dates'
 import { MOODS } from '../lib/journal'
 import { activeRun, blankDay, ENERGY, formatDuration, latestRun, parseWeight, periodKey, reconcile, runOf, SLEEP_QUALITY, sleepMinutes, STRESS, todaySops, toggleStep, waterHabit } from '../lib/wellness'
 import { newId, saveDay, saveRun, saveWellnessSettings, useEntries, useHabitLogs, useHabits, useSopRuns, useWellDays, useWellnessSettings } from '../store'
-import type { Exercise, Level, Sop, SopRun, WellDay, WellnessSettings } from '../types'
+import type { Exercise, Level, Sop, SopRun, Target, WellDay, WellnessSettings } from '../types'
 import { btn, card, chip, input, label, Sheet, Typed, useToday } from '../ui'
 import { SopListSheet } from './SopSheet'
 import WellnessTrends from './WellnessTrends'
@@ -124,7 +124,7 @@ function WaterPicker({ settings, habits, onClose }: { settings: WellnessSettings
   )
 }
 
-export default function Wellness() {
+export default function Wellness({ target }: { target?: Target | null }) {
   const today = useToday()
   const days = useWellDays()
   const settings = useWellnessSettings()
@@ -133,7 +133,7 @@ export default function Wellness() {
   const logs = useHabitLogs()
   const entries = useEntries()
   const [tab, setTab] = useState<'today' | 'trends'>('today')
-  const [back, setBack] = useState(0) // 往前几天，跟着今天走
+  const [back, setBack] = useState(() => (target?.date ? Math.max(0, daysBetween(target.date, today)) : 0)) // 往前几天，跟着今天走
   const [exercise, setExercise] = useState<Exercise | 'new' | null>(null)
   const [managing, setManaging] = useState(false)
   const [pickingWater, setPickingWater] = useState(false)

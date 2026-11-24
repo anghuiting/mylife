@@ -3,7 +3,7 @@ import { dateLabel, fromISO, weekday } from '../lib/dates'
 import { MOODS, onThisDay, searchEntries, tagSuggestions, TYPES } from '../lib/journal'
 import { moodsByDate } from '../lib/wellness'
 import { deleteEntry, useEntries, useWellDays } from '../store'
-import type { Entry, Mood } from '../types'
+import type { Entry, Mood, Target } from '../types'
 import { btn, card, chip, label, Sheet, useToday } from '../ui'
 import EntrySheet, { blankEntry } from './EntrySheet'
 import JournalRecap from './JournalRecap'
@@ -76,7 +76,7 @@ function EntryView({ e, mood, onEdit, onClose, onPhoto }: { e: Entry; mood: Mood
   )
 }
 
-export default function Journal() {
+export default function Journal({ target }: { target?: Target | null }) {
   const entries = useEntries()
   const days = useWellDays()
   const today = useToday()
@@ -86,7 +86,7 @@ export default function Journal() {
   const [tag, setTag] = useState<string | null>(null)
   const [filters, setFilters] = useState(false)
   const [writing, setWriting] = useState<Entry | null>(null)
-  const [viewing, setViewing] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<string | null>(target?.id ?? null)
   const [viewer, setViewer] = useState<{ ids: string[]; start: number } | null>(null)
   const [shown, setShown] = useState(3) // 先显示最近 3 个月，照片小图不用一次全部下载
 

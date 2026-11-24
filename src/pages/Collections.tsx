@@ -4,7 +4,7 @@ import { fromISO } from '../lib/dates'
 import { formatMoney } from '../lib/finance'
 import { reconcile } from '../lib/wellness'
 import { addTask, deleteItem, newId, saveItem, useCollections, useFinanceSettings, useItems } from '../store'
-import type { CollectionsSettings, Folder, Item } from '../types'
+import type { CollectionsSettings, Folder, Item, Target } from '../types'
 import { card, chip, chipRow, input, label, Typed, useToday } from '../ui'
 import { blankItem, FolderSheet, ItemSheet, type ItemPatch } from './CollectionSheets'
 import { PhotoViewer, Thumb } from './Photos'
@@ -176,12 +176,12 @@ function BuyTx({ it, price, today, onClose }: { it: Item; price: number; today: 
   return <TxSheet tx={{ ...blankTx(settings, today), amount: price, category: cat, note: it.title }} settings={settings} today={today} onClose={onClose} />
 }
 
-export default function Collections() {
+export default function Collections({ target }: { target?: Target | null }) {
   const settings = useCollections()
   const items = useItems()
   const today = useToday()
-  const [folderId, setFolderId] = useState<string | null>(null)
-  const [itemId, setItemId] = useState<string | null>(null)
+  const [folderId, setFolderId] = useState<string | null>(target?.folderId ?? null)
+  const [itemId, setItemId] = useState<string | null>(target?.id ?? null)
   const [filter, setFilter] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [showHidden, setShowHidden] = useState(false)

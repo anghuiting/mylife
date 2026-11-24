@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { dateLabel, fromISO, weekday } from '../lib/dates'
 import { budgetUse, formatMoney, groupByDay, monthSummary, shownMonth, upcomingBills } from '../lib/finance'
 import { useBills, useFinanceSettings, useTxs } from '../store'
-import type { FinanceSettings, Tx } from '../types'
-import { card, chip, chipRow, label, Section, useToday } from '../ui'
+import type { Bill, FinanceSettings, Target, Tx } from '../types'
+import { card, chip, chipRow, label, Section, useOpenOnce, useToday } from '../ui'
 import Accounts from './Accounts'
 import FinanceReport from './FinanceReport'
 import Savings from './Savings'
@@ -24,6 +24,9 @@ function MonthSwitch({ month, back, onChange }: { month: string; back: number; o
     </span>
   )
 }
+
+// 记一笔固定支出：金额、分类、账户、备注都先填好
+const billTx = (bill: Bill, settings: FinanceSettings, today: string): Tx => ({ ...blankTx(settings, today), amount: bill.amount, category: bill.category, account: bill.account, billId: bill.id, note: bill.name })
 
 function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: FinanceSettings; month: string; today: string; onEdit: (t: Tx) => void }) {
   const bills = useBills() ?? []
@@ -73,7 +76,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
                 <span className="shrink-0 tabular-nums">{formatMoney(bill.amount)}</span>
                 <button
                   className="shrink-0 rounded-full bg-white px-3 py-1 text-xs text-lav-deep"
-                  onClick={() => onEdit({ ...blankTx(settings, today), amount: bill.amount, category: bill.category, account: bill.account, billId: bill.id, note: bill.name })}
+                  onClick={() => onEdit(billTx(bill, settings, today))}
                 >
                   记一笔
                 </button>
@@ -100,13 +103,18 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
   )
 }
 
-export default function Finance() {
+export default function Finance({ target }: { target?: Target | null }) {
   const txs = useTxs()
   const settings = useFinanceSettings()
+  const bills = useBills()
   const today = useToday()
-  const [tab, setTab] = useState<Tab>('ledger')
+  const [tab, setTab] = useState<Tab>(target?.tab ?? 'ledger')
   const [back, setBack] = useState(0)
   const [editing, setEditing] = useState<Tx | null>(null)
+  // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」
+  useOpenOnce(target?.id ? txs?.find((t) => t.id === target.id) : null, setEditing)
+  const bill = target?.billId ? bills?.find((b) => b.id === target.billId) : null
+  useOpenOnce(bill && settings ? billTx(bill, settings, today) : null, setEditing)
   const month = shownMonth(today, back)
 
   if (!txs || !settings) return <p className="pt-24 text-center text-muted">载入中…</p>

@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
 import { buckets } from '../lib/tasks'
 import { addTask, completeTask, reopenTask, updateTask, useCategories, useGoals, useTasks } from '../store'
-import type { Category, Task } from '../types'
-import { card, chip, chipRow, label, Section, Sheet, useToday } from '../ui'
+import type { Category, Target, Task } from '../types'
+import { card, chip, chipRow, label, Section, Sheet, useOpenOnce, useToday } from '../ui'
 import TaskSheet, { DatePick } from './TaskSheet'
 
 type View = 'today' | 'upcoming' | 'inbox' | 'someday' | 'finished'
@@ -76,7 +76,7 @@ function Row({ t, today, cats, goalIds, showDate, onOpen, onMove }: RowProps) {
   )
 }
 
-export default function Tasks() {
+export default function Tasks({ target }: { target?: Target | null }) {
   const tasks = useTasks()
   const cats = useCategories()
   const goals = useGoals()
@@ -84,6 +84,7 @@ export default function Tasks() {
   const [view, setView] = useState<View>('today')
   const [editing, setEditing] = useState<Task | null>(null)
   const [moving, setMoving] = useState<Task | null>(null)
+  useOpenOnce(target?.id ? tasks?.find((t) => t.id === target.id) : null, setEditing)
 
   if (!tasks) return <p className="pt-24 text-center text-muted">载入中…</p>
   const b = buckets(tasks, today)

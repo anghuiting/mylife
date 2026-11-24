@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { blankEvent, dayText, itemsByDay, itemTime, layoutDay, monthDay, monthGrid, repeatText, type CalItem } from '../lib/calendar'
+import { blankEvent, calendarDays, dayText, dotCount, itemTime, layoutDay, monthDay, monthGrid, repeatText, SOURCES, type CalData, type CalItem, type Source } from '../lib/calendar'
 import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
-import { useEvents } from '../store'
-import type { CalEvent } from '../types'
-import { btn, card, chip, label, useNow, useToday } from '../ui'
+import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
+import type { CalEvent, Module, Target } from '../types'
+import { btn, card, chip, chipRow, label, useNow, useToday } from '../ui'
 import EventSheet from './EventSheet'
 
 type View = 'month' | 'agenda' | 'day'
@@ -22,7 +22,23 @@ function savedView(): View {
   }
 }
 
+// 关掉了哪些来源，记在这台设备上，只是方便；读不到就全部显示
+const HIDDEN_KEY = 'mylife.calendarHidden'
+function savedHidden(): Set<Source> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]')
+    return new Set(Array.isArray(v) ? v.filter((x): x is Source => SOURCES.some(([s]) => s === x)) : [])
+  } catch {
+    return new Set()
+  }
+}
+
+const SOURCE_NAME = Object.fromEntries(SOURCES.map(([s, , name]) => [s, name])) as Record<Source, string>
+
 type Open = (i: CalItem) => void
+type Days = (from: string, to: string) => Map<string, CalItem[]>
+// 每一行需要的：小字怎么写、点了怎么办、任务的圆圈
+type RowProps = { sub: (i: CalItem) => string; onOpen: Open; onTick: (i: CalItem) => void }
 
 function Nav({ text, onPrev, onNext }: { text: string; onPrev: () => void; onNext: () => void }) {
   const arrow = 'grid size-9 place-items-center rounded-full bg-paper text-muted shadow-soft'
@@ -35,35 +51,44 @@ function Nav({ text, onPrev, onNext }: { text: string; onPrev: () => void; onNex
   )
 }
 
-// 一行：时间、emoji、标题，小字是重复方式或第几天
-function ItemRow({ i, sub, onOpen }: { i: CalItem; sub: string; onOpen: Open }) {
+// 一行：时间（事件以外写来源）、emoji（任务是打勾的圆圈）、标题和小字；做完、已记的划掉
+// 整行都可以点开；任务的圆圈直接打勾
+function ItemRow({ i, sub, onOpen, onTick }: { i: CalItem } & RowProps) {
+  const small = sub(i)
+  const open = () => onOpen(i)
   return (
-    <button className="flex w-full items-start gap-3 border-t border-line py-2.5 text-left first:border-t-0" onClick={() => onOpen(i)}>
-      <span className="w-14 shrink-0 pt-0.5 text-[13px] leading-5 text-muted tabular-nums">
-        {itemTime(i)}
+    <div className="flex items-start gap-3 border-t border-line first:border-t-0">
+      <button aria-hidden tabIndex={-1} className={`w-14 shrink-0 py-2.5 text-left text-muted tabular-nums ${i.source === 'event' ? 'text-[13px] leading-5' : 'pt-3 text-[11px] leading-4 tracking-wider'}`} onClick={open}>
+        {i.source === 'event' ? itemTime(i) : SOURCE_NAME[i.source]}
         {i.from && i.to && <span className="block text-[11px]">{i.to}</span>}
-      </span>
-      <span className="w-6 shrink-0 text-center text-lg leading-6">{i.emoji}</span>
-      <span className="min-w-0 flex-1 leading-6">
-        <span className="block break-words">{i.title}</span>
-        {sub && <span className="block text-xs leading-5 text-muted">{sub}</span>}
-      </span>
-    </button>
-  )
-}
-
-function DayList({ items, sub, onOpen }: { items: CalItem[]; sub: (i: CalItem) => string; onOpen: Open }) {
-  return (
-    <div className={card + ' mt-2 px-4 py-1'}>
-      {items.map((i) => <ItemRow key={i.key} i={i} sub={sub(i)} onOpen={onOpen} />)}
+      </button>
+      {i.source === 'task' ? (
+        <button aria-label={i.done ? '标为没完成' : '完成'} className="grid w-6 shrink-0 place-items-center py-2.5" onClick={() => onTick(i)}>
+          <span className={`grid size-5 place-items-center rounded-full border-2 border-lav text-[10px] text-white ${i.done ? 'bg-lav' : ''}`}>{i.done && '✓'}</span>
+        </button>
+      ) : (
+        <button aria-hidden tabIndex={-1} className="w-6 shrink-0 py-2.5 text-center text-lg leading-5" onClick={open}>{i.emoji}</button>
+      )}
+      <button className="min-w-0 flex-1 py-2.5 text-left leading-5" onClick={open}>
+        <span className={`block break-words ${i.done ? 'text-muted line-through' : ''}`}>{i.title}</span>
+        {small && <span className="mt-0.5 block text-xs text-muted">{small}</span>}
+      </button>
     </div>
   )
 }
 
-function MonthView({ sel, setSel, today, events, sub, onOpen, onAdd }: { sel: string; setSel: (d: string) => void; today: string; events: CalEvent[]; sub: (i: CalItem) => string; onOpen: Open; onAdd: (d: string) => void }) {
+function DayList({ items, row }: { items: CalItem[]; row: RowProps }) {
+  return (
+    <div className={card + ' mt-2 px-4 py-1'}>
+      {items.map((i) => <ItemRow key={i.key} i={i} {...row} />)}
+    </div>
+  )
+}
+
+function MonthView({ sel, setSel, today, days, row, onAdd }: { sel: string; setSel: (d: string) => void; today: string; days: Days; row: RowProps; onAdd: (d: string) => void }) {
   const month = sel.slice(0, 7)
   const grid = monthGrid(month)
-  const byDay = itemsByDay(events, grid[0], grid[41])
+  const byDay = days(grid[0], grid[41])
   const items = byDay.get(sel) ?? []
   return (
     <>
@@ -71,7 +96,7 @@ function MonthView({ sel, setSel, today, events, sub, onOpen, onAdd }: { sel: st
       <div className="mt-3 grid grid-cols-7 text-center">
         {WEEK.map((w) => <span key={w} className="py-1 text-[11px] text-muted">{w}</span>)}
         {grid.map((d) => {
-          const n = Math.min(3, byDay.get(d)?.length ?? 0)
+          const n = Math.min(3, dotCount(byDay.get(d) ?? []))
           const ring = d === sel ? 'bg-lav-deep text-white' : d === today ? 'text-lav-deep font-semibold ring-[1.5px] ring-inset ring-lav-deep' : ''
           return (
             <button key={d} aria-label={dayText(d)} aria-pressed={d === sel} className={`flex h-11 flex-col items-center gap-0.5 pt-1 tabular-nums ${d.startsWith(month) ? '' : 'opacity-35'}`} onClick={() => setSel(d)}>
@@ -87,15 +112,15 @@ function MonthView({ sel, setSel, today, events, sub, onOpen, onAdd }: { sel: st
         <span>{dayText(sel)}{sel === today && ' · 今天'}</span>
         <button className="shrink-0 text-lav-deep" onClick={() => onAdd(sel)}>＋ 这天加事件</button>
       </div>
-      {items.length ? <DayList items={items} sub={sub} onOpen={onOpen} /> : <p className="mt-6 text-center text-sm text-muted">这天没有安排</p>}
+      {items.length ? <DayList items={items} row={row} /> : <p className="mt-6 text-center text-sm text-muted">这天没有安排</p>}
     </>
   )
 }
 
-function AgendaView({ today, events, sub, onOpen }: { today: string; events: CalEvent[]; sub: (i: CalItem) => string; onOpen: Open }) {
+function AgendaView({ today, days: daysIn, row }: { today: string; days: Days; row: RowProps }) {
   const [[from, to], setRange] = useState(() => [today, addDays(today, 59)])
-  const byDay = itemsByDay(events, from, to)
-  const days = [...byDay.keys()].sort()
+  const byDay = daysIn(from, to)
+  const days = [...byDay.keys()]
   // 「周四 · 11月26日」，不是今年的加上年份
   const heading = (d: string) => `${weekday(d)} · ${d.slice(0, 4) !== today.slice(0, 4) ? d.slice(0, 4) + '年' : ''}${monthDay(d)}`
   return (
@@ -105,7 +130,7 @@ function AgendaView({ today, events, sub, onOpen }: { today: string; events: Cal
         days.map((d) => (
           <section key={d} className="mt-4">
             <p className="px-1 text-sm text-muted">{d === today ? <><b className="font-semibold text-ink">今天</b> · {dayText(d)}</> : heading(d)}</p>
-            <DayList items={byDay.get(d)!} sub={sub} onOpen={onOpen} />
+            <DayList items={byDay.get(d)!} row={row} />
           </section>
         ))
       ) : (
@@ -118,10 +143,10 @@ function AgendaView({ today, events, sub, onOpen }: { today: string; events: Cal
   )
 }
 
-function DayView({ sel, setSel, today, events, onOpen, onAdd }: { sel: string; setSel: (d: string) => void; today: string; events: CalEvent[]; onOpen: Open; onAdd: (d: string, hour: number) => void }) {
+function DayView({ sel, setSel, today, days, row, onAdd }: { sel: string; setSel: (d: string) => void; today: string; days: Days; row: RowProps; onAdd: (d: string, hour: number) => void }) {
   const now = useNow()
   const box = useRef<HTMLDivElement>(null)
-  const items = itemsByDay(events, sel, sel).get(sel) ?? []
+  const items = days(sel, sel).get(sel) ?? []
   const allDay = items.filter((i) => i.allDay)
   const placed = layoutDay(items)
   const first = placed.length ? Math.min(...placed.map((p) => p.top)) : Infinity
@@ -133,15 +158,8 @@ function DayView({ sel, setSel, today, events, onOpen, onAdd }: { sel: string; s
   return (
     <>
       <Nav text={`${dayText(sel)}${sel === today ? ' · 今天' : ''}`} onPrev={() => setSel(addDays(sel, -1))} onNext={() => setSel(addDays(sel, 1))} />
-      {allDay.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {allDay.map((i) => (
-            <button key={i.key} className="max-w-full truncate rounded-xl bg-lav-soft px-2.5 py-1 text-xs text-lav-deep" onClick={() => onOpen(i)}>
-              {i.emoji} {i.title}{i.days > 1 && ` · 第 ${i.dayN} 天`}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* 没有时间的（全天事件和其他模块的）列在时间轴上面 */}
+      {allDay.length > 0 && <DayList items={allDay} row={row} />}
       <div ref={box} className="mt-3 max-h-[65dvh] overflow-y-auto pt-2">
         <div className="relative" style={{ height: 24 * HOUR }}>
           {Array.from({ length: 24 }, (_, h) => (
@@ -154,7 +172,7 @@ function DayView({ sel, setSel, today, events, onOpen, onAdd }: { sel: string; s
               key={p.item.key}
               className="absolute overflow-hidden rounded-lg border-l-[3px] border-lav-deep bg-lav-soft px-1.5 py-0.5 text-left text-xs leading-tight"
               style={{ top: px(p.top), height: px(p.height) - 2, left: `calc(3rem + (100% - 3rem) * ${p.col / p.cols})`, width: `calc((100% - 3rem) / ${p.cols} - 3px)` }}
-              onClick={() => onOpen(p.item)}
+              onClick={() => row.onOpen(p.item)}
             >
               <span className="block truncate">{p.item.emoji} {p.item.title}</span>
               <span className="block truncate text-[11px] text-muted">{p.item.from ?? '00:00'}–{p.item.to ?? '24:00'}</span>
@@ -171,11 +189,23 @@ function DayView({ sel, setSel, today, events, onOpen, onAdd }: { sel: string; s
   )
 }
 
-export default function Calendar() {
-  const events = useEvents()
+export default function Calendar({ target, onJump }: { target?: Target | null; onJump: (page: Module, target: Target, sel: string) => void }) {
   const today = useToday()
+  const events = useEvents()
+  const tasks = useTasks()
+  const bills = useBills()
+  const txs = useTxs()
+  const savings = useSavingGoals()
+  const goals = useGoals()
+  const entries = useEntries()
+  const wellDays = useWellDays()
+  const habits = useHabits()
+  const logs = useHabitLogs()
+  const collections = useCollections()
+  const items = useItems()
   const [view, setView] = useState<View>(savedView)
-  const [sel, setSel] = useState(today)
+  const [sel, setSel] = useState(target?.date ?? today) // 从别的模块按返回回来时，还是原来那一天
+  const [hidden, setHidden] = useState(savedHidden)
   const [editing, setEditing] = useState<{ event: CalEvent; occurrence: string | null } | null>(null)
 
   function pick(v: View) {
@@ -187,13 +217,36 @@ export default function Calendar() {
     }
   }
 
-  if (!events) return <p className="pt-24 text-center text-muted">载入中…</p>
+  function toggle(s: Source) {
+    const next = new Set(hidden)
+    if (!next.delete(s)) next.add(s)
+    setHidden(next)
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify([...next]))
+    } catch {
+      // 存不了就算了，下次全部显示
+    }
+  }
+
+  if (!events || !tasks || !bills || !txs || !savings || !goals || !entries || !wellDays || !habits || !logs || !collections || !items) {
+    return <p className="pt-24 text-center text-muted">载入中…</p>
+  }
+  const data: CalData = { today, events, tasks, bills, txs, savings, goals, entries, days: wellDays, habits, logs, folders: collections.folders, items }
+  const days: Days = (from, to) => calendarDays(data, from, to, hidden)
   const byId = new Map(events.map((e) => [e.id, e]))
-  // 小字：跨日的写第几天，重复的写怎么重复
-  const sub = (i: CalItem) => (i.days > 1 ? `第 ${i.dayN} 天 · 共 ${i.days} 天` : repeatText(byId.get(i.id)!))
-  const open = (i: CalItem) => {
-    const event = byId.get(i.id)
-    if (event) setEditing({ event, occurrence: event.repeat === 'none' ? null : i.occurrence })
+  const taskById = new Map(tasks.map((t) => [t.id, t]))
+  const row: RowProps = {
+    // 小字：事件跨日的写第几天、重复的写怎么重复；其他来源用算好的
+    sub: (i) => (i.source !== 'event' ? i.sub : i.days > 1 ? `第 ${i.dayN} 天 · 共 ${i.days} 天` : repeatText(byId.get(i.id)!)),
+    onOpen: (i) => {
+      if (i.go) return onJump(i.go.page, i.go.target, sel)
+      const event = byId.get(i.id)
+      if (event) setEditing({ event, occurrence: event.repeat === 'none' ? null : i.occurrence })
+    },
+    onTick: (i) => {
+      const t = taskById.get(i.id)
+      if (t) (t.status === 'done' ? reopenTask(t) : completeTask(t))
+    },
   }
   const add = (d: string, hour?: number) => setEditing({ event: blankEvent(d, today, nowTime(), hour), occurrence: null })
   const away = view === 'month' ? sel.slice(0, 7) !== today.slice(0, 7) : view === 'day' && sel !== today
@@ -213,10 +266,24 @@ export default function Calendar() {
         {away && <button className="ml-auto text-sm text-lav-deep" onClick={() => setSel(today)}>回到今天</button>}
       </nav>
 
-      {view === 'month' && <MonthView sel={sel} setSel={setSel} today={today} events={events} sub={sub} onOpen={open} onAdd={add} />}
+      {/* 来源：点一下隐藏（划掉），再点出现 */}
+      <div className={chipRow + ' -mt-3'}>
+        {SOURCES.map(([s, emoji, name]) => (
+          <button
+            key={s}
+            aria-pressed={!hidden.has(s)}
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${hidden.has(s) ? 'text-muted line-through ring-1 ring-line ring-inset' : 'bg-lav-soft text-lav-deep'}`}
+            onClick={() => toggle(s)}
+          >
+            {emoji} {name}
+          </button>
+        ))}
+      </div>
+
+      {view === 'month' && <MonthView sel={sel} setSel={setSel} today={today} days={days} row={row} onAdd={add} />}
       {/* 过了午夜从新的今天开始列 */}
-      {view === 'agenda' && <AgendaView key={today} today={today} events={events} sub={sub} onOpen={open} />}
-      {view === 'day' && <DayView sel={sel} setSel={setSel} today={today} events={events} onOpen={open} onAdd={add} />}
+      {view === 'agenda' && <AgendaView key={today} today={today} days={days} row={row} />}
+      {view === 'day' && <DayView sel={sel} setSel={setSel} today={today} days={days} row={row} onAdd={add} />}
 
       {editing && <EventSheet key={editing.event.id || 'new'} event={editing.event} occurrence={editing.occurrence} onClose={() => setEditing(null)} />}
     </>

@@ -4,7 +4,7 @@ import { formatMoney, saved, savingProgress } from '../lib/finance'
 import { actionsFor, dueOf, filterGoals, goalLog, habitRateFor, LINK_BY, linkCandidates, linkedTo, logNewestFirst, milestoneList, nextMilestone, periodLabel, progressOf, progressText, suggestsFinish, type GoalFilter, type Links } from '../lib/goals'
 import { DELETE } from '../lib/sync'
 import { completeTask, deleteGoal, newId, reopenTask, saveSavingGoal, updateGoal, updateHabit, updateTask, useGoals, useHabitLogs, useHabits, useSavingGoals, useTasks } from '../store'
-import type { Goal, LinkBy } from '../types'
+import type { Goal, LinkBy, Target } from '../types'
 import { btn, card, chip, chipRow, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
 import GoalSheet, { blankGoal } from './GoalSheet'
 import { fullDate } from './Journal'
@@ -277,7 +277,7 @@ function LinkSheet({ g, by, goals, links, onClose }: { g: Goal; by: LinkBy; goal
   )
 }
 
-export default function Goals() {
+export default function Goals({ target }: { target?: Target | null }) {
   const goals = useGoals()
   const today = useToday()
   const tasks = useTasks()
@@ -286,7 +286,7 @@ export default function Goals() {
   const savings = useSavingGoals()
   const links: Links = { tasks: tasks ?? [], habits: habits ?? [], logs: logs ?? {}, savings: savings ?? [], today }
   const [filter, setFilter] = useState<GoalFilter>('open')
-  const [viewing, setViewing] = useState<string | null>(null)
+  const [viewing, setViewing] = useState<string | null>(target?.id ?? null)
   const [editing, setEditing] = useState<Goal | null>(null)
 
   if (!goals) return <p className="pt-24 text-center text-muted">载入中…</p>
