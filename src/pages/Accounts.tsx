@@ -121,7 +121,7 @@ function BillSheet({ bill, settings, onClose }: { bill: Bill | null; settings: F
 
   function save() {
     if (!ok) return
-    saveBill({ ...f, name: f.name.trim(), amount: amount!, createdAt: f.createdAt || Date.now() })
+    saveBill({ ...f, name: f.name.trim(), amount: amount!, createdAt: f.createdAt || Date.now() }, bill ?? undefined)
     onClose()
   }
 

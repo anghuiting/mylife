@@ -214,7 +214,7 @@ export function FolderSheet({ folder, settings, items, today, onDeleted, onClose
       const renamed = new Map(rows.filter((r) => r.orig && r.name.trim() && r.orig !== r.name.trim()).map((r) => [r.orig!, r.name.trim()]))
       for (const it of items.filter((i) => i.folderId === folder.id)) {
         const changed = remapItem(folder, next, renamed, it, today)
-        if (changed) saveItem({ ...changed, updatedAt: Date.now() })
+        if (changed) saveItem({ ...changed, updatedAt: Date.now() }, it)
       }
     }
     onClose()

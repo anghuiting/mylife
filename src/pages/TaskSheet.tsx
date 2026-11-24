@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { addDays, dateLabel } from '../lib/dates'
+import { changes } from '../lib/sync'
 import { addCategory, deleteTask, updateTask } from '../store'
 import type { Category, Repeat, Task } from '../types'
 import { btn, chip, input, Sheet } from '../ui'
@@ -39,8 +40,8 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
 
   function save() {
     if (!f.title.trim()) return
-    const { id, ...rest } = f
-    updateTask(id, { ...rest, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' })
+    // 只送改过的栏位：另一台设备同时改了别的栏位不会被盖掉
+    updateTask(task.id, changes(task, { ...f, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' }))
     onClose()
   }
 

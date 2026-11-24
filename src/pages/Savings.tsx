@@ -39,13 +39,13 @@ function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string;
 
   function save() {
     if (!ok) return
-    saveGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, createdAt: f.createdAt || Date.now() })
+    saveGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
     onClose()
   }
 
   function addMove(sign: 1 | -1) {
     if (!goal || !move) return
-    saveGoal({ ...goal, moves: [...goal.moves, { date: today, amount: sign * move, note: note.trim() }] })
+    saveGoal({ ...goal, moves: [...goal.moves, { date: today, amount: sign * move, note: note.trim() }] }, goal)
     setMoveText('')
     setNote('')
   }
@@ -54,7 +54,7 @@ function GoalSheet({ goal, today, onClose }: { goal: Goal | null; today: string;
     if (!goal) return
     if (!canRemoveMove(goal, i)) return alert('删掉这条后已存会变成负数，请先删掉后面取出的记录。')
     if (!confirm('删除这条记录？')) return
-    saveGoal({ ...goal, moves: goal.moves.filter((_, j) => j !== i) })
+    saveGoal({ ...goal, moves: goal.moves.filter((_, j) => j !== i) }, goal)
   }
 
   return (

@@ -9,8 +9,8 @@ import Journal from './pages/Journal'
 import Login from './pages/Login'
 import Tasks from './pages/Tasks'
 import Wellness from './pages/Wellness'
-import { useNewerData } from './store'
-import { ErrorBoundary } from './ui'
+import { authChanged, useNewerData } from './store'
+import { ErrorBoundary, pushBack, useBack } from './ui'
 
 type Page = 'home' | Module
 
@@ -28,6 +28,7 @@ const PAGES: Record<Module, () => ReactNode> = {
 function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
+  useBack(() => setOpen(false), open)
   const pick = (p: Page) => {
     setOpen(false)
     if (p !== page) go(p)
@@ -83,12 +84,33 @@ function NewerData() {
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [page, setPage] = useState<Page>('home') // 打开 App 先看到首页
-  useEffect(() => onAuthStateChanged(auth, setUser), [])
+  const pageBack = useRef<(() => void) | null>(null) // 在模块里时有一层历史：按返回回到首页
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (u) => {
+        authChanged(!!u)
+        setUser(u)
+      }),
+    [],
+  )
 
   if (user === undefined) return null
   if (!user) return <Login />
 
   function go(p: Page) {
+    if (p === 'home') {
+      // 用按钮回首页：拿掉那层历史
+      const release = pageBack.current
+      pageBack.current = null
+      release?.()
+    } else if (!pageBack.current) {
+      // 从首页进模块才加一层；模块之间切换不加，所以按返回一定先回首页
+      pageBack.current = pushBack(() => {
+        pageBack.current = null
+        setPage('home')
+        scrollTo(0, 0)
+      })
+    }
     setPage(p)
     scrollTo(0, 0)
   }

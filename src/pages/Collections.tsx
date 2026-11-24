@@ -215,7 +215,7 @@ export default function Collections() {
   function write(next: Item) {
     const before = next.id ? (pending.current[next.id] ?? stored[next.id] ?? null) : null
     if (before && onlyTimeChanged(before, next)) return
-    const saved = { ...next, id: saveItem(next) }
+    const saved = { ...next, id: saveItem(next, before ?? undefined) }
     pending.current[saved.id] = saved
     rerender((x) => x + 1)
     afterSave(saved, before)

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { firstEmoji, switchKind } from '../lib/habits'
+import { changes } from '../lib/sync'
 import { graphemes } from '../lib/text'
 import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
@@ -57,7 +58,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
     if (!ok) return
     const schedule: Schedule = sched === 'days' ? { type: 'days', days } : sched === 'weekly' ? { type: 'weekly', times } : { type: 'daily' }
     const data = { ...f, name: f.name.trim(), unit: f.unit.trim(), schedule }
-    if (habit) updateHabit(habit.id, data)
+    if (habit) updateHabit(habit.id, changes(habit, { ...habit, ...data })) // 只送改过的栏位
     else addHabit(data, today)
     onClose()
   }

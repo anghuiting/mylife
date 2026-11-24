@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createBackStack } from './lib/back'
 import { todayISO, watchToday } from './lib/dates'
 import { firstEmoji } from './lib/habits'
 import { graphemes } from './lib/text'
@@ -16,8 +17,23 @@ export const label = 'text-xs tracking-[0.25em] text-muted'
 // 按 Esc 关面板；打中文时用 Esc 取消候选字不算
 export const closesOnKey = (e: { key: string; isComposing: boolean; keyCode: number }) => e.key === 'Escape' && !e.isComposing && e.keyCode !== 229
 
+// 手机返回键：打开面板、进入模块时加一层浏览器历史，按返回关掉最上面那层（见 lib/back）
+const backStack = createBackStack({ pushState: (s, t) => history.pushState(s, t), back: () => history.back() })
+if (typeof window !== 'undefined') addEventListener('popstate', () => backStack.pop())
+export const pushBack = (onBack: () => void) => backStack.push(onBack)
+
+// 打开时（active）加一层，按返回调用 onBack；用别的方法关掉时拿掉那层
+export function useBack(onBack: () => void, active = true) {
+  const latest = useRef(onBack)
+  useEffect(() => {
+    latest.current = onBack
+  })
+  useEffect(() => (active ? pushBack(() => latest.current()) : undefined), [active])
+}
+
 // 从底部弹出的面板（电脑上居中）
 export function Sheet({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
+  useBack(onClose)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => closesOnKey(e) && onClose()
     addEventListener('keydown', onKey)

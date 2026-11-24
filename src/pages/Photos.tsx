@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getPhoto, useThumb } from '../store'
+import { useBack } from '../ui'
 
 // 小图：先显示占位色块，读到再换成照片
 export function Thumb({ id, src, size, onClick }: { id: string; src?: string; size: number | string; onClick?: () => void }) {
@@ -31,6 +32,7 @@ export function PhotoViewer({ ids, start, onClose }: { ids: string[]; start: num
   const [i, setI] = useState(start)
   const [full, setFull] = useState<Record<string, string>>({})
   const thumb = useThumb(ids[i])
+  useBack(onClose)
   useEffect(() => {
     const id = ids[i]
     if (full[id]) return

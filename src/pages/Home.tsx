@@ -12,6 +12,7 @@ import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useCollections, useEntries, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useToday } from '../ui'
 import RestoreSheet from './RestoreSheet'
+import { SyncBadge } from './SyncSheet'
 
 export type Module = 'tasks' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
 
@@ -75,9 +76,12 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
 
   return (
     <>
-      <header className="pt-10">
-        <p className={label}>{`${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)} · ${greeting()}`}</p>
-        <h1 className="mt-1 font-serif text-5xl">MyLife</h1>
+      <header className="flex items-start gap-3 pt-10">
+        <div className="min-w-0 flex-1">
+          <p className={label}>{`${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)} · ${greeting()}`}</p>
+          <h1 className="mt-1 font-serif text-5xl">MyLife</h1>
+        </div>
+        <SyncBadge />
       </header>
 
       <div className="mt-5 grid grid-cols-2 gap-3">

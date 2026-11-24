@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addDays, fromISO, weekday } from '../lib/dates'
 import { buildLog, currentStreak, dayState, describe, todayList, type TodayItem } from '../lib/habits'
-import { setDayLog, useHabitCategories, useHabitLogs, useHabits } from '../store'
+import { addToDayLog, setDayLog, useHabitCategories, useHabitLogs, useHabits } from '../store'
 import type { Habit, Logs } from '../types'
 import { card, chip, EmojiCircle, label, Section, useToday } from '../ui'
 import DaySheet from './DaySheet'
@@ -62,7 +62,7 @@ function TodayRow({ item, logs, today, onOpen }: { item: TodayItem; logs: Logs; 
           {v > 0 && '✓'}
         </button>
       ) : h.kind === 'count' ? (
-        <button className={pill} onClick={() => setDayLog(h, today, buildLog(v + 1, false, note))}>+1</button>
+        <button className={pill} onClick={() => addToDayLog(h, today, 1)}>+1</button>
       ) : (
         <button className={pill} onClick={onOpen}>+ 分钟</button>
       )}
