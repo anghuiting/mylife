@@ -13,7 +13,7 @@ import Tasks from './pages/Tasks'
 import Wellness from './pages/Wellness'
 import { authChanged, useNewerData } from './store'
 import type { Module, Target } from './types'
-import { ErrorBoundary, pushBack, useBack } from './ui'
+import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
 
 type Page = 'home' | Module
 
@@ -64,7 +64,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
         <div ref={menu} role="menu" className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 grid w-60 grid-cols-3 gap-1 rounded-3xl bg-paper p-2.5 shadow-xl">
           {[{ id: 'home' as Page, emoji: '⌂', name: '首页' }, ...MODULES].map((m) => (
             <button key={m.id} role="menuitem" aria-current={m.id === page} className={`flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] ${m.id === page ? 'bg-lav-soft text-lav-deep' : 'text-muted'}`} onClick={() => pick(m.id)}>
-              <span className="text-2xl leading-8">{m.emoji}</span>
+              <span className="grid h-8 place-items-center text-2xl leading-8">{m.id === 'home' ? <HomeIcon className="size-6 text-ink" /> : m.emoji}</span>
               {m.name}
             </button>
           ))}
@@ -173,11 +173,11 @@ export default function App() {
           <>
             {jumped ? (
               <button className="mt-5 -mb-6 flex items-center gap-2 text-sm text-muted" onClick={() => history.back()}>
-                <span className="grid size-8 place-items-center rounded-full bg-paper text-ink shadow-soft">‹</span>日历
+                <span className="grid size-9 place-items-center rounded-full bg-paper text-lg text-ink shadow-soft">‹</span>日历
               </button>
             ) : (
               <button className="mt-5 -mb-6 flex items-center gap-2 text-sm text-muted" onClick={() => go('home')}>
-                <span className="grid size-8 place-items-center rounded-full bg-paper text-ink shadow-soft">⌂</span>首页
+                <span className="grid size-9 place-items-center rounded-full bg-paper text-ink shadow-soft"><HomeIcon /></span>首页
               </button>
             )}
             {PAGES[page](target, jump)}

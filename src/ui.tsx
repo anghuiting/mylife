@@ -141,6 +141,15 @@ export function Section({ title, right, children }: { title?: string; right?: Re
   )
 }
 
+// 房子图示（回首页）：用画的，比文字符号 ⌂ 大、清楚
+export function HomeIcon({ className = 'size-5' }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" />
+    </svg>
+  )
+}
+
 // emoji 圆圈；progress（0–1）画成外面一圈
 export function EmojiCircle({ emoji, progress, done, dim, size = 46 }: { emoji: string; progress?: number; done?: boolean; dim?: boolean; size?: number }) {
   const r = 24
