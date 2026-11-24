@@ -9,10 +9,11 @@ import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
+import { homeRecipeText } from '../lib/recipes'
 import { bodyToday, habitsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
 import { orNull, safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
+import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
@@ -28,6 +29,7 @@ export const MODULES: { id: Module; emoji: string; name: string }[] = [
   { id: 'journal', emoji: '📖', name: '日记' },
   { id: 'wellness', emoji: '🌿', name: '健康' },
   { id: 'collections', emoji: '🔖', name: '收藏' },
+  { id: 'recipes', emoji: '🍳', name: '食谱' },
 ]
 
 const greeting = () => {
@@ -49,6 +51,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const items = useItems()
   const goals = useGoals()
   const events = useEvents()
+  const recipes = useRecipes()
   const bills = useBills()
   const savings = useSavingGoals()
   const finance = useFinanceSettings()
@@ -107,8 +110,9 @@ export default function Home({ go, email }: { go: Go; email: string }) {
       return [mood && `${MOODS[mood - 1].emoji} ${MOODS[mood - 1].name}`, sleep !== null && `睡 ${formatDuration(sleep)}`].filter(Boolean).join(' · ') || '今天还没记'
     }),
     collections: safely(() => collections && items ? homeCollectionText(collections.folders, items) : '…'),
+    recipes: safely(() => (recipes ? homeRecipeText(recipes, today) : '…')),
   }
-  const mb = entries && items ? (() => { try { return photoBytes([...entries, ...items]) / 1024 / 1024 } catch { return null } })() : null
+  const mb = entries && items && recipes ? (() => { try { return photoBytes([...entries, ...items, ...recipes]) / 1024 / 1024 } catch { return null } })() : null
   const d = fromISO(today)
 
   return (

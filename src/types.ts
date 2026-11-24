@@ -1,7 +1,7 @@
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 
 // 模块（首页格子、切换、跳转用）
-export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
+export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections' | 'recipes'
 
 // 从日历跳到某个模块时要打开什么：那一项的 id、那一天、收藏的文件夹、要记的固定支出、记账的哪一页
 export type Target = { id?: string; date?: string; folderId?: string; billId?: string; tab?: 'savings' }
@@ -35,6 +35,35 @@ export type CalEvent = {
   repeat: Repeat
   until: string | null // 最后一次最晚哪天开始；null 表示一直重复
   skips: string[] // 「只删这一次」删掉的那几次的开始日期
+  createdAt: number
+  updatedAt: number
+}
+
+// 食谱：users/{uid}/recipes/{id}；原本的份量是准的，看的时候换算份数不会改它
+export type RecipeStatus = 'try' | 'tried' | 'fav' // 想试 / 试过 / 最爱
+export type Difficulty = 'easy' | 'medium' | 'hard'
+export type Ingredient = { id: string; name: string; qty: number | null; unit: string; note: string; alt: string } // qty null = 适量 / 少许（写在 unit）
+export type Cooked = { id: string; date: string; rating: number | null; note: string; entryId: string | null }
+export type Recipe = {
+  id: string
+  name: string
+  emoji: string
+  photos: JournalPhoto[] // 第一张是封面
+  category: string | null
+  tags: string[]
+  servings: number // 原本几人份，预设 1
+  prep: number | null // 准备几分钟
+  cook: number | null // 煮几分钟
+  difficulty: Difficulty | null
+  ingredients: Ingredient[]
+  steps: string[]
+  equipment: string
+  note: string
+  source: string // 网址或说明
+  status: RecipeStatus
+  rating: number | null // 1–5
+  kcal: number | null // 每份卡路里（减肥管理用）
+  cooked: Cooked[] // 煮过的纪录，只加不改
   createdAt: number
   updatedAt: number
 }

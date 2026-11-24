@@ -9,6 +9,7 @@ import Habits from './pages/Habits'
 import Home, { MODULES } from './pages/Home'
 import Journal from './pages/Journal'
 import Login from './pages/Login'
+import Recipes from './pages/Recipes'
 import Tasks from './pages/Tasks'
 import Wellness from './pages/Wellness'
 import { authChanged, useNewerData } from './store'
@@ -29,6 +30,7 @@ const PAGES: Record<Module, (target: Target | null, jump: Jump) => ReactNode> = 
   journal: (t) => <Journal target={t} />,
   wellness: (t) => <Wellness target={t} />,
   collections: (t) => <Collections target={t} />,
+  recipes: (t) => <Recipes target={t} />,
 }
 
 // 右下角圆按钮：点开弹出首页和各模块，直接切换
