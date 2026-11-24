@@ -32,7 +32,7 @@ function apply(store: Map<string, Doc>, writes: Write[]) {
 
 const empty = (): Backup => ({
   app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: '2026-11-24T00:00:00.000Z',
-  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [],
+  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [], events: [],
   settings: null, financeSettings: null, wellnessSettings: null, collectionsSettings: null,
 })
 
@@ -47,6 +47,7 @@ const sample = (): Backup => ({
   sopRuns: [{ id: 's1_2026', sopId: 's1', year: 2026, runs: { '2026-11-01': { done: [], complete: true, at: 1 } } }],
   items: [{ id: 'i1', title: '书' }],
   goals: [{ id: 'g1', title: '跑完半马' }],
+  events: [{ id: 'ev1', title: '牙医' }],
   settings: { categories: [{ name: '个人', color: '#a99bd0' }] },
   financeSettings: { accounts: [{ id: 'cash', name: '现金' }], budget: { total: 100 } },
 })
@@ -134,6 +135,7 @@ describe('restoreWrites', () => {
     const s = asStore(sample())
     expect(s.get('tasks/t1')).toEqual({ title: '交报告' })
     expect(s.get('goals/g1')).toEqual({ title: '跑完半马' })
+    expect(s.get('events/ev1')).toEqual({ title: '牙医' })
     expect(s.get('finance/2026-11')).toEqual({ month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } } })
     expect(s.get('habitLogs/h1_2026')).toEqual({ habitId: 'h1', year: 2026, days: { '2026-11-01': { v: 3 } } })
     expect(s.get('meta/settings')).toEqual({ categories: [{ name: '个人', color: '#a99bd0' }] })
@@ -229,6 +231,7 @@ describe('restorePreview', () => {
     expect(rows.find((r) => r.label === '任务')).toEqual({ label: '任务', total: 1, existing: 1 })
     expect(rows.find((r) => r.label === '记账流水')).toEqual({ label: '记账流水', total: 2, existing: 1 })
     expect(rows.find((r) => r.label === '日记')).toEqual({ label: '日记', total: 1, existing: 0 })
+    expect(rows.find((r) => r.label === '日历事件')).toEqual({ label: '日历事件', total: 1, existing: 0 })
     expect(rows.find((r) => r.label === '固定支出')).toBeUndefined() // 备份里没有的不列
   })
 })
