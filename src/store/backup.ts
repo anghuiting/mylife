@@ -1,7 +1,7 @@
 import { deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, runTransaction, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { db } from '../firebase'
-import { chunk, SCHEMA_VERSION, type Backup, type Data, type Write } from '../lib/backup'
+import { chunk, needsUpgrade, SCHEMA_VERSION, type Backup, type Data, type Write } from '../lib/backup'
 import { DEFAULT_COLLECTIONS } from '../lib/collections'
 import { todayISO } from '../lib/dates'
 import { DEFAULT_FINANCE } from '../lib/finance'
@@ -107,13 +107,13 @@ export function useNewerData() {
         systemDoc(),
         { includeMetadataChanges: true },
         (d) => {
-          const v = (d.data()?.schemaVersion as number | undefined) ?? 0
+          const v = d.data()?.schemaVersion as number | undefined
           // 用交易写：另一台设备上的新版 App 刚好先写了更高的版本时，不会被盖掉；失败了下次打开再写
-          if (!d.metadata.fromCache && v < SCHEMA_VERSION)
+          if (needsUpgrade(v, d.metadata.fromCache))
             runTransaction(db, async (t) => {
-              if (((await t.get(systemDoc())).data()?.schemaVersion ?? 0) < SCHEMA_VERSION) t.set(systemDoc(), { schemaVersion: SCHEMA_VERSION })
+              if (needsUpgrade((await t.get(systemDoc())).data()?.schemaVersion, false)) t.set(systemDoc(), { schemaVersion: SCHEMA_VERSION })
             }).catch(() => {})
-          setNewer(v > SCHEMA_VERSION)
+          setNewer((v ?? 0) > SCHEMA_VERSION)
         },
         fail,
       ),

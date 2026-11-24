@@ -133,7 +133,7 @@ export default function TxSheet({ tx, settings, today, onClose }: { tx: Tx; sett
         </Field>
         <div className="mt-6 flex items-center justify-between">
           <button className="text-sm text-muted" onClick={remove}>删除</button>
-          <button className={btn} onClick={() => { saveTx({ ...f, note: f.note.trim() }); onClose() }}>保存</button>
+          <button className={btn} onClick={() => { saveTx({ ...f, note: f.note.trim() }, tx); onClose() }}>保存</button>
         </div>
       </Sheet>
     )

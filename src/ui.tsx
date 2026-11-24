@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createBackStack } from './lib/back'
 import { todayISO, watchToday } from './lib/dates'
 import { firstEmoji } from './lib/habits'
@@ -18,9 +19,20 @@ export const label = 'text-xs tracking-[0.25em] text-muted'
 export const closesOnKey = (e: { key: string; isComposing: boolean; keyCode: number }) => e.key === 'Escape' && !e.isComposing && e.keyCode !== 229
 
 // 手机返回键：打开面板、进入模块时加一层浏览器历史，按返回关掉最上面那层（见 lib/back）
-const backStack = createBackStack({ pushState: (s, t) => history.pushState(s, t), back: () => history.back() })
-if (typeof window !== 'undefined') addEventListener('popstate', () => backStack.pop())
-export const pushBack = (onBack: () => void) => backStack.push(onBack)
+const backStack = createBackStack({
+  get state() {
+    return history.state
+  },
+  pushState: (s, u) => history.pushState(s, u),
+  replaceState: (s, u) => history.replaceState(s, u),
+  go: (n) => history.go(n),
+})
+if (typeof window !== 'undefined') {
+  backStack.start()
+  addEventListener('popstate', () => backStack.pop())
+}
+// onBack 里的画面更新马上做完（面板马上卸载并 release），返回堆栈才知道它关了没有
+export const pushBack = (onBack: () => void) => backStack.push(() => flushSync(onBack))
 
 // 打开时（active）加一层，按返回调用 onBack；用别的方法关掉时拿掉那层
 export function useBack(onBack: () => void, active = true) {

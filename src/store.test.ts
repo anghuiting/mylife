@@ -1,21 +1,46 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const updateDoc = vi.fn(() => Promise.reject(new Error('连不上')))
+const setDoc = vi.fn(() => Promise.resolve())
 vi.mock('./firebase', () => ({ auth: { currentUser: { uid: 'u' } }, db: {} }))
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   doc: vi.fn(() => ({})),
   updateDoc,
+  setDoc,
+  arrayUnion: vi.fn((...items: unknown[]) => ({ union: items })),
 }))
 
-const { deleteHabit } = await import('./store')
+const { addCategory, deleteHabit, DEFAULT_CATEGORIES, updateTask } = await import('./store')
 
 beforeEach(() => {
   globalThis.alert = vi.fn()
+  vi.clearAllMocks()
 })
 
 it('删除习惯只留删除记号（回收站），失败时会提示', async () => {
   deleteHabit('h')
   expect(updateDoc).toHaveBeenCalledWith({}, { deletedAt: expect.any(Number) })
   await vi.waitFor(() => expect(alert).toHaveBeenCalledWith('保存失败：连不上'))
+})
+
+it('没改什么就不写', () => {
+  updateTask('t', {})
+  expect(updateDoc).not.toHaveBeenCalled()
+})
+
+it('写入当下就出错（资料不对）也会提示', () => {
+  setDoc.mockImplementationOnce(() => {
+    throw new Error('资料不对')
+  })
+  addCategory([{ name: '自己的', color: '#000' }], '旅行')
+  expect(alert).toHaveBeenCalledWith('保存失败：资料不对')
+})
+
+it('新增分类：还没有清单时连默认分类一起合并，已经有清单就只加新的', () => {
+  addCategory(DEFAULT_CATEGORIES, '旅行')
+  expect(setDoc).toHaveBeenLastCalledWith({}, { categories: { union: [...DEFAULT_CATEGORIES, { name: '旅行', color: expect.any(String) }] } }, { merge: true })
+  const mine = [{ name: '自己的', color: '#000' }]
+  addCategory(mine, '旅行')
+  expect(setDoc).toHaveBeenLastCalledWith({}, { categories: { union: [{ name: '旅行', color: expect.any(String) }] } }, { merge: true })
 })

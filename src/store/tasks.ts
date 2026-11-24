@@ -3,12 +3,12 @@ import { todayISO } from '../lib/dates'
 import { live } from '../lib/sync'
 import { nextAfter } from '../lib/tasks'
 import type { Category, Task } from '../types'
-import { clean, col, fail, meta, shared, softDelete, track, useShared } from './core'
+import { clean, col, meta, shared, softDelete, track, useShared } from './core'
 
 const tasksCol = () => col('tasks')
 const settingsDoc = () => meta('settings')
 
-const tasksSrc = shared<Task[]>((set) => onSnapshot(tasksCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Task), id: d.id })))), fail))
+const tasksSrc = shared<Task[]>((set, err) => onSnapshot(tasksCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Task), id: d.id })))), err))
 export const useTasks = () => useShared(tasksSrc)
 
 export function addTask(p: Partial<Task> & { title: string }) {
@@ -17,12 +17,14 @@ export function addTask(p: Partial<Task> & { title: string }) {
     notes: '', date: null, someday: false, repeat: 'none', category: null, important: false,
     status: 'open', closedAt: null, nextId: null, createdAt: Date.now(), ...p,
   } as Task
-  track(setDoc(ref, data))
+  track(() => setDoc(ref, data))
   return ref.id
 }
 
-// 只传改过的栏位（见 lib/sync 的 changes）
-export const updateTask = (id: string, p: Partial<Task>) => track(updateDoc(doc(tasksCol(), id), clean(p)))
+// 只传改过的栏位（见 lib/sync 的 changes）；没改什么就不写
+export function updateTask(id: string, p: Partial<Task>) {
+  if (Object.keys(p).length) track(() => updateDoc(doc(tasksCol(), id), clean(p)))
+}
 export const deleteTask = (id: string) => softDelete(doc(tasksCol(), id))
 
 // 完成任务；重复任务同时生成下一次，并记下它，方便撤销
@@ -37,7 +39,8 @@ export function completeTask(t: Task) {
 
 // 撤销完成；如果当时生成了下一次，真的删掉（程序自己建的，不进回收站）
 export function reopenTask(t: Task) {
-  if (t.nextId) track(deleteDoc(doc(tasksCol(), t.nextId)))
+  const next = t.nextId
+  if (next) track(() => deleteDoc(doc(tasksCol(), next)))
   updateTask(t.id, { status: 'open', closedAt: null, nextId: null })
 }
 
@@ -57,7 +60,7 @@ export const DEFAULT_HABIT_CATEGORIES: Category[] = [
   { name: '学习', color: '#93aecb' },
 ]
 
-const settingsSrc = shared<Record<string, unknown>>((set) => onSnapshot(settingsDoc(), (s) => set(s.data() ?? {}), fail))
+const settingsSrc = shared<Record<string, unknown>>((set, err) => onSnapshot(settingsDoc(), (s) => set(s.data() ?? {}), err))
 
 // 还没有清单时给默认分类（同一个常数，addCategory 认得出来）
 export const useCategories = () => (useShared(settingsSrc)?.categories as Category[] | undefined) ?? DEFAULT_CATEGORIES
@@ -68,5 +71,5 @@ export const useHabitCategories = () => (useShared(settingsSrc)?.habitCategories
 export function addCategory(cats: Category[], name: string, field: 'categories' | 'habitCategories' = 'categories') {
   const add = { name, color: PALETTE[cats.length % PALETTE.length] }
   const defaults = field === 'categories' ? DEFAULT_CATEGORIES : DEFAULT_HABIT_CATEGORIES
-  track(setDoc(settingsDoc(), { [field]: arrayUnion(...(cats === defaults ? [...defaults, add] : [add])) }, { merge: true }))
+  track(() => setDoc(settingsDoc(), { [field]: arrayUnion(...(cats === defaults ? [...defaults, add] : [add])) }, { merge: true }))
 }

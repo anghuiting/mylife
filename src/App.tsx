@@ -106,7 +106,9 @@ export default function App() {
     } else if (!pageBack.current) {
       // 从首页进模块才加一层；模块之间切换不加，所以按返回一定先回首页
       pageBack.current = pushBack(() => {
+        const release = pageBack.current
         pageBack.current = null
+        release?.()
         setPage('home')
         scrollTo(0, 0)
       })

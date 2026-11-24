@@ -30,6 +30,9 @@ const UPGRADES: Record<number, (b: Backup) => Backup> = {
   1: (b) => b, // 版本 1 没有删除记号，不用转换
 }
 
+// 服务器确认的资料版本比 App 旧（或还没有）时，升到 App 的版本
+export const needsUpgrade = (stored: number | undefined, fromCache: boolean) => !fromCache && (stored ?? 0) < SCHEMA_VERSION
+
 export function upgradeBackup(b: Backup): Backup {
   let out = b
   for (let v = b.schemaVersion; v < SCHEMA_VERSION; v++) out = { ...(UPGRADES[v]?.(out) ?? out), schemaVersion: v + 1 }
@@ -101,7 +104,7 @@ export type Write = { path: string[]; data: Doc; fields?: (string | [string, str
 const entriesOf = (d: Doc, field: string): Doc => (isObj(d[field]) ? d[field] : {})
 
 // defaults：各设置的默认值，和默认值一样的「现在才有的项」不保留
-export function restoreWrites(backup: Data, current: Data, defaults: Partial<Record<SettingsKey, Doc>> = {}): Write[] {
+export function restoreWrites(backup: Data, current: Data, defaults: Partial<Record<SettingsKey, Doc>> = {}, now = Date.now()): Write[] {
   const out: Write[] = []
   for (const col of WHOLE) for (const { id, ...data } of backup[col]) out.push({ path: [col, id], data })
   for (const [col, field] of Object.entries(MAPS) as [keyof typeof MAPS, string][]) {
@@ -110,7 +113,7 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
     if (MOVABLE.has(col)) for (const r of current[col]) for (const k of Object.keys(entriesOf(r, field))) where.set(k, r.id)
     const remove = new Map<string, [string, string][]>()
     const drop = (docId: string, path: [string, string]) => remove.set(docId, [...(remove.get(docId) ?? []), path])
-    const now = new Map(current[col].map((r) => [r.id, entriesOf(r, 'deleted')]))
+    const marksNow = new Map(current[col].map((r) => [r.id, entriesOf(r, 'deleted')]))
     for (const { id, ...data } of backup[col]) {
       const entries = entriesOf(data, field)
       const marks = entriesOf(data, 'deleted') // 删除记号也一条条写
@@ -122,9 +125,13 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
       if (fields.length) out.push({ path: [col, id], data: { ...data, [field]: entries, deleted: marks }, fields })
       for (const k of Object.keys(entries)) {
         const at = where.get(k)
-        if (at && at !== id) drop(at, [field, k])
+        if (at && at !== id) {
+          // 从现在的月份拿掉，并留删除记号：另一台设备离线时对那个月的修改不会变成残缺的第二份
+          drop(at, [field, k])
+          out.push({ path: [col, at], data: { deleted: { [k]: now } }, fields: [['deleted', k]] })
+        }
         // 备份里没删的记录，现在有删除记号：清掉，以备份为准
-        if (!marks[k] && now.get(id)?.[k]) drop(id, ['deleted', k])
+        if (!marks[k] && marksNow.get(id)?.[k]) drop(id, ['deleted', k])
       }
     }
     for (const [id, r] of remove) out.push({ path: [col, id], data: {}, remove: r })

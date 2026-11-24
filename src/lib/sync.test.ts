@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changes, DELETE, live, liveEntries, monthSave } from './sync'
+import { changes, DELETE, editFields, live, liveEntries, monthSave, nest } from './sync'
 
 describe('changes', () => {
   it('只留改过的最上层栏位，不管栏位顺序', () => {
@@ -12,13 +12,27 @@ describe('changes', () => {
 })
 
 describe('live / liveEntries', () => {
-  it('跳过有 deletedAt 的', () => {
-    expect(live([{ id: 'a' }, { id: 'b', deletedAt: 5 }])).toEqual([{ id: 'a' }])
+  it('跳过有 deletedAt 的，和没有 createdAt 的残缺资料', () => {
+    expect(live([{ id: 'a', createdAt: 1 }, { id: 'b', createdAt: 1, deletedAt: 5 }, { id: 'c', note: '只有改的栏位' }])).toEqual([{ id: 'a', createdAt: 1 }])
   })
-  it('每月一份的跳过有删除记号的记录', () => {
-    const doc = { month: '2026-11', txs: { a: { amount: 1 }, b: { amount: 2 } }, deleted: { b: 9, gone: 9 } }
-    expect(liveEntries(doc, 'txs')).toEqual([{ amount: 1, id: 'a' }])
+  it('每月一份的跳过有删除记号的记录，和没有 date 的残缺记录', () => {
+    const doc = { month: '2026-11', txs: { a: { date: '2026-11-01', amount: 1 }, b: { date: '2026-11-02', amount: 2 }, c: { note: '残缺' } }, deleted: { b: 9, gone: 9 } }
+    expect(liveEntries(doc, 'txs')).toEqual([{ date: '2026-11-01', amount: 1, id: 'a' }])
     expect(liveEntries({ month: '2026-11' }, 'txs')).toEqual([])
+  })
+})
+
+describe('editFields / nest', () => {
+  it('没有 prev 是全部栏位，有 prev 只留改过的，都不含 id', () => {
+    const item = { id: 'x', name: '新', note: '' }
+    expect(editFields(item)).toEqual({ name: '新', note: '' })
+    expect(editFields(item, { id: 'x', name: '旧', note: '' })).toEqual({ name: '新' })
+    expect(editFields(item, item)).toEqual({})
+  })
+  it('栏位路径变成嵌套资料，路径清单对得上；DELETE 换成删除', () => {
+    const { data, paths } = nest([{ path: ['month'], value: '2026-11' }, { path: ['txs', 't1', 'note'], value: '午餐' }, { path: ['deleted', 't1'], value: DELETE }], 'DEL')
+    expect(data).toEqual({ month: '2026-11', txs: { t1: { note: '午餐' } }, deleted: { t1: 'DEL' } })
+    expect(paths).toEqual([['month'], ['txs', 't1', 'note'], ['deleted', 't1']])
   })
 })
 

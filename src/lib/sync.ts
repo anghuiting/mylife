@@ -3,6 +3,13 @@ import { sameValue } from './wellness'
 
 type Doc = Record<string, unknown>
 
+export const DELETE = Symbol('delete')
+// 一份文档里要写的栏位：path 是栏位路径，value 为 DELETE 时删掉那个栏位
+export type FieldWrite = { path: string[]; value: unknown }
+export type DocWrite = { month: string; writes: FieldWrite[] }
+
+// 改动和删除不会让另一台设备离线改过的东西复活；例外（接受）：一台删掉，另一台离线时把它改到别的月份，搬过去的那份会出现
+
 // 改过的最上层栏位 → 新的值（拿掉的栏位是 undefined，写的时候换成删除）；不管栏位顺序
 export function changes<T extends object>(prev: T, next: T): Partial<T> {
   const a = prev as Doc
@@ -12,21 +19,38 @@ export function changes<T extends object>(prev: T, next: T): Partial<T> {
   return out as Partial<T>
 }
 
-// 每条一份的：有 deletedAt 的是删掉的（在回收站里）
-export const live = <T extends object>(list: T[]) => list.filter((x) => !(x as { deletedAt?: number }).deletedAt)
+// 每条一份的：有 deletedAt 的是删掉的（在回收站里）；没有 createdAt 的是残缺的
+// （另一台设备离线改了已经删掉的东西，只写回了改的栏位），也不显示
+export const live = <T extends object>(list: T[]) => list.filter((x) => !(x as { deletedAt?: number }).deletedAt && (x as { createdAt?: number }).createdAt)
 
-// 每月一份的：field 里的记录，跳过 deleted 里有记号的
+// 每月一份的：field 里的记录，跳过 deleted 里有记号的；没有 date 的是残缺的（同上），也跳过
 export function liveEntries<T>(data: Doc, field: string): (T & { id: string })[] {
   const deleted = (data.deleted ?? {}) as Doc
   return Object.entries((data[field] ?? {}) as Record<string, T>)
-    .filter(([id]) => !deleted[id])
+    .filter(([id, v]) => !deleted[id] && typeof (v as { date?: unknown }).date === 'string')
     .map(([id, v]) => ({ ...v, id }))
 }
 
-export const DELETE = Symbol('delete')
-// 一份文档里要写的栏位：path 是栏位路径，value 为 DELETE 时删掉那个栏位
-export type FieldWrite = { path: string[]; value: unknown }
-export type DocWrite = { month: string; writes: FieldWrite[] }
+// 改每条一份的：有 prev 只留改过的栏位，没有就是全部栏位（都不含 id，也不碰 deletedAt）；拿掉的栏位是 undefined
+export function editFields<T extends { id: string }>(item: T, prev?: T): Doc {
+  const { id: _, ...data } = item
+  if (!prev) return data
+  const ch = changes(prev, item) as Doc
+  delete ch.id
+  return ch
+}
+
+// 栏位路径 → 嵌套的资料和路径清单（mergeFields 用）；DELETE 换成 del（Firestore 的 deleteField()）
+export function nest(writes: FieldWrite[], del: unknown) {
+  const data: Doc = {}
+  for (const { path, value } of writes) {
+    let o = data
+    for (const k of path.slice(0, -1)) o = (o[k] ??= {}) as Doc
+    o[path[path.length - 1]] = value === DELETE ? del : value
+  }
+  return { data, paths: writes.map((w) => w.path) }
+}
+
 
 // 每月一份的文档里存一条（新的 id 已经给好）：
 // - 新的：写整条；

@@ -37,6 +37,22 @@ describe('createShared', () => {
     expect(s.get()).toBe(3)
   })
 
+  it('监听出错停掉以后，下次有使用者时重新开始，资料先留着', () => {
+    let broken = () => {}
+    let starts = 0
+    const s = createShared<number>((set, b) => {
+      starts++
+      broken = b
+      set(1)
+      return () => {}
+    })
+    s.subscribe(() => {})
+    broken()
+    expect(s.get()).toBe(1)
+    s.subscribe(() => {})
+    expect(starts).toBe(2)
+  })
+
   it('reset 关掉监听、清空资料，下次使用时重新开始', () => {
     const { s, calls, push } = source()
     let seen = 0

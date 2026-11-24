@@ -10,7 +10,7 @@ export const photosCol = () => col('journalPhotos')
 export const thumbsCol = () => col('journalThumbs')
 
 // 每个月一份：users/{uid}/journal/{YYYY-MM}，entries 里一篇一项；deleted 里有记号的是删掉的
-const entriesSrc = shared<Entry[]>((set) => onSnapshot(journalCol(), (s) => set(s.docs.flatMap((d) => liveEntries<Omit<Entry, 'id'>>(d.data(), 'entries'))), fail))
+const entriesSrc = shared<Entry[]>((set, err) => onSnapshot(journalCol(), (s) => set(s.docs.flatMap((d) => liveEntries<Omit<Entry, 'id'>>(d.data(), 'entries'))), err))
 export const useEntries = () => useShared(entriesSrc)
 
 export const saveEntry = (e: Entry, prev?: Entry) => saveInMonth(journalCol, 'entries', e, prev)
@@ -24,16 +24,16 @@ export const rememberThumb = (id: string, thumb: string) => thumbCache.set(id, t
 
 export function savePhoto(id: string, full: string, thumb: string) {
   thumbCache.set(id, thumb)
-  track(setDoc(doc(photosCol(), id), { data: full }))
-  track(setDoc(doc(thumbsCol(), id), { data: thumb }))
+  track(() => setDoc(doc(photosCol(), id), { data: full }))
+  track(() => setDoc(doc(thumbsCol(), id), { data: thumb }))
 }
 
 // 编辑时拿掉的照片真的删掉（不是删整篇）
 export function deletePhotos(ids: string[]) {
   for (const id of ids) {
     thumbCache.delete(id)
-    track(deleteDoc(doc(photosCol(), id)))
-    track(deleteDoc(doc(thumbsCol(), id)))
+    track(() => deleteDoc(doc(photosCol(), id)))
+    track(() => deleteDoc(doc(thumbsCol(), id)))
   }
 }
 

@@ -1,46 +1,132 @@
 import { describe, expect, it } from 'vitest'
 import { createBackStack } from './back'
 
-// 假的浏览器历史：back() 之后浏览器会发 popstate，这里直接调 pop 模拟
+// 像真的浏览器：go() 是之后才发生（目标在调用时就定了），每次换层发一次 popstate；按返回键 = 往回一层再发 popstate
 function setup() {
-  const log: string[] = []
-  const h = { pushState: () => log.push('push'), back: () => (log.push('back'), s.pop()) }
-  const s = createBackStack(h)
-  return { s, log }
+  const entries: unknown[] = [null]
+  let at = 0
+  const later: (() => void)[] = []
+  const ops: string[] = []
+  const history = {
+    get state() {
+      return entries[at]
+    },
+    pushState(s: unknown) {
+      entries.splice(at + 1)
+      entries.push(s)
+      at++
+      ops.push('push')
+    },
+    replaceState(s: unknown) {
+      entries[at] = s
+    },
+    go(n: number) {
+      ops.push(`go(${n})`)
+      const target = Math.max(0, at + n)
+      later.push(() => {
+        at = target
+        s.pop()
+      })
+    },
+  }
+  const s = createBackStack(history, (f) => later.push(f))
+  const flush = () => {
+    while (later.length) later.shift()!()
+  }
+  const backKey = () => {
+    if (at === 0) return 'left' // 离开 App
+    at--
+    s.pop()
+    flush()
+    return 'stayed'
+  }
+  return { s, flush, backKey, ops, depth: () => at }
+}
+
+// 模拟 React：onBack 关掉面板时，面板卸载并 release
+function sheet(s: ReturnType<typeof setup>['s'], name: string, closed: string[], closes = true) {
+  const release = s.push(() => {
+    if (!closes) return
+    closed.push(name)
+    release()
+  })
+  return release
 }
 
 describe('createBackStack', () => {
-  it('按返回执行最上面那层，一层套一层', () => {
-    const { s } = setup()
+  it('按返回先关最上面的面板，再回首页，最后才离开', () => {
+    const { s, flush, backKey } = setup()
     const closed: string[] = []
-    s.push(() => closed.push('page'))
-    s.push(() => closed.push('sheet'))
-    s.pop()
+    sheet(s, 'page', closed)
+    sheet(s, 'sheet', closed)
+    flush()
+    expect(backKey()).toBe('stayed')
     expect(closed).toEqual(['sheet'])
-    s.pop()
+    expect(backKey()).toBe('stayed')
     expect(closed).toEqual(['sheet', 'page'])
-    s.pop() // 没有了：什么都不做（浏览器自己离开）
-    expect(s.size).toBe(0)
+    expect(backKey()).toBe('left')
   })
 
-  it('用按钮关掉：自己 back() 拿掉那层，接着来的 popstate 不会关掉下面那层', () => {
-    const { s, log } = setup()
+  it('同一刻一个面板关、一个面板开（看日记 → 编辑）：历史不动，层数还是对的', () => {
+    const { s, flush, backKey, ops, depth } = setup()
     const closed: string[] = []
-    s.push(() => closed.push('page'))
-    const release = s.push(() => closed.push('sheet'))
-    release()
-    expect(log).toEqual(['push', 'push', 'back'])
-    expect(closed).toEqual([])
-    expect(s.size).toBe(1)
-    s.pop()
-    expect(closed).toEqual(['page'])
+    const view = sheet(s, 'view', closed)
+    flush()
+    view()
+    sheet(s, 'edit', closed)
+    flush()
+    expect(ops).toEqual(['push'])
+    expect(depth()).toBe(1)
+    backKey()
+    expect(closed).toEqual(['edit'])
+    expect(backKey()).toBe('left')
   })
 
-  it('按返回关掉以后再 release 什么都不做', () => {
-    const { s, log } = setup()
-    const release = s.push(() => {})
-    s.pop()
-    release()
-    expect(log).toEqual(['push'])
+  it('同一刻关掉两层（切换菜单 → 首页）：只退一次，退两层', () => {
+    const { s, flush, ops, depth } = setup()
+    const closed: string[] = []
+    const page = sheet(s, 'page', closed)
+    const menu = sheet(s, 'menu', closed)
+    flush()
+    menu()
+    page()
+    flush()
+    expect(ops).toEqual(['push', 'push', 'go(-2)'])
+    expect(depth()).toBe(0)
+  })
+
+  it('开发模式的「装上、拆掉、再装上」只加一层', () => {
+    const { s, flush, ops } = setup()
+    const closed: string[] = []
+    sheet(s, 'a', closed)()
+    sheet(s, 'a', closed)
+    flush()
+    expect(ops).toEqual(['push'])
+  })
+
+  it('按返回但面板没关（还没存的内容按了取消）：补回那一层，下次按返回还会问', () => {
+    const { s, flush, backKey, depth } = setup()
+    const closed: string[] = []
+    sheet(s, 'page', closed)
+    sheet(s, 'draft', closed, false)
+    flush()
+    backKey()
+    expect(closed).toEqual([])
+    expect(depth()).toBe(2)
+    backKey()
+    expect(depth()).toBe(2)
+    expect(s.size).toBe(2)
+  })
+
+  it('用按钮关掉以后，按返回关的是下面那层', () => {
+    const { s, flush, backKey } = setup()
+    const closed: string[] = []
+    sheet(s, 'page', closed)
+    const top = sheet(s, 'sheet', closed)
+    flush()
+    top()
+    flush()
+    backKey()
+    expect(closed).toEqual(['page'])
   })
 })

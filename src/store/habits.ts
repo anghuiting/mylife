@@ -2,17 +2,17 @@ import { deleteField, doc, FieldPath, increment, onSnapshot, setDoc, updateDoc }
 import { groupLogs, newStart } from '../lib/habits'
 import { live } from '../lib/sync'
 import type { DayLog, Habit, Logs } from '../types'
-import { clean, col, fail, shared, softDelete, track, useShared } from './core'
+import { clean, col, shared, softDelete, track, useShared } from './core'
 
 const habitsCol = () => col('habits')
 const habitLogsCol = () => col('habitLogs')
 
-const habitsSrc = shared<Habit[]>((set) => onSnapshot(habitsCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Habit), id: d.id })))), fail))
+const habitsSrc = shared<Habit[]>((set, err) => onSnapshot(habitsCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Habit), id: d.id })))), err))
 export const useHabits = () => useShared(habitsSrc)
 
 // 每个习惯每年一份记录，读进来合并成「习惯 id → 每天的记录」
-const logsSrc = shared<Record<string, Logs>>((set) =>
-  onSnapshot(habitLogsCol(), (s) => set(groupLogs(s.docs.map((d) => d.data() as { habitId: string; days?: Logs }))), fail),
+const logsSrc = shared<Record<string, Logs>>((set, err) =>
+  onSnapshot(habitLogsCol(), (s) => set(groupLogs(s.docs.map((d) => d.data() as { habitId: string; days?: Logs }))), err),
 )
 export const useHabitLogs = () => useShared(logsSrc)
 
@@ -20,12 +20,14 @@ export type HabitInput = Pick<Habit, 'name' | 'emoji' | 'category' | 'kind' | 't
 
 export function addHabit(p: HabitInput, today: string) {
   const ref = doc(habitsCol())
-  track(setDoc(ref, { ...p, start: today, pauses: [], createdAt: Date.now() }))
+  track(() => setDoc(ref, { ...p, start: today, pauses: [], createdAt: Date.now() }))
   return ref.id
 }
 
-// 只传改过的栏位（见 lib/sync 的 changes）
-export const updateHabit = (id: string, p: Partial<Habit>) => track(updateDoc(doc(habitsCol(), id), clean(p)))
+// 只传改过的栏位（见 lib/sync 的 changes）；没改什么就不写
+export function updateHabit(id: string, p: Partial<Habit>) {
+  if (Object.keys(p).length) track(() => updateDoc(doc(habitsCol(), id), clean(p)))
+}
 
 // 删习惯：留记号（回收站），打卡记录先留着
 export const deleteHabit = (id: string) => softDelete(doc(habitsCol(), id))
@@ -36,7 +38,7 @@ const logRef = (h: Habit, date: string) => doc(habitLogsCol(), `${h.id}_${date.s
 // 补记早于开始日期的天，开始日期提前到那天
 export function setDayLog(h: Habit, date: string, log: DayLog | null) {
   const year = Number(date.slice(0, 4))
-  track(setDoc(logRef(h, date), { habitId: h.id, year, days: { [date]: log ?? deleteField() } }, { mergeFields: ['habitId', 'year', new FieldPath('days', date)] }))
+  track(() => setDoc(logRef(h, date), { habitId: h.id, year, days: { [date]: log ?? deleteField() } }, { mergeFields: ['habitId', 'year', new FieldPath('days', date)] }))
   const start = newStart(h, date, log)
   if (start) updateHabit(h.id, { start })
 }
@@ -45,7 +47,7 @@ export function setDayLog(h: Habit, date: string, log: DayLog | null) {
 export function addToDayLog(h: Habit, date: string, by: number) {
   const year = Number(date.slice(0, 4))
   const day = (k: string) => new FieldPath('days', date, k)
-  track(setDoc(logRef(h, date), { habitId: h.id, year, days: { [date]: { v: increment(by), skip: deleteField() } } }, { mergeFields: ['habitId', 'year', day('v'), day('skip')] }))
+  track(() => setDoc(logRef(h, date), { habitId: h.id, year, days: { [date]: { v: increment(by), skip: deleteField() } } }, { mergeFields: ['habitId', 'year', day('v'), day('skip')] }))
   const start = newStart(h, date, { v: by })
   if (start) updateHabit(h.id, { start })
 }

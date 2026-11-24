@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunk, mergeSettings, parseBackupFile, restorePreview, restoreWrites, SCHEMA_VERSION, type Backup, type Data, type Rec, type Write } from './backup'
+import { chunk, mergeSettings, needsUpgrade, parseBackupFile, restorePreview, restoreWrites, SCHEMA_VERSION, type Backup, type Data, type Rec, type Write } from './backup'
 
 type Doc = Record<string, unknown>
 
@@ -161,7 +161,7 @@ describe('restoreWrites', () => {
     s.set('finance/2026-12', { month: '2026-12', txs: { a: { amount: 150 }, d: { amount: 1 } } })
     apply(s, restoreWrites(sample(), toData(s)))
     expect(s.get('finance/2026-11')).toEqual({ month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } } })
-    expect(s.get('finance/2026-12')).toEqual({ month: '2026-12', txs: { d: { amount: 1 } } })
+    expect(s.get('finance/2026-12')).toEqual({ month: '2026-12', txs: { d: { amount: 1 } }, deleted: { a: expect.any(Number) } })
     expect(restorePreview(sample(), toData(asStore(sample()))).find((r) => r.label === '记账流水')).toEqual({ label: '记账流水', total: 2, existing: 2 })
   })
 
@@ -207,6 +207,16 @@ describe('restoreWrites', () => {
     const cur = { ...empty(), financeSettings: { accounts: [{ id: 'card2', name: '卡 2' }] } }
     const w = restoreWrites(sample(), cur).find((x) => x.path.join('/') === 'meta/finance')!
     expect(w.data.accounts).toEqual([{ id: 'cash', name: '现金' }, { id: 'card2', name: '卡 2' }])
+  })
+})
+
+describe('needsUpgrade', () => {
+  it('服务器确认版本比较旧或还没有才升级；本机缓存的不算', () => {
+    expect(needsUpgrade(undefined, false)).toBe(true)
+    expect(needsUpgrade(SCHEMA_VERSION - 1, false)).toBe(true)
+    expect(needsUpgrade(SCHEMA_VERSION, false)).toBe(false)
+    expect(needsUpgrade(SCHEMA_VERSION + 1, false)).toBe(false)
+    expect(needsUpgrade(undefined, true)).toBe(false)
   })
 })
 
