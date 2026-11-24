@@ -42,7 +42,7 @@
 ```bash
 npm install     # 安装依赖
 npm run dev     # 本地运行，浏览器打开显示的网址
-npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算、日记统计、身心健康统计、收藏、备份恢复）
+npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算、日记统计、身心健康统计、收藏、备份恢复、写入规则、返回键、目标）
 ```
 
 推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
@@ -157,6 +157,13 @@ users/{uid}/meta/system
   schemaVersion       资料版本（现在是 2：删除改成留记号）；资料比 App 新时页面顶部提示更新
                       以后改结构：新栏位尽量可选、不升版本；必须改旧资料时版本 +1，
                       在 src/lib/backup.ts 的 UPGRADES 加一步（恢复旧备份用），再加启动迁移（先提示下载备份，每一步可重跑）
+
+users/{uid}/goals/{id}                    每个目标一份
+  title, emoji, note, level（life | year | month）, period（'2027' / '2026-12' / null）, due,
+  status（todo | doing | paused | done | cancelled）,
+  progress            { type: manual, pct } | { type: number, start, current, target, unit } | { type: milestones }
+  milestones          [{ id, text, done, doneAt }]
+  log                 [{ id, date, kind（progress | status | milestone）, value, status, note }]（只加不改）
 
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）
   folderId, title, status, values: { 栏位 id: 值 }, photos（和日记共用 journalPhotos / journalThumbs）,
