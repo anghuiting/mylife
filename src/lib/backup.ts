@@ -1,0 +1,149 @@
+// 备份文件的检查、版本升级和恢复规则；规则见 docs/2026-11-24-backup-restore-design.md
+// 恢复只加不删：同一个 id 用备份的版本，备份之后新加的保留
+
+export const SCHEMA_VERSION = 1
+
+type Doc = Record<string, unknown>
+export type Rec = Doc & { id: string }
+
+// 每条一份
+const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items'] as const
+// 每月 / 每年一份，里面一条条记录：集合 → 记录所在的栏位
+const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs' } as const
+// 设置：备份里的栏位 → meta 里的文档
+const SETTINGS = { settings: 'settings', financeSettings: 'finance', wellnessSettings: 'wellness', collectionsSettings: 'collections' } as const
+
+type ListKey = (typeof WHOLE)[number] | keyof typeof MAPS
+type SettingsKey = keyof typeof SETTINGS
+const LISTS: ListKey[] = [...WHOLE, ...(Object.keys(MAPS) as (keyof typeof MAPS)[])]
+
+export type Data = Record<ListKey, Rec[]> & Record<SettingsKey, Doc | null>
+export type Backup = Data & { app: 'mylife'; schemaVersion: number; exportedAt: string }
+
+// 以后改资料结构时，在这里加一步：把版本 n 的备份转成 n + 1
+const UPGRADES: Record<number, (b: Backup) => Backup> = {}
+
+export function upgradeBackup(b: Backup): Backup {
+  let out = b
+  for (let v = b.schemaVersion; v < SCHEMA_VERSION; v++) out = { ...(UPGRADES[v]?.(out) ?? out), schemaVersion: v + 1 }
+  return out
+}
+
+const isObj = (v: unknown): v is Doc => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+export type Parsed =
+  | { kind: 'data'; backup: Backup }
+  | { kind: 'photos'; photos: Record<string, string> }
+  | { kind: 'error'; message: string }
+
+const NOT_BACKUP: Parsed = { kind: 'error', message: '这不是 MyLife 的备份文件' }
+
+// 资料文件有 exportedAt；照片文件是「照片 id → 大图」
+export function parseBackupFile(text: string): Parsed {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return NOT_BACKUP
+  }
+  if (!isObj(raw)) return NOT_BACKUP
+  if (typeof raw.exportedAt !== 'string') {
+    const vals = Object.values(raw)
+    return vals.every((v) => typeof v === 'string' && v.startsWith('data:image/')) ? { kind: 'photos', photos: raw as Record<string, string> } : NOT_BACKUP
+  }
+  if (raw.app !== undefined && raw.app !== 'mylife') return NOT_BACKUP
+  const version = raw.schemaVersion ?? 1 // 加版本号以前导出的备份
+  if (!Number.isInteger(version) || (version as number) < 1) return NOT_BACKUP
+  if ((version as number) > SCHEMA_VERSION) return { kind: 'error', message: '这份备份来自较新的 App，请先更新 App' }
+  const data = {} as Data
+  for (const k of LISTS) {
+    const list = raw[k] ?? [] // 旧备份里没有后来才做的模块
+    if (!Array.isArray(list) || !list.every((r) => isObj(r) && typeof r.id === 'string')) return NOT_BACKUP
+    data[k] = list as Rec[]
+  }
+  for (const k of Object.keys(SETTINGS) as SettingsKey[]) {
+    const v = raw[k] ?? null
+    if (v !== null && !isObj(v)) return NOT_BACKUP
+    data[k] = v
+  }
+  return { kind: 'data', backup: upgradeBackup({ ...data, app: 'mylife', schemaVersion: version as number, exportedAt: raw.exportedAt }) }
+}
+
+// 清单里每一项的身份：有 id 用 id，有 name 用 name，文字用自己；认不出就整个用备份的
+const itemKey = (v: unknown) =>
+  isObj(v) ? (typeof v.id === 'string' ? 'id:' + v.id : typeof v.name === 'string' ? 'name:' + v.name : null) : typeof v === 'string' ? 's:' + v : null
+
+function mergeList(cur: unknown, bak: unknown[]) {
+  if (!Array.isArray(cur) || [...bak, ...cur].some((v) => itemKey(v) === null)) return bak
+  const have = new Set(bak.map(itemKey))
+  return [...bak, ...cur.filter((v) => !have.has(itemKey(v)))]
+}
+
+// 设置合并：清单按身份合并（同一项用备份的，现在才有的接在后面），其他栏位用备份的，只有现在才有的栏位保留
+export function mergeSettings(current: Doc | null, backup: Doc): Doc {
+  const out: Doc = { ...current }
+  for (const [k, v] of Object.entries(backup)) out[k] = Array.isArray(v) ? mergeList(current?.[k], v) : v
+  return out
+}
+
+// path 从 users/{uid} 往下；fields 有值时用 mergeFields，[栏位, key] 是一条记录
+export type Write = { path: string[]; data: Doc; fields?: (string | [string, string])[] }
+
+export function restoreWrites(backup: Data, current: Data): Write[] {
+  const out: Write[] = []
+  for (const col of WHOLE) for (const { id, ...data } of backup[col]) out.push({ path: [col, id], data })
+  for (const [col, field] of Object.entries(MAPS) as [keyof typeof MAPS, string][]) {
+    for (const { id, ...data } of backup[col]) {
+      const entries = isObj(data[field]) ? data[field] : {}
+      const fields: Write['fields'] = [...Object.keys(data).filter((k) => k !== field), ...Object.keys(entries).map((k): [string, string] => [field, k])]
+      if (fields.length) out.push({ path: [col, id], data: { ...data, [field]: entries }, fields })
+    }
+  }
+  for (const [key, docId] of Object.entries(SETTINGS) as [SettingsKey, string][]) {
+    const b = backup[key]
+    if (b) out.push({ path: ['meta', docId], data: mergeSettings(current[key], b) })
+  }
+  return out
+}
+
+export type PreviewRow = { label: string; total: number; existing: number }
+
+const ROWS: [string, ListKey][] = [
+  ['任务', 'tasks'], ['习惯', 'habits'], ['习惯打卡', 'habitLogs'], ['记账流水', 'finance'], ['固定支出', 'bills'], ['存钱目标', 'savings'],
+  ['日记', 'journal'], ['身心健康', 'wellness'], ['SOP 记录', 'sopRuns'], ['收藏', 'items'],
+]
+
+// 每条记录的身份：每条一份的用 id；每月 / 每年一份的用「文档 id / 记录 key」
+function keys(data: Data, col: ListKey) {
+  const field = (MAPS as Record<string, string>)[col]
+  if (!field) return data[col].map((r) => r.id)
+  return data[col].flatMap((r) => Object.keys(isObj(r[field]) ? r[field] : {}).map((k) => `${r.id}/${k}`))
+}
+
+// 备份里每个模块几条，其中几条现在已经有（会被盖掉）；备份里没有的模块不列
+export function restorePreview(backup: Data, current: Data): PreviewRow[] {
+  return ROWS.flatMap(([label, col]) => {
+    const have = new Set(keys(current, col))
+    const ks = keys(backup, col)
+    return ks.length ? [{ label, total: ks.length, existing: ks.filter((k) => have.has(k)).length }] : []
+  })
+}
+
+// 分批：每批最多 maxOps 项、maxBytes 大小；单项超过上限时自己一批
+export function chunk<T>(items: T[], size: (t: T) => number, maxOps = 200, maxBytes = 4_000_000): T[][] {
+  const out: T[][] = []
+  let cur: T[] = []
+  let bytes = 0
+  for (const it of items) {
+    const s = size(it)
+    if (cur.length && (cur.length >= maxOps || bytes + s > maxBytes)) {
+      out.push(cur)
+      cur = []
+      bytes = 0
+    }
+    cur.push(it)
+    bytes += s
+  }
+  if (cur.length) out.push(cur)
+  return out
+}
