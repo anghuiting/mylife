@@ -1,0 +1,49 @@
+import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { DEFAULT_FINANCE, loadedSettings } from '../lib/finance'
+import { liveEntries } from '../lib/sync'
+import { shouldWriteDefaults } from '../lib/wellness'
+import type { Bill, FinanceSettings, Goal, Tx } from '../types'
+import { col, deleteInMonth, docsSource, fail, meta, saveDoc, saveInMonth, shared, softDelete, track, useShared } from './core'
+
+const financeCol = () => col('finance')
+const financeDoc = () => meta('finance')
+const billsCol = () => col('bills')
+const savingsCol = () => col('savings')
+
+// null = 还没从服务器确认（见 loadedSettings）
+const settingsSrc = shared<FinanceSettings>((set) =>
+  onSnapshot(
+    financeDoc(),
+    { includeMetadataChanges: true },
+    (d) => {
+      const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
+      // 服务器确认还没建过：存一次默认值，以后没网打开也能从本机读到
+      if (shouldWriteDefaults(snap)) track(setDoc(financeDoc(), DEFAULT_FINANCE))
+      const loaded = loadedSettings({ ...snap, data: d.data() as Partial<FinanceSettings> | undefined })
+      if (loaded) set(loaded)
+    },
+    fail,
+  ),
+)
+export const useFinanceSettings = () => useShared(settingsSrc)
+
+// 只替换传进来的那几项（整项替换，不是合并，删掉的分类预算才不会留下来）
+export const saveFinanceSettings = (p: Partial<FinanceSettings>) => track(setDoc(financeDoc(), p, { mergeFields: Object.keys(p) }))
+
+// 每个月的账存成一份：users/{uid}/finance/{YYYY-MM}，txs 里一笔一项；deleted 里有记号的是删掉的
+const txsSrc = shared<Tx[]>((set) => onSnapshot(financeCol(), (s) => set(s.docs.flatMap((d) => liveEntries<Omit<Tx, 'id'>>(d.data(), 'txs'))), fail))
+export const useTxs = () => useShared(txsSrc)
+
+// prev = 编辑前的版本：同月份只写改过的栏位，换月份两份一起写（见 lib/sync 的 monthSave）
+export const saveTx = (tx: Tx, prev?: Tx) => saveInMonth(financeCol, 'txs', tx, prev)
+export const deleteTx = (tx: Tx) => deleteInMonth(financeCol, tx)
+
+const billsSrc = docsSource<Bill>(billsCol)
+export const useBills = () => useShared(billsSrc)
+export const saveBill = (b: Bill, prev?: Bill) => saveDoc(billsCol, b, prev)
+export const deleteBill = (id: string) => softDelete(doc(billsCol(), id))
+
+const goalsSrc = docsSource<Goal>(savingsCol)
+export const useGoals = () => useShared(goalsSrc)
+export const saveGoal = (g: Goal, prev?: Goal) => saveDoc(savingsCol, g, prev)
+export const deleteGoal = (id: string) => softDelete(doc(savingsCol(), id))

@@ -1,0 +1,123 @@
+import { deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, runTransaction, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
+import { useEffect, useState } from 'react'
+import { db } from '../firebase'
+import { chunk, SCHEMA_VERSION, type Backup, type Data, type Write } from '../lib/backup'
+import { DEFAULT_COLLECTIONS } from '../lib/collections'
+import { todayISO } from '../lib/dates'
+import { DEFAULT_FINANCE } from '../lib/finance'
+import { thumbOf } from '../lib/photo'
+import { DEFAULT_WELLNESS } from '../lib/wellness'
+import { col, download, fail, meta, uid } from './core'
+import { photosCol, rememberThumb, thumbsCol } from './journal'
+import { DEFAULT_CATEGORIES, DEFAULT_HABIT_CATEGORIES } from './tasks'
+
+const systemDoc = () => meta('system')
+
+// 读出全部资料（照片另外导出），删掉的（回收站里的）也一起；恢复前要从服务器读，没网就失败
+export async function fetchAll(fromServer = false): Promise<Data> {
+  const many = fromServer ? getDocsFromServer : getDocs
+  const one = fromServer ? getDocFromServer : getDoc
+  const all = async (c: CollectionReference) => (await many(c)).docs.map((d) => ({ ...d.data(), id: d.id }))
+  const data = async (ref: DocumentReference) => (await one(ref)).data() ?? null
+  const [tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items] = await Promise.all(
+    ['tasks', 'habits', 'habitLogs', 'finance', 'bills', 'savings', 'journal', 'wellness', 'sopRuns', 'items'].map((c) => all(col(c))),
+  )
+  const [settings, financeSettings, wellnessSettings, collectionsSettings] = await Promise.all(
+    ['settings', 'finance', 'wellness', 'collections'].map((d) => data(meta(d))),
+  )
+  return { tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items, settings, financeSettings, wellnessSettings, collectionsSettings }
+}
+
+export const backupFile = (data: Data): Backup => ({ app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data })
+
+export async function exportData() {
+  try {
+    download(backupFile(await fetchAll()), `mylife-${todayISO()}.json`)
+  } catch (e) {
+    fail(e as Error)
+  }
+}
+
+export const downloadBackup = (data: Data, name: string) => download(backupFile(data), name)
+
+// 设置的默认值：恢复时和默认值一样的「现在才有的项」不保留（见 lib/backup 的 mergeSettings）
+export const SETTINGS_DEFAULTS = {
+  settings: { categories: DEFAULT_CATEGORIES, habitCategories: DEFAULT_HABIT_CATEGORIES },
+  financeSettings: DEFAULT_FINANCE,
+  wellnessSettings: DEFAULT_WELLNESS,
+  collectionsSettings: DEFAULT_COLLECTIONS,
+}
+
+// 读一份很小的资料确认连得上服务器（只恢复照片时用；恢复资料时 fetchAll(true) 已经确认过）
+export const checkOnline = () => getDocFromServer(systemDoc())
+
+// 批次大小按字节算：中文一个字 3 个字节，请求上限约 10 MB
+const encoder = new TextEncoder()
+const bytes = (w: Write) => encoder.encode(JSON.stringify(w.data)).length
+
+// 恢复：分批写入，每批等服务器确认后再写下一批；中途失败可以再跑一次（都按 id 写，不会重复）
+// 没网时 commit 会一直等到连上网再继续（本机缓存会记住已经交出去的批次）
+export async function restore(writes: Write[], onProgress: (done: number) => void) {
+  let done = 0
+  for (const part of chunk(writes, bytes)) {
+    const batch = writeBatch(db)
+    for (const w of part) {
+      const ref = doc(db, 'users', uid(), ...(w.path as [string, ...string[]]))
+      if (w.remove) {
+        // 和 setDayLog 一样：mergeFields 指到那一条，值是 deleteField
+        const data: Record<string, Record<string, unknown>> = {}
+        for (const [m, k] of w.remove) data[m] = { ...data[m], [k]: deleteField() }
+        batch.set(ref, data, { mergeFields: w.remove.map(([m, k]) => new FieldPath(m, k)) })
+      } else if (w.fields) batch.set(ref, w.data, { mergeFields: w.fields.map((f) => (typeof f === 'string' ? f : new FieldPath(...f))) })
+      else batch.set(ref, w.data)
+    }
+    await batch.commit()
+    onProgress((done += part.length))
+  }
+}
+
+// 照片：大图写回去，小图从大图重新做；读不了的照片跳过，不挡住后面的。返回跳过了几张
+export async function restorePhotos(photos: Record<string, string>, onProgress: (done: number) => void) {
+  let done = 0
+  let failed = 0
+  for (const part of chunk(Object.entries(photos), ([, full]) => full.length, 10)) {
+    const batch = writeBatch(db)
+    for (const [id, full] of part) {
+      const thumb = await thumbOf(full).catch(() => null)
+      if (!thumb) {
+        failed++
+        continue
+      }
+      rememberThumb(id, thumb)
+      batch.set(doc(photosCol(), id), { data: full })
+      batch.set(doc(thumbsCol(), id), { data: thumb })
+    }
+    await batch.commit()
+    onProgress((done += part.length))
+  }
+  return failed
+}
+
+// 资料版本：服务器确认版本比 App 旧（或还没有）时升到现在的版本；资料比 App 新（旧版 App 开在别的设备上）返回 true
+export function useNewerData() {
+  const [newer, setNewer] = useState(false)
+  useEffect(
+    () =>
+      onSnapshot(
+        systemDoc(),
+        { includeMetadataChanges: true },
+        (d) => {
+          const v = (d.data()?.schemaVersion as number | undefined) ?? 0
+          // 用交易写：另一台设备上的新版 App 刚好先写了更高的版本时，不会被盖掉；失败了下次打开再写
+          if (!d.metadata.fromCache && v < SCHEMA_VERSION)
+            runTransaction(db, async (t) => {
+              if (((await t.get(systemDoc())).data()?.schemaVersion ?? 0) < SCHEMA_VERSION) t.set(systemDoc(), { schemaVersion: SCHEMA_VERSION })
+            }).catch(() => {})
+          setNewer(v > SCHEMA_VERSION)
+        },
+        fail,
+      ),
+    [],
+  )
+  return newer
+}
