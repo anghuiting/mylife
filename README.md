@@ -2,7 +2,7 @@
 
 个人生活管理 App，做成 PWA：手机上添加到主屏幕后像普通 App 一样用，电脑上直接用浏览器打开。
 
-目前完成的模块：**目标**、**任务**、**日历**、**习惯**、**记账**、**日记**、**身心健康**、**收藏**、**食谱**。打开 App 先看到首页（总览）：今天要做的、模块格子、接下来 7 天、目标进度、本月数字、那年今天，每一行都点得进去，首页只看不改（规则在 `src/lib/overview.ts`）；模块里左上角「⌂ 首页」回首页，右下角圆按钮直接切换模块。
+目前完成的模块：**目标**、**任务**、**日历**、**习惯**、**记账**、**日记**、**身心健康**、**收藏**、**食谱**（含餐单、买菜清单）。打开 App 先看到首页（总览）：今天要做的、模块格子、接下来 7 天、目标进度、本月数字、那年今天，每一行都点得进去，首页只看不改（规则在 `src/lib/overview.ts`）；模块里左上角「⌂ 首页」回首页，右下角圆按钮直接切换模块。
 
 ## 用到的东西
 
@@ -186,6 +186,12 @@ users/{uid}/recipes/{id}                  每道食谱一份（deletedAt = 删�
   steps, equipment, note, source, status（try | tried | fav）, rating, kcal（每份）,
   cooked: [{ id, date, rating, note, entryId }]（煮过的纪录，只加不改）
   看的时候换算份数，原本的份量不改；分类和标签不另存设定（预设的 + 用过的）
+
+users/{uid}/meals/{YYYY-MM}               餐单每月一份：meals.{id} = { date, slot（breakfast | lunch | dinner | snack）,
+                      recipeId, title, emoji（食谱不见了时的备用）, servings, note, status（planned | cooked | skipped）, cookedId }
+                      删除留 deleted 记号；标「煮了」会在食谱 cooked 加一条，改回时用 cookedId 拿掉
+users/{uid}/grocery/{id}                  买菜清单一张一份：name, emoji, items.{id} = { name, amounts: [{ qty, unit }]
+                      （单位不一样分开，不换算）, category, note, price（分）, checked, from（哪几道菜）, order }
 
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）
   folderId, title, status, values: { 栏位 id: 值 }, photos（和日记共用 journalPhotos / journalThumbs）,
