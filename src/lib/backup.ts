@@ -1,6 +1,8 @@
 // 备份文件的检查、版本升级和恢复规则；规则见 docs/2026-11-24-backup-restore-design.md
 // 恢复只加不删：同一个 id 用备份的版本，备份之后新加的保留
 
+import { sameValue } from './wellness'
+
 export const SCHEMA_VERSION = 1
 
 type Doc = Record<string, unknown>
@@ -10,11 +12,13 @@ export type Rec = Doc & { id: string }
 const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items'] as const
 // 每月 / 每年一份，里面一条条记录：集合 → 记录所在的栏位
 const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs' } as const
+// 改日期会换到别的月份的记录（key 是记录 id）；其他的 key 是日期，不会换文档
+const MOVABLE = new Set<string>(['finance', 'journal'])
 // 设置：备份里的栏位 → meta 里的文档
 const SETTINGS = { settings: 'settings', financeSettings: 'finance', wellnessSettings: 'wellness', collectionsSettings: 'collections' } as const
 
 type ListKey = (typeof WHOLE)[number] | keyof typeof MAPS
-type SettingsKey = keyof typeof SETTINGS
+export type SettingsKey = keyof typeof SETTINGS
 const LISTS: ListKey[] = [...WHOLE, ...(Object.keys(MAPS) as (keyof typeof MAPS)[])]
 
 export type Data = Record<ListKey, Rec[]> & Record<SettingsKey, Doc | null>
@@ -73,35 +77,49 @@ export function parseBackupFile(text: string): Parsed {
 const itemKey = (v: unknown) =>
   isObj(v) ? (typeof v.id === 'string' ? 'id:' + v.id : typeof v.name === 'string' ? 'name:' + v.name : null) : typeof v === 'string' ? 's:' + v : null
 
-function mergeList(cur: unknown, bak: unknown[]) {
+// 现在才有的项接在后面；和默认值一模一样的不算（新设备打开页面时自动存的，不是自己加的）
+function mergeList(cur: unknown, bak: unknown[], defaults: unknown) {
   if (!Array.isArray(cur) || [...bak, ...cur].some((v) => itemKey(v) === null)) return bak
   const have = new Set(bak.map(itemKey))
-  return [...bak, ...cur.filter((v) => !have.has(itemKey(v)))]
+  const auto = (v: unknown) => Array.isArray(defaults) && defaults.some((d) => sameValue(d, v))
+  return [...bak, ...cur.filter((v) => !have.has(itemKey(v)) && !auto(v))]
 }
 
-// 设置合并：清单按身份合并（同一项用备份的，现在才有的接在后面），其他栏位用备份的，只有现在才有的栏位保留
-export function mergeSettings(current: Doc | null, backup: Doc): Doc {
+// 设置合并：清单按身份合并（同一项整项用备份的，现在才有的接在后面），其他栏位用备份的，只有现在才有的栏位保留
+export function mergeSettings(current: Doc | null, backup: Doc, defaults?: Doc): Doc {
   const out: Doc = { ...current }
-  for (const [k, v] of Object.entries(backup)) out[k] = Array.isArray(v) ? mergeList(current?.[k], v) : v
+  for (const [k, v] of Object.entries(backup)) out[k] = Array.isArray(v) ? mergeList(current?.[k], v, defaults?.[k]) : v
   return out
 }
 
-// path 从 users/{uid} 往下；fields 有值时用 mergeFields，[栏位, key] 是一条记录
-export type Write = { path: string[]; data: Doc; fields?: (string | [string, string])[] }
+// path 从 users/{uid} 往下；fields 有值时用 mergeFields，[栏位, key] 是一条记录；remove 是要从这份拿掉的记录
+export type Write = { path: string[]; data: Doc; fields?: (string | [string, string])[]; remove?: [string, string][] }
 
-export function restoreWrites(backup: Data, current: Data): Write[] {
+const entriesOf = (d: Doc, field: string): Doc => (isObj(d[field]) ? d[field] : {})
+
+// defaults：各设置的默认值，和默认值一样的「现在才有的项」不保留
+export function restoreWrites(backup: Data, current: Data, defaults: Partial<Record<SettingsKey, Doc>> = {}): Write[] {
   const out: Write[] = []
   for (const col of WHOLE) for (const { id, ...data } of backup[col]) out.push({ path: [col, id], data })
   for (const [col, field] of Object.entries(MAPS) as [keyof typeof MAPS, string][]) {
+    // 备份之后改了日期、换到别的月份的记录：从那个月拿掉，不然会有两份
+    const where = new Map<string, string>()
+    if (MOVABLE.has(col)) for (const r of current[col]) for (const k of Object.keys(entriesOf(r, field))) where.set(k, r.id)
+    const remove = new Map<string, [string, string][]>()
     for (const { id, ...data } of backup[col]) {
-      const entries = isObj(data[field]) ? data[field] : {}
+      const entries = entriesOf(data, field)
       const fields: Write['fields'] = [...Object.keys(data).filter((k) => k !== field), ...Object.keys(entries).map((k): [string, string] => [field, k])]
       if (fields.length) out.push({ path: [col, id], data: { ...data, [field]: entries }, fields })
+      for (const k of Object.keys(entries)) {
+        const at = where.get(k)
+        if (at && at !== id) remove.set(at, [...(remove.get(at) ?? []), [field, k]])
+      }
     }
+    for (const [id, r] of remove) out.push({ path: [col, id], data: {}, remove: r })
   }
   for (const [key, docId] of Object.entries(SETTINGS) as [SettingsKey, string][]) {
     const b = backup[key]
-    if (b) out.push({ path: ['meta', docId], data: mergeSettings(current[key], b) })
+    if (b) out.push({ path: ['meta', docId], data: mergeSettings(current[key], b, defaults[key]) })
   }
   return out
 }
@@ -113,11 +131,11 @@ const ROWS: [string, ListKey][] = [
   ['日记', 'journal'], ['身心健康', 'wellness'], ['SOP 记录', 'sopRuns'], ['收藏', 'items'],
 ]
 
-// 每条记录的身份：每条一份的用 id；每月 / 每年一份的用「文档 id / 记录 key」
+// 每条记录的身份：每条一份的用 id；会换月份的用记录 id；其他用「文档 id / 记录 key」
 function keys(data: Data, col: ListKey) {
   const field = (MAPS as Record<string, string>)[col]
   if (!field) return data[col].map((r) => r.id)
-  return data[col].flatMap((r) => Object.keys(isObj(r[field]) ? r[field] : {}).map((k) => `${r.id}/${k}`))
+  return data[col].flatMap((r) => Object.keys(entriesOf(r, field)).map((k) => (MOVABLE.has(col) ? k : `${r.id}/${k}`)))
 }
 
 // 备份里每个模块几条，其中几条现在已经有（会被盖掉）；备份里没有的模块不列

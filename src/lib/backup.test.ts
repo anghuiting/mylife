@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chunk, mergeSettings, parseBackupFile, restorePreview, restoreWrites, SCHEMA_VERSION, type Backup, type Write } from './backup'
+import { chunk, mergeSettings, parseBackupFile, restorePreview, restoreWrites, SCHEMA_VERSION, type Backup, type Data, type Rec, type Write } from './backup'
 
 type Doc = Record<string, unknown>
 
@@ -7,6 +7,12 @@ type Doc = Record<string, unknown>
 function apply(store: Map<string, Doc>, writes: Write[]) {
   for (const w of writes) {
     const key = w.path.join('/')
+    if (w.remove) {
+      const doc: Doc = structuredClone(store.get(key) ?? {})
+      for (const [m, k] of w.remove) delete (doc[m] as Doc | undefined)?.[k]
+      store.set(key, doc)
+      continue
+    }
     if (!w.fields) {
       store.set(key, structuredClone(w.data))
       continue
@@ -45,6 +51,18 @@ const sample = (): Backup => ({
 })
 
 const asStore = (b: Backup) => apply(new Map(), restoreWrites(b, empty()))
+
+// 假资料库读回来，当成「现在的资料」
+function toData(store: Map<string, Doc>): Data {
+  const d = empty()
+  const meta: Record<string, keyof Data> = { settings: 'settings', finance: 'financeSettings', wellness: 'wellnessSettings', collections: 'collectionsSettings' }
+  for (const [key, doc] of store) {
+    const [col, id] = key.split('/')
+    if (col === 'meta') (d as Record<string, unknown>)[meta[id]] = doc
+    else (d[col as 'tasks'] as Rec[]).push({ ...doc, id })
+  }
+  return d
+}
 
 describe('parseBackupFile', () => {
   it('认出资料备份', () => {
@@ -113,13 +131,33 @@ describe('restoreWrites', () => {
     expect(s.get('habitLogs/h1_2026')).toEqual({ habitId: 'h1', year: 2026, days: { '2026-11-01': { v: 3 } } })
     expect(s.get('meta/settings')).toEqual({ categories: [{ name: '个人', color: '#a99bd0' }] })
     expect(s.get('meta/finance')).toEqual({ accounts: [{ id: 'cash', name: '现金' }], budget: { total: 100 } })
+    expect(s.get('journal/2026-11')).toEqual({ month: '2026-11', entries: { e1: { title: '一天' } } })
+    expect(s.get('wellness/2026-11')).toEqual({ month: '2026-11', days: { '2026-11-01': { mood: 2 } } })
+    expect(s.get('sopRuns/s1_2026')).toEqual({ sopId: 's1', year: 2026, runs: { '2026-11-01': { done: [], complete: true, at: 1 } } })
     expect(s.has('meta/wellness')).toBe(false) // 备份里没有的设置不写
   })
 
-  it('恢复两次结果一样', () => {
+  it('恢复两次结果一样（第二次和第一次的结果合并）', () => {
     const once = asStore(sample())
-    const twice = apply(structuredClone(once), restoreWrites(sample(), empty()))
+    const twice = apply(structuredClone(once), restoreWrites(sample(), toData(once)))
     expect(twice).toEqual(once)
+  })
+
+  it('没有记录的月份只写月份栏位；什么都没有就不写', () => {
+    const b = { ...empty(), finance: [{ id: '2026-10', month: '2026-10', txs: {} }], journal: [{ id: '2026-09', entries: {} }] }
+    const s = asStore(b)
+    expect(s.get('finance/2026-10')).toEqual({ month: '2026-10' })
+    expect(s.has('journal/2026-09')).toBe(false)
+  })
+
+  it('备份之后换到别的月份的记录：放回原来的月份，新月份那份拿掉', () => {
+    const s = asStore(sample())
+    s.set('finance/2026-11', { month: '2026-11', txs: { b: { amount: 200 } } })
+    s.set('finance/2026-12', { month: '2026-12', txs: { a: { amount: 150 }, d: { amount: 1 } } })
+    apply(s, restoreWrites(sample(), toData(s)))
+    expect(s.get('finance/2026-11')).toEqual({ month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } } })
+    expect(s.get('finance/2026-12')).toEqual({ month: '2026-12', txs: { d: { amount: 1 } } })
+    expect(restorePreview(sample(), toData(asStore(sample()))).find((r) => r.label === '记账流水')).toEqual({ label: '记账流水', total: 2, existing: 2 })
   })
 
   it('同一个月里备份之后新记的保留，同一条用备份的', () => {
@@ -136,6 +174,14 @@ describe('restoreWrites', () => {
     apply(s, restoreWrites(sample(), empty()))
     expect(s.get('tasks/t1')).toEqual({ title: '交报告' })
     expect(s.get('tasks/t2')).toEqual({ title: '新的' })
+  })
+
+  it('现在的设置里和默认值一样的项不保留（新设备自动存的）', () => {
+    const defaults = { financeSettings: { accounts: [{ id: 'cash', name: '现金' }, { id: 'card', name: '信用卡' }] } }
+    const cur = { ...empty(), financeSettings: { accounts: [{ id: 'card', name: '信用卡' }, { id: 'mine', name: '自己加的' }] } }
+    const b = { ...empty(), financeSettings: { accounts: [{ id: 'cash', name: '现金' }] } }
+    const w = restoreWrites(b, cur, defaults).find((x) => x.path.join('/') === 'meta/finance')!
+    expect(w.data.accounts).toEqual([{ id: 'cash', name: '现金' }, { id: 'mine', name: '自己加的' }])
   })
 
   it('设置和现在的合并，账户不会不见', () => {

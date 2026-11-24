@@ -1,4 +1,4 @@
-import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
 import { chunk, SCHEMA_VERSION, type Backup, type Data, type Write } from './lib/backup'
@@ -363,14 +363,35 @@ export async function exportJournalPhotos() {
   }
 }
 
+// 设置的默认值：恢复时和默认值一样的「现在才有的项」不保留（见 lib/backup 的 mergeSettings）
+export const SETTINGS_DEFAULTS = {
+  settings: { categories: DEFAULT_CATEGORIES, habitCategories: DEFAULT_HABIT_CATEGORIES },
+  financeSettings: DEFAULT_FINANCE,
+  wellnessSettings: DEFAULT_WELLNESS,
+  collectionsSettings: DEFAULT_COLLECTIONS,
+}
+
+// 读一份很小的资料确认连得上服务器（只恢复照片时用；恢复资料时 fetchAll(true) 已经确认过）
+export const checkOnline = () => getDocFromServer(systemDoc())
+
+// 批次大小按字节算：中文一个字 3 个字节，请求上限约 10 MB
+const encoder = new TextEncoder()
+const bytes = (w: Write) => encoder.encode(JSON.stringify(w.data)).length
+
 // 恢复：分批写入，每批等服务器确认后再写下一批；中途失败可以再跑一次（都按 id 写，不会重复）
+// 没网时 commit 会一直等到连上网再继续（本机缓存会记住已经交出去的批次）
 export async function restore(writes: Write[], onProgress: (done: number) => void) {
   let done = 0
-  for (const part of chunk(writes, (w) => JSON.stringify(w.data).length)) {
+  for (const part of chunk(writes, bytes)) {
     const batch = writeBatch(db)
     for (const w of part) {
       const ref = doc(db, 'users', uid(), ...(w.path as [string, ...string[]]))
-      if (w.fields) batch.set(ref, w.data, { mergeFields: w.fields.map((f) => (typeof f === 'string' ? f : new FieldPath(...f))) })
+      if (w.remove) {
+        // 和 setDayLog 一样：mergeFields 指到那一条，值是 deleteField
+        const data: Record<string, Record<string, unknown>> = {}
+        for (const [m, k] of w.remove) data[m] = { ...data[m], [k]: deleteField() }
+        batch.set(ref, data, { mergeFields: w.remove.map(([m, k]) => new FieldPath(m, k)) })
+      } else if (w.fields) batch.set(ref, w.data, { mergeFields: w.fields.map((f) => (typeof f === 'string' ? f : new FieldPath(...f))) })
       else batch.set(ref, w.data)
     }
     await batch.commit()
@@ -378,13 +399,18 @@ export async function restore(writes: Write[], onProgress: (done: number) => voi
   }
 }
 
-// 照片：大图写回去，小图从大图重新做
+// 照片：大图写回去，小图从大图重新做；读不了的照片跳过，不挡住后面的。返回跳过了几张
 export async function restorePhotos(photos: Record<string, string>, onProgress: (done: number) => void) {
   let done = 0
+  let failed = 0
   for (const part of chunk(Object.entries(photos), ([, full]) => full.length, 10)) {
     const batch = writeBatch(db)
     for (const [id, full] of part) {
-      const thumb = await thumbOf(full)
+      const thumb = await thumbOf(full).catch(() => null)
+      if (!thumb) {
+        failed++
+        continue
+      }
       thumbCache.set(id, thumb)
       batch.set(doc(photosCol(), id), { data: full })
       batch.set(doc(thumbsCol(), id), { data: thumb })
@@ -392,6 +418,7 @@ export async function restorePhotos(photos: Record<string, string>, onProgress: 
     await batch.commit()
     onProgress((done += part.length))
   }
+  return failed
 }
 
 // 资料版本：服务器确认还没有时写入；资料比 App 新（旧版 App 开在别的设备上）返回 true
@@ -403,7 +430,11 @@ export function useNewerData() {
         systemDoc(),
         { includeMetadataChanges: true },
         (d) => {
-          if (shouldWriteDefaults({ exists: d.exists(), fromCache: d.metadata.fromCache })) setDoc(systemDoc(), { schemaVersion: SCHEMA_VERSION }).catch(fail)
+          // 用交易写：另一台设备上的新版 App 刚好先写了更高的版本时，不会被盖掉；失败了下次打开再写
+          if (shouldWriteDefaults({ exists: d.exists(), fromCache: d.metadata.fromCache }))
+            runTransaction(db, async (t) => {
+              if (!(await t.get(systemDoc())).exists()) t.set(systemDoc(), { schemaVersion: SCHEMA_VERSION })
+            }).catch(() => {})
           setNewer((d.data()?.schemaVersion ?? 0) > SCHEMA_VERSION)
         },
         fail,
