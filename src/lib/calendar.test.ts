@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalEvent } from '../types'
-import { blankEvent, editEvent, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, occurrences, repeatText, type CalItem } from './calendar'
+import { blankEvent, dayText, editEvent, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, moveTime, occurrences, repeatText, type CalItem } from './calendar'
 
 const ev = (p: Partial<CalEvent> = {}): CalEvent => ({
   id: 'e', title: 'x', emoji: '📅', note: '', start: '2026-11-24', end: '2026-11-24', time: null, endTime: null,
@@ -99,6 +99,14 @@ describe('editing', () => {
     expect(editEvent(e, { ...e, start: '2026-11-27', end: '2026-11-27' }).skips).toEqual([])
     expect(editEvent(e, { ...e, repeat: 'monthly' }).skips).toEqual([])
     expect(editEvent(e, { ...e, title: 'y' }).skips).toEqual(['2026-12-03'])
+  })
+  it('moveTime keeps length', () => {
+    expect(moveTime(ev({ time: '10:00', endTime: '11:30' }), '14:00')).toMatchObject({ time: '14:00', end: '2026-11-24', endTime: '15:30' })
+    expect(moveTime(ev({ time: '10:00', endTime: '11:00' }), '23:30')).toMatchObject({ end: '2026-11-25', endTime: '00:30' })
+    expect(moveTime(ev({ end: '2026-11-25', time: '22:00', endTime: '02:00' }), '20:00')).toMatchObject({ end: '2026-11-25', endTime: '00:00' })
+  })
+  it('dayText', () => {
+    expect(dayText('2026-11-26')).toBe('11月26日 周四')
   })
   it('moveStart keeps length', () => {
     expect(moveStart(ev({ start: '2026-11-27', end: '2026-11-29' }), '2026-12-01')).toMatchObject({ start: '2026-12-01', end: '2026-12-03' })

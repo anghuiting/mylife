@@ -102,6 +102,19 @@ export const editEvent = (prev: CalEvent, next: CalEvent): CalEvent => (next.sta
 // 改开始日期：结束日期跟着移，长度不变
 export const moveStart = (e: CalEvent, start: string): CalEvent => ({ ...e, start, end: addDays(start, daysBetween(e.start, e.end)) })
 
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+
+// 改开始时间：长度不变，结束时间（和日期）跟着移
+export function moveTime(e: CalEvent, time: string): CalEvent {
+  if (e.time === null || e.endTime === null) return { ...e, time }
+  const len = Math.max(daysBetween(e.start, e.end) * 1440 + mins(e.endTime) - mins(e.time), 0)
+  const endAt = mins(time) + len
+  return { ...e, time, end: addDays(e.start, Math.floor(endAt / 1440)), endTime: clock(endAt % 1440) }
+}
+
+// 「11月26日 周四」
+export const dayText = (d: string) => `${month(d)}月${Number(d.slice(8))}日 ${weekday(d)}`
+
 // 新事件的预设：选的是今天就从下一个整点开始，不然 09:00；从日视图点钟点进来的用那个钟点；一小时，过了午夜日期往后一天
 export function blankEvent(date: string, today: string, now: string, hour?: number): CalEvent {
   let start = date
