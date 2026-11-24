@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { categoriesOf, DIFFICULTIES, parseQtyText, parseRecipeText, qtyText, STATUSES, tagsOf } from '../lib/recipes'
 import { compressImage } from '../lib/photo'
 import { sameValue } from '../lib/wellness'
@@ -28,7 +28,7 @@ const num = (s: string) => (s.trim() && Number.isFinite(Number(s)) && Number(s) 
 // 贴上整段文字：先分好食材和步骤，按「放进表单」才填进去（用户再检查）
 function PasteSheet({ onUse, onClose }: { onUse: (r: ReturnType<typeof parseRecipeText>) => void; onClose: () => void }) {
   const [text, setText] = useState('')
-  const r = parseRecipeText(text)
+  const r = useMemo(() => parseRecipeText(text), [text])
   return (
     <Sheet title="贴上食谱" onClose={onClose}>
       <p className="text-sm text-muted">从聊天、笔记、网页复制整段贴进来。「材料 / 食材」下面的当食材，「做法 / 步骤」下面的当步骤。</p>
@@ -46,7 +46,7 @@ function PasteSheet({ onUse, onClose }: { onUse: (r: ReturnType<typeof parseReci
 }
 
 // 新增 / 编辑食谱；all 是全部食谱（分类、标签的选项从这里来）
-export default function RecipeSheet({ recipe, all, onClose, onDeleted }: { recipe: Recipe; all: Recipe[]; onClose: () => void; onDeleted?: () => void }) {
+export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; all: Recipe[]; onClose: () => void }) {
   const [f, setF] = useState(recipe)
   const [rows, setRows] = useState(() => recipe.ingredients.map(toRow))
   const [steps, setSteps] = useState(recipe.steps)
@@ -73,7 +73,7 @@ export default function RecipeSheet({ recipe, all, onClose, onDeleted }: { recip
     ingredients: rows.filter((r) => r.name.trim()).map(({ open: _, qty, ...r }) => ({ ...r, name: r.name.trim(), unit: r.unit.trim(), note: r.note.trim(), alt: r.alt.trim(), qty: parseQtyText(qty) as number | null })),
     steps: steps.map((s) => s.trim()).filter(Boolean),
   })
-  const dirty = recipe.id ? !sameValue(edited(), recipe) || pending.length > 0 || removed.length > 0 : !!(f.name.trim() || rows.length || steps.length || pending.length)
+  const dirty = !sameValue(edited(), recipe) || pending.length > 0 || removed.length > 0
 
   async function addPhotos(files: FileList | null) {
     if (!files) return
@@ -108,7 +108,8 @@ export default function RecipeSheet({ recipe, all, onClose, onDeleted }: { recip
   }
 
   function usePasted(r: ReturnType<typeof parseRecipeText>) {
-    if (r.name && !f.name.trim()) set({ name: r.name })
+    // 贴上的说明（第一个标题前面的字）接在备注后面
+    set({ ...(r.name && !f.name.trim() ? { name: r.name } : {}), ...(r.note ? { note: [f.note.trim(), r.note].filter(Boolean).join('\n') } : {}) })
     setRows([...rows.filter((x) => x.name.trim()), ...r.ingredients.map(toRow)])
     setSteps([...steps.filter((s) => s.trim()), ...r.steps])
   }
@@ -126,6 +127,7 @@ export default function RecipeSheet({ recipe, all, onClose, onDeleted }: { recip
 
   function save() {
     if (!ok) return
+    if (!dirty) return onClose() // 没改什么就不写（也不会跑到列表最前面）
     for (const p of pending) savePhoto(p.id, p.full, p.thumb)
     deletePhotos(removed)
     const next = { ...edited(), photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))] }
@@ -138,7 +140,6 @@ export default function RecipeSheet({ recipe, all, onClose, onDeleted }: { recip
     if (!confirm('删除这道食谱？')) return
     deleteRecipe(recipe.id)
     onClose()
-    onDeleted?.()
   }
 
   return (

@@ -29,6 +29,7 @@ const FRACTIONS: [number, string][] = [[0.25, '¼'], [1 / 3, '⅓'], [0.5, '½']
 export function qtyText(n: number) {
   const whole = Math.floor(n + 1e-9)
   const frac = n - whole
+  if (n > 0 && n < 0.005) return '<0.01'
   if (frac < 0.005) return String(whole)
   const f = FRACTIONS.find(([v]) => Math.abs(frac - v) < 0.01)
   if (f) return `${whole || ''}${f[1]}`
@@ -43,21 +44,36 @@ export function amountText(i: Ingredient, factor: number) {
 
 // ---------- 贴上文字 ----------
 
-const QTY = String.raw`(\d+(?:\.\d+)?\s*\/\s*\d+|\d+(?:\.\d+)?[½¼¾⅓⅔]?|[½¼¾⅓⅔])`
-const INGREDIENT = new RegExp(String.raw`^(\S.*?)\s*${QTY}\s*([^\s\d（(]*)\s*(?:[（(]([^)）]*)[)）])?\s*$`)
-const NUMBERED = /^(?:\d+\s*[.、)）]|[（(]\d+[)）]|步骤\s*\d+)/
-const BULLET = /^(?:[-•·*]\s*|\d+\s*[.、)）]\s*|[（(]\d+[)）]\s*|步骤\s*\d+\s*[:：.、]?\s*)/
-const INGREDIENTS_HEAD = /^(?:材料|食材|用料|配料)(?:\s*[:：]\s*|\s*$)(.*)$/
-const STEPS_HEAD = /^(?:做法|步骤|作法|方法)(?:\s*[:：]\s*|\s*$)(.*)$/
+const FRAC = '½¼¾⅓⅔'
+// 数量：1/2、1 1/2、1½、1 ½、1.5、½
+const QTY = String.raw`(\d+(?:\.\d+)?\s*\/\s*\d+|\d+\s+\d+\s*\/\s*\d+|\d+(?:\.\d+)?\s*[${FRAC}]|\d+(?:\.\d+)?|[${FRAC}])`
+// 名称要以不是数字、符号的字结尾（「200克面粉」不会被读成名称「2」）
+const NAME = String.raw`(.*?[^\d\s.,\/:：\-~～])`
+const TAIL = String.raw`\s*([^\s\d（(]*)\s*(?:[（(]([^)）]*)[)）])?\s*$`
+const INGREDIENT = new RegExp(String.raw`^${NAME}[\s:：]*${QTY}${TAIL}`)
+// 数量是范围（2-3 个）：不换算，整段当单位
+const RANGE = new RegExp(String.raw`^${NAME}[\s:：]*(\d+(?:\.\d+)?\s*[-~～到至]\s*\d+(?:\.\d+)?)${TAIL}`)
+// 数量写在前面（2个鸡蛋、200克面粉、2 tbsp soy sauce）
+const UNITS = '汤匙|茶匙|大匙|小匙|毫升|公斤|千克|公克|ml|kg|g|l|tbsp|tsp|cups?|oz|lb|个|根|片|颗|粒|块|条|瓣|杯|克|斤|两|勺|把|只|包|罐|碗|盒|袋|张|滴'
+const QTY_FIRST = new RegExp(String.raw`^${QTY}\s*(?:(${UNITS})\s*)?([^\d\s].*)$`, 'i')
+// 编号（1. 1、 1) (1) 步骤1 Step 1）；「1.5」这种小数不算
+const NUMBERED = /^(?:\d+\s*[.、)）](?!\d)|[（(]\d+[)）]|(?:步骤|step)\s*\d+)/i
+const BULLET = /^(?:[-•·*]\s*|\d+\s*[.、)）](?!\d)\s*|[（(]\d+[)）]\s*|(?:步骤|step)\s*\d+\s*[:：.、]?\s*)/i
+// 标题行：可以有【】[]、「所需」、括号说明（「材料（2人份）」）；冒号后面的字算内容
+const head = (words: string) => new RegExp(String.raw`^[【\[〔]?\s*(?:所需)?(?:${words})\s*(?:[（(][^)）]*[)）])?\s*[】\]〕]?\s*(?:[:：]\s*(.*))?$`, 'i')
+const INGREDIENTS_HEAD = head('材料|食材|用料|配料|主料|辅料|调料|调味料|原料|ingredients?')
+const STEPS_HEAD = head('做法步骤|制作步骤|制作方法|烹饪步骤|做法|步骤|作法|方法|instructions?|directions?|method|steps?')
 
 function parseQty(s: string) {
-  const t = s.replace(/\s/g, '')
+  const t = s.trim()
+  const mixed = t.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/)
+  if (mixed) return Number(mixed[3]) ? Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]) : null
   if (t.includes('/')) {
-    const [a, b] = t.split('/').map(Number)
+    const [a, b] = t.split('/').map((x) => Number(x.trim()))
     return b ? a / b : null
   }
   const f = FRACTIONS.find(([, sym]) => t.endsWith(sym))
-  return f ? Number(t.slice(0, -1) || 0) + f[0] : Number(t)
+  return f ? Number(t.slice(0, -1).trim() || 0) + f[0] : Number(t)
 }
 
 // 编辑时打的数量：空的是 null（适量），看不懂是 'invalid'
@@ -72,43 +88,61 @@ export function parseQtyText(s: string): number | null | 'invalid' {
 let seq = 0
 const ingredientId = () => `i${Date.now().toString(36)}${(seq++).toString(36)}`
 
-// 一行食材：「名称 数量单位（备注）」；名称后面没有数字就把后面的字当单位（「盐 少许」）；看不懂的整行当名称
-export function parseIngredient(line: string): Ingredient {
+// 全形数字、标点换成半形，连续空白变成一个空格
+const normalize = (l: string) =>
+  l.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/．/g, '.').replace(/／/g, '/').replace(/[\s　]+/g, ' ').trim()
+
+// 一行食材：「名称 数量单位（备注）」「名称：数量」「数量单位名称」「名称 2-3 个」；
+// 名称后面没有数字就把后面的字当单位（「盐 少许」）；看不懂的整行当名称，不会丢字
+export function parseIngredient(raw: string): Ingredient {
+  const line = normalize(raw)
   const base = { id: ingredientId(), qty: null, unit: '', note: '', alt: '' }
+  const clean = (name: string) => name.replace(/[\s:：]+$/, '').trim()
+  if (line.length > 200) return { ...base, name: line } // 太长的不拆（也免得算很久）
   const m = line.match(INGREDIENT)
   if (m) {
     const qty = parseQty(m[2])
-    if (qty !== null && Number.isFinite(qty)) return { ...base, name: m[1].trim(), qty, unit: m[3], note: (m[4] ?? '').trim() }
+    if (qty !== null && Number.isFinite(qty)) return { ...base, name: clean(m[1]), qty, unit: m[3], note: (m[4] ?? '').trim() }
   }
-  const parts = line.split(/[\s　]+/)
-  if (parts.length >= 2 && !/\d/.test(parts[0])) return { ...base, name: parts[0], unit: parts.slice(1).join(' ') }
+  const r = line.match(RANGE)
+  if (r) return { ...base, name: clean(r[1]), unit: r[2].replace(/\s/g, '') + r[3], note: (r[4] ?? '').trim() }
+  const q = line.match(QTY_FIRST)
+  if (q) {
+    const qty = parseQty(q[1])
+    if (qty !== null && Number.isFinite(qty)) return { ...base, name: q[3].trim(), qty, unit: q[2] ?? '' }
+  }
+  const parts = line.split(' ')
+  if (parts.length >= 2 && !/\d/.test(parts[0])) return { ...base, name: clean(parts[0]), unit: parts.slice(1).join(' ') }
   return { ...base, name: line }
 }
 
-// 整段文字分成菜名、食材、步骤；只是先填好，用户检查再存
-export function parseRecipeText(text: string): { name: string; ingredients: Ingredient[]; steps: string[] } {
-  const lines = text.split(/\r?\n/).map((l) => l.replace(/　/g, ' ').trim()).filter(Boolean)
+// 整段文字分成菜名、食材、步骤；第一个标题前面的说明放进备注。只是先填好，用户检查再存
+export function parseRecipeText(text: string): { name: string; ingredients: Ingredient[]; steps: string[]; note: string } {
+  const lines = text.split(/\r\n|\r|\n/).map(normalize).filter(Boolean)
   const hasHeads = lines.some((l) => INGREDIENTS_HEAD.test(l) || STEPS_HEAD.test(l))
   let name = ''
   let mode: 'none' | 'ingredients' | 'steps' = 'none'
   const ings: string[] = []
   const steps: string[] = []
+  const notes: string[] = []
   lines.forEach((line, n) => {
     const ih = line.match(INGREDIENTS_HEAD)
-    const sh = line.match(STEPS_HEAD)
+    const sh = ih ? null : line.match(STEPS_HEAD)
     if (ih || sh) {
       mode = ih ? 'ingredients' : 'steps'
-      const rest = (ih ?? sh)![1].trim()
+      const rest = ((ih ?? sh)![1] ?? '').replace(BULLET, '').trim()
       if (rest) (mode === 'ingredients' ? ings : steps).push(rest)
       return
     }
     const clean = line.replace(BULLET, '').trim()
     if (!clean) return
     if (mode === 'none' && n === 0) name = clean
-    else if (mode === 'steps' || (!hasHeads && NUMBERED.test(line))) steps.push(clean)
-    else if (mode === 'ingredients' || !hasHeads) ings.push(clean)
+    else if (mode === 'steps') steps.push(clean)
+    else if (mode === 'ingredients') ings.push(clean)
+    else if (hasHeads) notes.push(line)
+    else (NUMBERED.test(line) ? steps : ings).push(clean)
   })
-  return { name, ingredients: ings.map(parseIngredient), steps: steps.map((s) => s.replace(BULLET, '').trim()) }
+  return { name, ingredients: ings.map(parseIngredient), steps, note: notes.join('\n') }
 }
 
 // ---------- 找 ----------

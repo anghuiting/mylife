@@ -45,7 +45,7 @@ function CookedSheet({ r, today, onClose }: { r: Recipe; today: string; onClose:
   const [journal, setJournal] = useState(false)
   function save() {
     let entryId: string | null = null
-    if (journal) entryId = saveEntry({ ...blankEntry(date), date, title: `煮了${r.name}`, body: note.trim(), createdAt: Date.now(), updatedAt: Date.now() })
+    if (journal) entryId = saveEntry({ ...blankEntry(date), date, title: `煮了${r.name}`, body: note.trim(), items: [], createdAt: Date.now(), updatedAt: Date.now() })
     addCooked(r, { id: newId(), date, rating, note: note.trim(), entryId })
     onClose()
   }
@@ -53,7 +53,7 @@ function CookedSheet({ r, today, onClose }: { r: Recipe; today: string; onClose:
     <Sheet title="今天煮了" onClose={onClose}>
       <p className="font-serif text-xl">{r.emoji} {r.name}</p>
       <div className="mt-4 grid grid-cols-2 items-center gap-3">
-        <input type="date" aria-label="哪天" className={input + ' min-w-0 px-3!'} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <input type="date" aria-label="哪天" className={input + ' min-w-0 px-3!'} value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
         <Stars value={rating} onPick={setRating} size="text-2xl" />
       </div>
       <textarea className={input + ' mt-3 min-h-20'} value={note} onChange={(e) => setNote(e.target.value)} placeholder="这次怎么样、下次要改什么（可以不写）" />
@@ -146,7 +146,7 @@ function RecipeView({ r, today, onEdit, onClose }: { r: Recipe; today: string; o
         <>
           <p className={label + ' mt-5'}>煮过 {r.cooked.length} 次</p>
           <ul className="mt-1 space-y-1 text-sm">
-            {[...r.cooked].sort((a, b) => b.date.localeCompare(a.date)).map((c) => (
+            {r.cooked.map((c, i) => ({ c, i })).sort((a, b) => b.c.date.localeCompare(a.c.date) || b.i - a.i).map(({ c }) => (
               <li key={c.id} className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-muted">{dayText(c.date)}</span>
                 {c.rating !== null && <Stars value={c.rating} size="text-xs" />}
@@ -180,7 +180,7 @@ function LeftoverSheet({ list, onPick, onClose }: { list: Recipe[]; onPick: (r: 
   const found = leftovers(list, text.trim() ? [...have, text.trim()] : have)
   return (
     <Sheet title="冰箱里有什么" onClose={onClose}>
-      <input autoFocus className={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => submitsOnEnter(e) && add()} onBlur={add} placeholder="打一样按 Enter，例如 鸡蛋" />
+      <input autoFocus className={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => submitsOnEnter(e) && add()} placeholder="打一样按 Enter，例如 鸡蛋" />
       {have.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {have.map((h) => <button key={h} className="rounded-full bg-lav-soft px-3 py-1 text-sm text-lav-deep" onClick={() => setHave(have.filter((x) => x !== h))}>{h} ×</button>)}
@@ -218,9 +218,11 @@ export default function Recipes({ target }: { target?: Target | null }) {
   const [finding, setFinding] = useState(false)
 
   if (!recipes) return <p className="pt-24 text-center text-muted">载入中…</p>
-  const shown = filterRecipes(searchRecipes([...recipes].sort((a, b) => b.updatedAt - a.updatedAt), q), filter)
   const used = new Set(recipes.map((r) => r.category))
   const filters: [string, string][] = [['all', '全部'], ['fav', '最爱'], ['try', '想试'], ...categoriesOf(recipes).filter((c) => used.has(c)).map((c): [string, string] => [c, c])]
+  // 选的分类已经没有食谱了（例如刚改了分类）：当作全部
+  const active = filters.some(([f]) => f === filter) ? filter : 'all'
+  const shown = filterRecipes(searchRecipes([...recipes].sort((a, b) => b.updatedAt - a.updatedAt), q), active)
   const viewed = recipes.find((r) => r.id === viewing)
 
   return (
@@ -241,7 +243,7 @@ export default function Recipes({ target }: { target?: Target | null }) {
             <button className="rounded-2xl border border-line py-2.5 text-sm" onClick={() => setFinding(true)}>🥕 用剩下的食材找</button>
           </div>
           <nav className={chipRow + ' -mt-2'}>
-            {filters.map(([f, name]) => <button key={f} className={chip(filter === f) + ' px-3!'} onClick={() => setFilter(f)}>{name}</button>)}
+            {filters.map(([f, name]) => <button key={f} className={chip(active === f) + ' px-3!'} onClick={() => setFilter(f)}>{name}</button>)}
           </nav>
         </>
       )}

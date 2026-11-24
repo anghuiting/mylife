@@ -25,6 +25,7 @@ describe('amounts', () => {
     expect(qtyText(0.75)).toBe('¾')
     expect(qtyText(0.15)).toBe('0.15')
     expect(qtyText(2.125)).toBe('2.13')
+    expect(qtyText(0.004)).toBe('<0.01')
   })
   it('parseQtyText', () => {
     expect(parseQtyText('')).toBeNull()
@@ -64,9 +65,46 @@ describe('parseRecipeText', () => {
     expect(r.ingredients.map((i) => i.name)).toEqual(['菜心', '蒜头'])
     expect(r.steps).toEqual(['蒜头爆香', '下菜心炒'])
   })
-  it('lines it cannot read keep their words', () => {
-    const r = parseRecipeText('材料\n2 个鸡蛋\n一点点酱油')
-    expect(r.ingredients.map((i) => [i.name, i.qty, i.unit])).toEqual([['2 个鸡蛋', null, ''], ['一点点酱油', null, '']])
+  it('quantity first; lines it cannot read keep their words', () => {
+    const r = parseRecipeText('材料\n2 个鸡蛋\n200克面粉\n1汤匙酱油\n2 tbsp soy sauce\n一点点酱油')
+    expect(r.ingredients.map((i) => [i.name, i.qty, i.unit])).toEqual([
+      ['鸡蛋', 2, '个'], ['面粉', 200, '克'], ['酱油', 1, '汤匙'], ['soy sauce', 2, 'tbsp'], ['一点点酱油', null, ''],
+    ])
+  })
+  it('sub-headings and words before the first heading are kept', () => {
+    const r = parseRecipeText('番茄炒蛋\n家常快手菜\n主料：\n番茄 2个\n鸡蛋 3个\n调料：盐 少许\n做法：\n1. 打蛋')
+    expect(r.note).toBe('家常快手菜')
+    expect(r.ingredients.map((i) => i.name)).toEqual(['番茄', '鸡蛋', '盐'])
+    expect(r.steps).toEqual(['打蛋'])
+  })
+  it('heading styles: 【】, 所需, （2人份）, 做法步骤, English', () => {
+    expect(parseRecipeText('【材料】\n鸡蛋 2个\n【做法】\n打蛋').ingredients.map((i) => i.name)).toEqual(['鸡蛋'])
+    expect(parseRecipeText('所需材料：\n鸡蛋 2个').ingredients).toHaveLength(1)
+    expect(parseRecipeText('材料（2人份）：\n鸡蛋 2个\n做法步骤：\n打蛋').steps).toEqual(['打蛋'])
+    const en = parseRecipeText('Pancakes\nIngredients\n1 cup flour\nInstructions\n1. Mix\n2. Cook 3 minutes.')
+    expect(en.ingredients.map((i) => [i.name, i.qty, i.unit])).toEqual([['flour', 1, 'cup']])
+    expect(en.steps).toEqual(['Mix', 'Cook 3 minutes.'])
+  })
+  it('decimals are not list numbers; steps are stripped once', () => {
+    const r = parseRecipeText('材料\n1.5杯面粉\n做法\n1. 2.5分钟后翻面')
+    expect(r.ingredients.map((i) => [i.name, i.qty, i.unit])).toEqual([['面粉', 1.5, '杯']])
+    expect(r.steps).toEqual(['2.5分钟后翻面'])
+    expect(parseRecipeText('Salt\n0.5 tsp salt').ingredients.map((i) => [i.name, i.qty])).toEqual([['salt', 0.5]])
+  })
+  it('ranges, mixed numbers, colons, full-width digits, \\r line endings', () => {
+    const p = (t: string) => parseRecipeText('材料\n' + t).ingredients.map((i) => [i.name, i.qty, i.unit])
+    expect(p('鸡蛋 2-3个')).toEqual([['鸡蛋', null, '2-3个']])
+    expect(p('鸡蛋 2～3 个')).toEqual([['鸡蛋', null, '2～3个']])
+    expect(p('面粉 1 1/2 杯')).toEqual([['面粉', 1.5, '杯']])
+    expect(p('牛奶 1 ½ 杯')).toEqual([['牛奶', 1.5, '杯']])
+    expect(p('鸡蛋：2个')).toEqual([['鸡蛋', 2, '个']])
+    expect(p('鸡蛋 ２个')).toEqual([['鸡蛋', 2, '个']])
+    expect(parseRecipeText('蛋\r材料\r鸡蛋 2个\r做法\r１．打蛋')).toMatchObject({ name: '蛋', steps: ['打蛋'] })
+  })
+  it('long lines stay quick', () => {
+    const t = Date.now()
+    parseRecipeText('材料\na1' + ' '.repeat(5000) + '（x')
+    expect(Date.now() - t).toBeLessThan(200)
   })
 })
 
