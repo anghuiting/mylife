@@ -6,6 +6,7 @@ import { newId, saveDay, saveRun, saveWellnessSettings, useEntries, useHabitLogs
 import type { Exercise, Level, Sop, SopRun, Target, WellDay, WellnessSettings } from '../types'
 import { btn, card, chip, input, label, Sheet, Typed, useToday } from '../ui'
 import { SopListSheet } from './SopSheet'
+import Diet from './Diet'
 import WellnessTrends from './WellnessTrends'
 
 const md = (s: string) => `${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
@@ -132,7 +133,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
   const habits = useHabits()
   const logs = useHabitLogs()
   const entries = useEntries()
-  const [tab, setTab] = useState<'today' | 'trends'>('today')
+  const [tab, setTab] = useState<'today' | 'diet' | 'trends'>(target?.tab === 'diet' ? 'diet' : 'today')
   const [back, setBack] = useState(() => (target?.date ? Math.max(0, daysBetween(target.date, today)) : 0)) // 往前几天，跟着今天走
   const [exercise, setExercise] = useState<Exercise | 'new' | null>(null)
   const [managing, setManaging] = useState(false)
@@ -211,13 +212,14 @@ export default function Wellness({ target }: { target?: Target | null }) {
     <>
       <header className="pt-10">
         <p className={label}>{tab === 'trends' ? 'TRENDS' : `${back ? '' : 'TODAY · '}${d.getMonth() + 1}月${d.getDate()}日 ${weekday(date)}`}</p>
-        <h1 className="mt-1 font-serif text-5xl">{tab === 'trends' ? '趋势' : '身心健康'}</h1>
+        <h1 className="mt-1 font-serif text-5xl">{tab === 'trends' ? '趋势' : tab === 'diet' ? '饮食' : '身心健康'}</h1>
       </header>
 
-      <nav className="mt-5 flex items-center gap-2 py-2">
+      <nav className="mt-5 flex flex-wrap items-center gap-2 py-2">
         <button className={chip(tab === 'today')} onClick={() => setTab('today')}>{back ? dateLabel(date, today) : '今天'}</button>
+        <button className={chip(tab === 'diet')} onClick={() => setTab('diet')}>饮食</button>
         <button className={chip(tab === 'trends')} onClick={() => setTab('trends')}>趋势</button>
-        {tab === 'today' && (
+        {tab !== 'trends' && (
           <span className="ml-auto flex items-center text-sm text-muted">
             <button aria-label="前一天" className="px-2" onClick={() => setBack(back + 1)}>‹</button>
             {dateLabel(date, today)}
@@ -226,6 +228,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
         )}
       </nav>
 
+      {tab === 'diet' && <Diet date={date} today={today} days={{ ...days, ...pendingDays.current }} settings={settings} />}
       {tab === 'trends' && <WellnessTrends days={{ ...days, ...pendingDays.current }} settings={settings} runs={allRuns} habits={habits} logs={logs} entries={entries} today={today} />}
 
       {tab === 'today' && (

@@ -19,13 +19,13 @@ export async function fetchAll(fromServer = false): Promise<Data> {
   const one = fromServer ? getDocFromServer : getDoc
   const all = async (c: CollectionReference) => (await many(c)).docs.map((d) => ({ ...d.data(), id: d.id }))
   const data = async (ref: DocumentReference) => (await one(ref)).data() ?? null
-  const [tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items, goals, events, recipes, meals, grocery] = await Promise.all(
-    ['tasks', 'habits', 'habitLogs', 'finance', 'bills', 'savings', 'journal', 'wellness', 'sopRuns', 'items', 'goals', 'events', 'recipes', 'meals', 'grocery'].map((c) => all(col(c))),
+  const [tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items, goals, events, recipes, meals, grocery, food, foods] = await Promise.all(
+    ['tasks', 'habits', 'habitLogs', 'finance', 'bills', 'savings', 'journal', 'wellness', 'sopRuns', 'items', 'goals', 'events', 'recipes', 'meals', 'grocery', 'food', 'foods'].map((c) => all(col(c))),
   )
   const [settings, financeSettings, wellnessSettings, collectionsSettings] = await Promise.all(
     ['settings', 'finance', 'wellness', 'collections'].map((d) => data(meta(d))),
   )
-  return { tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items, goals, events, recipes, meals, grocery, settings, financeSettings, wellnessSettings, collectionsSettings }
+  return { tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items, goals, events, recipes, meals, grocery, food, foods, settings, financeSettings, wellnessSettings, collectionsSettings }
 }
 
 export const backupFile = (data: Data): Backup => ({ app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data })

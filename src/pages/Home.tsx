@@ -9,11 +9,12 @@ import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
+import { dietToday } from '../lib/diet'
 import { homeRecipeText } from '../lib/recipes'
 import { bodyToday, habitsToday, mealsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
 import { orNull, safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
+import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
@@ -53,6 +54,8 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const events = useEvents()
   const recipes = useRecipes()
   const meals = useMeals()
+  const foods = useFoodLog()
+  const wellness = useWellnessSettings()
   const bills = useBills()
   const savings = useSavingGoals()
   const finance = useFinanceSettings()
@@ -74,7 +77,8 @@ export default function Home({ go, email }: { go: Go; email: string }) {
     meals: meals && recipes ? orNull(() => mealsToday(meals, recipes, today)) : null,
     spend: txs ? orNull(() => todaySpend(txs, today)) : null,
     body: days && entries ? orNull(() => bodyToday(days, entries, today)) : null,
-  }), [today, tasks, ahead, habits, logs, meals, recipes, txs, days, entries])
+    diet: foods && days && wellness ? orNull(() => dietToday(foods, days, wellness.diet, today)) : null,
+  }), [today, tasks, ahead, habits, logs, meals, recipes, txs, days, entries, foods, wellness])
   const goalList = useMemo(() => {
     if (!goals || !tasks || !habits || !logs || !savings) return null
     return orNull(() => topGoals(goals).map((g) => ({ g, pct: Math.round(progressOf(g, { tasks, habits, logs, savings, today }) * 100) })))

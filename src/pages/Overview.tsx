@@ -33,6 +33,7 @@ export type TodayData = {
   cal: { items: CalItem[]; more: number } | null
   habits: { done: number; total: number; left: string[] } | null
   meals: string | null
+  diet: string | null
   spend: number | null
   body: string | null
 }
@@ -53,6 +54,7 @@ export function TodayCard({ d, go }: { d: TodayData; go: Go }) {
     lines.push(<Line key="h" k="习惯" onClick={() => go('habits')}>{done}/{total} · {left.length ? <>还没做 <span className="tracking-widest">{left.join('')}</span></> : '都做完了'}</Line>)
   }
   if (d.spend) lines.push(<Line key="s" k="支出" onClick={() => go('finance')}>今天 {formatMoney(d.spend)}</Line>)
+  if (d.diet) lines.push(<Line key="d" k="饮食" onClick={() => go('wellness', { tab: 'diet' })}>{d.diet}</Line>)
   if (d.body) lines.push(<Line key="b" k="身心" onClick={() => go('wellness')}>{d.body}</Line>)
   if (!lines.length) return null
   return <Section title="TODAY · 今天">{lines}</Section>

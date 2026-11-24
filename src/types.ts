@@ -4,7 +4,7 @@ export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections' | 'recipes'
 
 // 从日历跳到某个模块时要打开什么：那一项的 id、那一天、收藏的文件夹、要记的固定支出、记账的哪一页
-export type Target = { id?: string; date?: string; folderId?: string; billId?: string; tab?: 'savings' | 'meals' | 'grocery'; amount?: number; note?: string }
+export type Target = { id?: string; date?: string; folderId?: string; billId?: string; tab?: 'savings' | 'meals' | 'grocery' | 'diet'; amount?: number; note?: string }
 
 export type Task = {
   id: string
@@ -240,7 +240,39 @@ export type WellnessSettings = {
   exerciseKinds: { emoji: string; name: string }[]
   symptoms: string[]
   waterHabitId: string | null // null = 自动找名字带「水」的数量类习惯
+  diet?: DietSettings | null // 减肥目标；没设定是 null（旧资料没有这个栏位）
 }
+
+// 减肥目标：建议的每天千卡按这些算；开始体重和日期是第一次设定时记下的
+export type DietSettings = {
+  sex: 'f' | 'm'
+  birthYear: number
+  height: number // cm
+  activity: 'low' | 'light' | 'moderate' | 'high'
+  targetWeight: number
+  pace: number // 每周减几 kg
+  kcal: number | null // 自己填的每天目标；null 用建议的
+  addExercise: boolean // 运动消耗加回「还可以吃」
+  startWeight: number
+  startDate: string
+}
+
+// 饮食纪录：users/{uid}/food/{YYYY-MM}，foods 里一笔一项；千卡存下来，以后改食物表不会改到过去
+export type FoodEntry = {
+  id: string
+  date: string
+  slot: MealSlot
+  name: string
+  emoji: string
+  qty: number // 吃了几份
+  serving: string // 一份是多少（「1 碗」）
+  kcal: number // 这一笔的千卡
+  ref: string | null // 'meal:<id>' 从餐单加的、'recipe:<id>'、'mine:<id>'；内置的是 null
+  createdAt: number
+}
+
+// 我的食物（内置表没有的）：users/{uid}/foods/{id}
+export type MyFood = { id: string; name: string; emoji: string; kcal: number; serving: string; createdAt: number }
 
 export type FieldType = 'text' | 'number' | 'date' | 'select'
 
