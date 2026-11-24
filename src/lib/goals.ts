@@ -1,6 +1,8 @@
 // 目标的规则；设计见 docs/2026-11-24-goals-design.md
-import type { Goal, GoalLevel, GoalLog, GoalStatus, Milestone } from '../types'
-import { daysBetween, daysInMonth } from './dates'
+import type { Goal, GoalLevel, GoalLog, GoalStatus, Habit, LinkBy, Logs, Milestone, SavingGoal, Task } from '../types'
+import { daysBetween, daysInMonth, toISO } from './dates'
+import { formatMoney, saved } from './finance'
+import { rate } from './habits'
 
 export const LEVELS: [GoalLevel, string][] = [['life', '人生'], ['year', '年度'], ['month', '月度']]
 export const isOpen = (g: Goal) => g.status === 'todo' || g.status === 'doing' || g.status === 'paused'
@@ -13,9 +15,43 @@ export const milestoneList = (g: Goal): (Milestone & { id: string })[] =>
     .map(([id, m]) => ({ ...m, id }))
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 
-// 0–1；数字目标可以往下减（体重 72 → 65）
-export function progressOf(g: Goal) {
+// 关联来源：从已经读到的任务、习惯、存钱目标里现场筛，目标里不另外存
+export type Links = { tasks: Task[]; habits: Habit[]; logs: Record<string, Logs>; savings: SavingGoal[]; today: string }
+
+export const LINK_BY: [LinkBy, string, string][] = [
+  ['tasks', '任务', '完成几件算几成，取消的不算。重复的事（例如每周跑步）建议做成习惯来算'],
+  ['habits', '习惯', '关联习惯从目标开始那天到今天的完成率，几个就取平均'],
+  ['savings', '存钱', '关联存钱目标的已存金额 ÷ 目标金额，几个就加总'],
+]
+
+// 属于这个目标的任务（取消的不算）、习惯、存钱目标
+export function linkedTo(g: Goal, l: Links) {
+  return {
+    tasks: l.tasks.filter((t) => t.goalId === g.id && t.status !== 'cancelled'),
+    habits: l.habits.filter((h) => h.goalId === g.id),
+    savings: l.savings.filter((s) => s.goalId === g.id),
+  }
+}
+
+// 关联习惯从目标开始那天到今天的完成率；没有可算的天是 null
+export const habitRateFor = (g: Goal, h: Habit, l: Links) => rate(h, l.logs[h.id] ?? {}, toISO(new Date(g.createdAt)), l.today, l.today)
+
+// 0–1；还没关联或关联的都删掉了是 0
+export function linkedProgress(g: Goal, by: LinkBy, l: Links) {
+  const x = linkedTo(g, l)
+  if (by === 'tasks') return x.tasks.length ? x.tasks.filter((t) => t.status === 'done').length / x.tasks.length : 0
+  if (by === 'habits') {
+    const rates = x.habits.map((h) => habitRateFor(g, h, l)).filter((r): r is number => r !== null)
+    return rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : 0
+  }
+  const target = x.savings.reduce((n, s) => n + s.target, 0)
+  return target > 0 ? clamp01(x.savings.reduce((n, s) => n + saved(s), 0) / target) : 0
+}
+
+// 0–1；数字目标可以往下减（体重 72 → 65）；关联的要给来源，没给当作 0
+export function progressOf(g: Goal, links?: Links) {
   const p = g.progress
+  if (p.type === 'linked') return links ? linkedProgress(g, p.by, links) : 0
   if (p.type === 'manual') return clamp01(p.pct / 100)
   if (p.type === 'number') return p.target === p.start ? 0 : clamp01((p.current - p.start) / (p.target - p.start))
   const ms = Object.values(g.milestones)
@@ -71,8 +107,15 @@ export function filterGoals(goals: Goal[], f: GoalFilter) {
 export const nextMilestone = (g: Goal) => milestoneList(g).find((m) => !m.done) ?? null
 
 // 卡片上的进度说明（手动的只看百分比）
-export function progressText(g: Goal) {
+export function progressText(g: Goal, links?: Links) {
   const p = g.progress
+  if (p.type === 'linked') {
+    if (!links) return ''
+    const x = linkedTo(g, links)
+    if (p.by === 'tasks') return x.tasks.length ? `任务 ${x.tasks.filter((t) => t.status === 'done').length} / ${x.tasks.length} 件` : '还没有关联任务'
+    if (p.by === 'habits') return x.habits.length ? `${x.habits.length} 个习惯的完成率` : '还没有关联习惯'
+    return x.savings.length ? `已存 ${formatMoney(x.savings.reduce((n, s) => n + saved(s), 0))} / ${formatMoney(x.savings.reduce((n, s) => n + s.target, 0))}` : '还没有关联存钱目标'
+  }
   if (p.type === 'number') return `${p.start} → ${p.target} ${p.unit}`.trim() + `，现在 ${p.current}`
   const ms = Object.values(g.milestones)
   if (p.type === 'milestones') return `里程碑 ${ms.filter((m) => m.done).length} / ${ms.length}`

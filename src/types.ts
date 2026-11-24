@@ -12,6 +12,7 @@ export type Task = {
   status: 'open' | 'done' | 'cancelled'
   closedAt: number | null // 完成或取消的时间（毫秒）
   nextId?: string | null // 重复任务完成时生成的下一次，撤销完成时用来删掉它
+  goalId?: string | null // 属于哪个目标（最多一个）；旧资料没有
   createdAt: number
 }
 
@@ -37,6 +38,7 @@ export type Habit = {
   schedule: Schedule
   start: string // 'YYYY-MM-DD'，从这天开始算
   pauses: Pause[]
+  goalId?: string | null // 属于哪个目标
   createdAt: number
 }
 
@@ -97,6 +99,7 @@ export type SavingGoal = {
   target: number
   deadline: string | null
   moves: { date: string; amount: number; note: string }[] // 存入为正，取出为负
+  goalId?: string | null // 属于哪个目标
   createdAt: number
 }
 
@@ -198,11 +201,13 @@ export type CollectionsSettings = { folders: Folder[] }
 
 export type GoalLevel = 'life' | 'year' | 'month'
 export type GoalStatus = 'todo' | 'doing' | 'paused' | 'done' | 'cancelled'
-// 每个目标选一种进度方式；按任务、习惯、存钱目标自动算的「关联」在 Sprint 3 加
+export type LinkBy = 'tasks' | 'habits' | 'savings'
+// 每个目标选一种进度方式
 export type GoalProgress =
   | { type: 'manual'; pct: number } // 0–100
   | { type: 'number'; start: number; current: number; target: number; unit: string } // 可以往下减（体重、负债）
   | { type: 'milestones' } // 完成几个里程碑算几成
+  | { type: 'linked'; by: LinkBy } // 按关联的任务、习惯或存钱目标自动算
 // 里程碑按 id 存，每个单独写：两台设备同时打勾不同的里程碑，两边都会留下；order 决定顺序
 export type Milestone = { text: string; done: boolean; doneAt: string | null; order: number }
 // 进度记录：写下当时的文字，以后改目标的设定也不会变

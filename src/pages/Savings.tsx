@@ -4,6 +4,7 @@ import { canRemoveMove, formatMoney, savingProgress, parseMoney, saved } from '.
 import { deleteSavingGoal, saveSavingGoal, useSavingGoals } from '../store'
 import type { SavingGoal } from '../types'
 import { btn, card, chip, EmojiInput, Field, input, label, Section, Sheet } from '../ui'
+import { GoalChips, usePickableGoals } from './GoalPicker'
 import { DatePick } from './TaskSheet'
 
 const fullDate = (s: string) => `${fromISO(s).getFullYear()}年${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
@@ -20,8 +21,9 @@ function Bar({ g }: { g: SavingGoal }) {
 
 // goal 是从列表传进来的最新数据；存入 / 取出立刻保存，名称这些按「保存」才存
 function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today: string; onClose: () => void }) {
-  const [f, setF] = useState(goal ?? { id: '', name: '', emoji: '🎯', target: 0, deadline: null, moves: [], createdAt: 0 })
+  const [f, setF] = useState<SavingGoal>(goal ?? { id: '', name: '', emoji: '🎯', target: 0, deadline: null, moves: [], goalId: null, createdAt: 0 })
   const [targetText, setTargetText] = useState(goal ? String(goal.target / 100) : '')
+  const goals = usePickableGoals(goal?.goalId)
   const [moveText, setMoveText] = useState('')
   const [note, setNote] = useState('')
   const set = (p: Partial<SavingGoal>) => setF({ ...f, ...p })
@@ -31,7 +33,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
 
   function save() {
     if (!ok) return
-    saveSavingGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
+    saveSavingGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, goalId: f.goalId ?? null, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
     onClose()
   }
 
@@ -67,6 +69,12 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
           <DatePick value={f.deadline} on={!!f.deadline} today={today} onPick={(deadline) => set({ deadline })} />
         </div>
       </Field>
+
+      {goals.length > 0 && (
+        <Field name="属于目标">
+          <GoalChips goals={goals} value={f.goalId} onChange={(goalId) => set({ goalId })} />
+        </Field>
+      )}
 
       {goal && (
         <>

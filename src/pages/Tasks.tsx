@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
 import { buckets } from '../lib/tasks'
-import { addTask, completeTask, reopenTask, updateTask, useCategories, useTasks } from '../store'
+import { addTask, completeTask, reopenTask, updateTask, useCategories, useGoals, useTasks } from '../store'
 import type { Category, Task } from '../types'
 import { card, chip, label, Section, Sheet, useToday } from '../ui'
 import TaskSheet, { DatePick } from './TaskSheet'
@@ -38,6 +38,8 @@ type RowProps = { t: Task; today: string; cats: Category[]; showDate?: boolean; 
 function Row({ t, today, cats, showDate, onOpen, onMove }: RowProps) {
   const closed = t.status !== 'open'
   const cat = cats.find((c) => c.name === t.category)
+  const goals = useGoals()
+  const inGoal = !!t.goalId && !!goals?.some((g) => g.id === t.goalId) // 回收站里的目标不算
   return (
     <li className="flex items-center gap-3 py-3">
       <button
@@ -49,7 +51,7 @@ function Row({ t, today, cats, showDate, onOpen, onMove }: RowProps) {
       </button>
       <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(t)}>
         <span className={`block truncate ${closed ? 'text-muted line-through' : ''}`}>{t.title}</span>
-        {(cat || t.repeat !== 'none' || t.notes || t.status === 'cancelled') && (
+        {(cat || t.repeat !== 'none' || t.notes || t.status === 'cancelled' || inGoal) && (
           <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">
             {t.status === 'cancelled' && <span>已取消</span>}
             {cat && (
@@ -58,6 +60,7 @@ function Row({ t, today, cats, showDate, onOpen, onMove }: RowProps) {
                 {cat.name}
               </span>
             )}
+            {inGoal && <span aria-label="属于目标">🎯</span>}
             {t.repeat !== 'none' && <span>↻</span>}
             {t.notes && <span>≡</span>}
           </span>

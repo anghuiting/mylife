@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react'
 import { daysBetween } from '../lib/dates'
-import { actionsFor, dueOf, filterGoals, goalLog, logNewestFirst, milestoneList, nextMilestone, periodLabel, progressOf, progressText, type GoalFilter } from '../lib/goals'
+import { formatMoney, saved } from '../lib/finance'
+import { actionsFor, dueOf, filterGoals, goalLog, habitRateFor, isOpen, LINK_BY, linkedTo, logNewestFirst, milestoneList, nextMilestone, periodLabel, progressOf, progressText, type GoalFilter, type Links } from '../lib/goals'
 import { DELETE } from '../lib/sync'
-import { deleteGoal, newId, updateGoal, useGoals } from '../store'
-import type { Goal } from '../types'
+import { completeTask, deleteGoal, newId, reopenTask, saveSavingGoal, updateGoal, updateHabit, updateTask, useGoals, useHabitLogs, useHabits, useSavingGoals, useTasks } from '../store'
+import type { Goal, LinkBy } from '../types'
 import { btn, card, chip, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
 import GoalSheet, { blankGoal } from './GoalSheet'
 import { fullDate } from './Journal'
 
 const FILTERS: [GoalFilter, string][] = [['open', '进行中'], ['life', '人生'], ['year', '年度'], ['month', '月度'], ['done', '已完成']]
 const shortDate = (s: string) => `${Number(s.slice(5, 7))}月${Number(s.slice(8))}日`
-const pct = (g: Goal) => Math.round(progressOf(g) * 100)
+const pct = (g: Goal, links: Links) => Math.round(progressOf(g, links) * 100)
 
 const tag = (text: string) => <span className="rounded-full bg-lav-soft px-2 py-0.5 text-[11px] text-lav-deep">{text}</span>
 
-function Bar({ g }: { g: Goal }) {
+function Bar({ g, links }: { g: Goal; links: Links }) {
   return (
     <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-lav-soft">
-      <span className={`block h-full rounded-full ${g.status === 'paused' ? 'bg-lav' : 'bg-lav-deep'}`} style={{ width: `${pct(g)}%` }} />
+      <span className={`block h-full rounded-full ${g.status === 'paused' ? 'bg-lav' : 'bg-lav-deep'}`} style={{ width: `${pct(g, links)}%` }} />
     </span>
   )
 }
@@ -32,15 +33,15 @@ function dueText(g: Goal, today: string) {
   return `截止 ${fullDate(due)}${d === 0 ? ' · 今天' : d > 0 && d <= 60 ? ` · 还有 ${d} 天` : d < 0 ? ' · 已过截止日' : ''}`
 }
 
-function GoalCard({ g, today, onOpen }: { g: Goal; today: string; onOpen: () => void }) {
+function GoalCard({ g, today, links, onOpen }: { g: Goal; today: string; links: Links; onOpen: () => void }) {
   const next = nextMilestone(g)
-  const sub = next ? `下一步：${next.text}` : progressText(g)
+  const sub = next ? `下一步：${next.text}` : progressText(g, links)
   return (
     <button className={card + ` mt-3 block w-full px-4 py-3.5 text-left ${g.status === 'paused' ? 'opacity-60' : ''}`} onClick={onOpen}>
       <span className="flex items-center gap-3">
         <span className="w-7 shrink-0 text-center text-xl">{g.emoji}</span>
         <span className="min-w-0 flex-1 truncate font-semibold">{g.title}</span>
-        <span className="shrink-0 text-sm text-lav-deep tabular-nums">{pct(g)}%</span>
+        <span className="shrink-0 text-sm text-lav-deep tabular-nums">{pct(g, links)}%</span>
       </span>
       <span className="mt-1.5 ml-10 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {tag(periodLabel(g))}
@@ -48,7 +49,7 @@ function GoalCard({ g, today, onOpen }: { g: Goal; today: string; onOpen: () => 
         {dueText(g, today)}
       </span>
       <span className="ml-10 block">
-        <Bar g={g} />
+        <Bar g={g} links={links} />
       </span>
       {sub && <span className="mt-2 ml-10 block truncate text-xs text-muted">{sub}</span>}
     </button>
@@ -56,8 +57,11 @@ function GoalCard({ g, today, onOpen }: { g: Goal; today: string; onOpen: () => 
 }
 
 // 详情：进度、里程碑、状态、记录；设定按「编辑」改
-function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdit: () => void; onClose: () => void }) {
+function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals: Goal[]; today: string; links: Links; onEdit: () => void; onClose: () => void }) {
   const p = g.progress
+  const [linking, setLinking] = useState<LinkBy | null>(null)
+  const x = linkedTo(g, links)
+  const byName = (by: LinkBy) => LINK_BY.find(([b]) => b === by)![1]
   const [manual, setManual] = useState(p.type === 'manual' ? p.pct : 0)
   const [current, setCurrent] = useState(p.type === 'number' ? String(p.current) : '')
   const [newMs, setNewMs] = useState('')
@@ -109,10 +113,19 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
       {g.note && <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap">{g.note}</p>}
 
       <div className="mt-4 flex items-baseline gap-2">
-        <span className="font-serif text-4xl tabular-nums">{pct(g)}%</span>
-        <span className="text-sm text-muted">{p.type === 'manual' ? '手动' : p.type === 'number' ? progressText(g) : `按里程碑 · ${progressText(g)}`}</span>
+        <span className="font-serif text-4xl tabular-nums">{pct(g, links)}%</span>
+        <span className="min-w-0 text-sm text-muted">
+          {p.type === 'manual' ? '手动' : p.type === 'number' ? progressText(g) : p.type === 'linked' ? `按${byName(p.by)} · ${progressText(g, links)}` : `按里程碑 · ${progressText(g)}`}
+        </span>
       </div>
-      <Bar g={g} />
+      <Bar g={g} links={links} />
+      {/* 完成东西不会自动把目标改成完成，进度满了才提一下 */}
+      {isOpen(g) && progressOf(g, links) >= 1 && (
+        <div className="mt-3 flex items-center gap-3 rounded-2xl bg-lav-soft px-4 py-2.5 text-sm text-lav-deep">
+          <span className="flex-1">进度满了，要标为完成吗？</span>
+          <button className="font-semibold" onClick={() => updateGoal(g, [{ path: ['status'], value: 'done' }], log('status', '完成 🎉', { status: 'done' }))}>标为完成</button>
+        </div>
+      )}
 
       {p.type === 'manual' && (
         <div className="mt-3 flex items-center gap-3">
@@ -146,6 +159,44 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
         <button className={chip(false)} disabled={!newMs.trim()} onClick={addMs}>加</button>
       </div>
 
+      <p className={label + ' mt-6'}>关联</p>
+      <ul className="mt-1 text-sm">
+        {x.tasks.map((t) => (
+          <li key={t.id} className="flex items-center gap-3 py-1.5">
+            <button aria-label={t.status === 'done' ? '标为没完成' : '完成'} onClick={() => (t.status === 'done' ? reopenTask(t) : completeTask(t))} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${t.status === 'done' ? 'bg-lav' : ''}`}>
+              {t.status === 'done' && '✓'}
+            </button>
+            <span className={`min-w-0 flex-1 break-words ${t.status === 'done' ? 'text-muted line-through' : ''}`}>{t.title}</span>
+            <button className="shrink-0 text-xs text-muted" onClick={() => updateTask(t.id, { goalId: null })}>解除</button>
+          </li>
+        ))}
+        {x.habits.map((h) => {
+          const r = habitRateFor(g, h, links)
+          return (
+            <li key={h.id} className="flex items-center gap-3 py-1.5">
+              <span className="w-6 shrink-0 text-center">{h.emoji}</span>
+              <span className="min-w-0 flex-1 break-words">{h.name}</span>
+              <span className="shrink-0 text-xs text-muted tabular-nums">{r === null ? '还没有记录' : `完成率 ${Math.round(r * 100)}%`}</span>
+              <button className="shrink-0 text-xs text-muted" onClick={() => updateHabit(h.id, { goalId: null })}>解除</button>
+            </li>
+          )
+        })}
+        {x.savings.map((s) => (
+          <li key={s.id} className="flex items-center gap-3 py-1.5">
+            <span className="w-6 shrink-0 text-center">{s.emoji}</span>
+            <span className="min-w-0 flex-1 break-words">{s.name}</span>
+            <span className="shrink-0 text-xs text-muted tabular-nums">{formatMoney(saved(s))} / {formatMoney(s.target)}</span>
+            <button className="shrink-0 text-xs text-muted" onClick={() => saveSavingGoal({ ...s, goalId: null }, s)}>解除</button>
+          </li>
+        ))}
+      </ul>
+      {!x.tasks.length && !x.habits.length && !x.savings.length && <p className="mt-1 text-sm text-muted">还没有关联任务、习惯或存钱目标</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {LINK_BY.map(([by, name]) => (
+          <button key={by} className={chip(false) + ' px-3! py-1! text-xs'} onClick={() => setLinking(by)}>＋ 关联{name}</button>
+        ))}
+      </div>
+
       <div className="mt-5 flex flex-wrap gap-2">
         {actionsFor(g.status).map(([text, status, note]) => (
           <button key={status} className={status === 'done' ? btn + ' px-4! py-1.5! text-sm' : 'rounded-full border border-line px-4 py-1.5 text-sm'} onClick={() => updateGoal(g, [{ path: ['status'], value: status }], log('status', note, { status }))}>
@@ -175,6 +226,47 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
         <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个目标？')) { deleteGoal(g.id); onClose() } }}>删除</button>
         <button className={btn + ' flex-1'} onClick={onEdit}>编辑</button>
       </div>
+      {linking && <LinkSheet g={g} by={linking} goals={goals} links={links} onClose={() => setLinking(null)} />}
+    </Sheet>
+  )
+}
+
+// 关联已有的任务（还没完成的）、习惯、存钱目标：点一下关联，再点一下解除；属于别的目标的会改成属于这个（一个只能属于一个目标）
+function LinkSheet({ g, by, goals, links, onClose }: { g: Goal; by: LinkBy; goals: Goal[]; links: Links; onClose: () => void }) {
+  const other = (id: string | null | undefined) => (id && id !== g.id ? goals.find((x) => x.id === id) : undefined)
+  const rows: { id: string; icon: string; name: string; goalId: string | null | undefined; toggle: (to: string | null) => void }[] =
+    by === 'tasks'
+      ? links.tasks.filter((t) => t.status === 'open' || t.goalId === g.id).map((t) => ({ id: t.id, icon: t.status === 'done' ? '✓' : '○', name: t.title, goalId: t.goalId, toggle: (to) => updateTask(t.id, { goalId: to }) }))
+      : by === 'habits'
+        ? links.habits.map((h) => ({ id: h.id, icon: h.emoji, name: h.name, goalId: h.goalId, toggle: (to) => updateHabit(h.id, { goalId: to }) }))
+        : links.savings.map((s) => ({ id: s.id, icon: s.emoji, name: s.name, goalId: s.goalId, toggle: (to) => saveSavingGoal({ ...s, goalId: to }, s) }))
+  const name = LINK_BY.find(([b]) => b === by)![1]
+  return (
+    <Sheet title={`关联${name}`} onClose={onClose}>
+      {by === 'tasks' && <p className="-mt-2 mb-3 text-xs text-muted">重复的事（例如每周跑步）建议做成习惯来关联。</p>}
+      {rows.length ? (
+        <ul className={card + ' divide-y divide-line px-4'}>
+          {rows.map((r) => {
+            const on = r.goalId === g.id
+            const elsewhere = other(r.goalId)
+            return (
+              <li key={r.id}>
+                <button className="flex w-full items-center gap-3 py-3 text-left text-sm" onClick={() => r.toggle(on ? null : g.id)}>
+                  <span className="w-6 shrink-0 text-center">{r.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words">{r.name}</span>
+                    {elsewhere && <span className="block text-xs text-muted">现在属于「{elsewhere.title}」，点了会改到这个目标</span>}
+                  </span>
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${on ? 'bg-lav' : ''}`}>{on && '✓'}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="mt-6 text-center text-sm text-muted">还没有可以关联的{name}</p>
+      )}
+      <button className={btn + ' mt-5 w-full'} onClick={onClose}>完成</button>
     </Sheet>
   )
 }
@@ -182,6 +274,11 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
 export default function Goals() {
   const goals = useGoals()
   const today = useToday()
+  const tasks = useTasks()
+  const habits = useHabits()
+  const logs = useHabitLogs()
+  const savings = useSavingGoals()
+  const links: Links = { tasks: tasks ?? [], habits: habits ?? [], logs: logs ?? {}, savings: savings ?? [], today }
   const [filter, setFilter] = useState<GoalFilter>('open')
   const [viewing, setViewing] = useState<string | null>(null)
   const [editing, setEditing] = useState<Goal | null>(null)
@@ -207,12 +304,12 @@ export default function Goals() {
       </nav>
 
       {list.length ? (
-        list.map((g) => <GoalCard key={g.id} g={g} today={today} onOpen={() => setViewing(g.id)} />)
+        list.map((g) => <GoalCard key={g.id} g={g} today={today} links={links} onOpen={() => setViewing(g.id)} />)
       ) : (
         <p className="mt-10 text-center font-serif text-xl text-muted">{filter === 'done' ? '完成的目标会放在这里' : '写下一个今年想做到的事'}</p>
       )}
 
-      {viewed && <GoalView key={viewed.id} g={viewed} today={today} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewed); setViewing(null) }} />}
+      {viewed && <GoalView key={viewed.id} g={viewed} goals={goals} today={today} links={links} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewed); setViewing(null) }} />}
       {editing && <GoalSheet key={editing.id || 'new'} goal={editing} today={today} onClose={() => setEditing(null)} />}
     </>
   )

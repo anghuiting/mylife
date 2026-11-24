@@ -5,6 +5,7 @@ import { graphemes } from '../lib/text'
 import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
 import { btn, chip, Field, input, label, Sheet } from '../ui'
+import { GoalChips, usePickableGoals } from './GoalPicker'
 
 // 按字（grapheme）拆开，组合 emoji（比如 🏋️）不会被拆坏
 const split = graphemes
@@ -22,15 +23,16 @@ const WEEKDAYS: [number, string][] = [[1, '一'], [2, '二'], [3, '三'], [4, '�
 
 type Form = Omit<HabitInput, 'schedule'>
 
-const BLANK: Form = { name: '', emoji: '🌱', category: null, kind: 'check', target: 1, unit: '' }
+const BLANK: Form = { name: '', emoji: '🌱', category: null, kind: 'check', target: 1, unit: '', goalId: null }
 
 
 export default function HabitSheet({ habit, cats, today, onClose }: { habit: Habit | null; cats: Category[]; today: string; onClose: () => void }) {
   const [f, setF] = useState<Form>(() => {
     if (!habit) return BLANK
     const { name, emoji, category, kind, target, unit } = habit
-    return { name, emoji, category, kind, target, unit }
+    return { name, emoji, category, kind, target, unit, goalId: habit.goalId ?? null }
   })
+  const goals = usePickableGoals(habit?.goalId)
   const [sched, setSched] = useState<Schedule['type']>(habit?.schedule.type ?? 'daily')
   const [days, setDays] = useState(habit?.schedule.type === 'days' ? habit.schedule.days : [1, 3, 5])
   const [times, setTimes] = useState(habit?.schedule.type === 'weekly' ? habit.schedule.times : 3)
@@ -112,6 +114,12 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
           <button className={chip(false)} onClick={newCategory}>＋</button>
         </div>
       </Field>
+
+      {goals.length > 0 && (
+        <Field name="目标">
+          <GoalChips goals={goals} value={f.goalId} onChange={(goalId) => set({ goalId })} />
+        </Field>
+      )}
 
       <Field name="记录方式">
         <div className="flex flex-wrap gap-2">

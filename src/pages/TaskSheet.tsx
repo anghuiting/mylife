@@ -4,6 +4,7 @@ import { changes } from '../lib/sync'
 import { addCategory, deleteTask, updateTask } from '../store'
 import type { Category, Repeat, Task } from '../types'
 import { btn, chip, input, Sheet } from '../ui'
+import { GoalChips, usePickableGoals } from './GoalPicker'
 
 const REPEATS: [Repeat, string][] = [['none', '不重复'], ['daily', '每天'], ['weekly', '每周'], ['monthly', '每月'], ['yearly', '每年']]
 
@@ -34,6 +35,7 @@ export function DatePick({ value, on, today, onPick }: { value: string | null; o
 
 export default function TaskSheet({ task, cats, today, onClose }: { task: Task; cats: Category[]; today: string; onClose: () => void }) {
   const [f, setF] = useState(task)
+  const goals = usePickableGoals(task.goalId)
   const set = (p: Partial<Task>) => setF({ ...f, ...p })
   const tomorrow = addDays(today, 1)
   const when = f.date === today ? 'today' : f.date === tomorrow ? 'tomorrow' : f.date ? 'pick' : f.someday ? 'someday' : 'inbox'
@@ -96,6 +98,11 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
           ))}
           <button className={chip(false)} onClick={newCategory}>＋ 新分类</button>
         </Field>
+        {goals.length > 0 && (
+          <Field name="目标">
+            <GoalChips goals={goals} value={f.goalId} onChange={(goalId) => set({ goalId })} />
+          </Field>
+        )}
         <Field name="重要">
           <button className={chip(f.important)} onClick={() => set({ important: !f.important })}>
             {f.important ? '★ 重要' : '☆ 普通'}

@@ -11,7 +11,7 @@ vi.mock('firebase/firestore', () => ({
   arrayUnion: vi.fn((...items: unknown[]) => ({ union: items })),
 }))
 
-const { addCategory, deleteHabit, DEFAULT_CATEGORIES, updateTask } = await import('./store')
+const { addCategory, completeTask, deleteHabit, DEFAULT_CATEGORIES, updateTask } = await import('./store')
 
 beforeEach(() => {
   globalThis.alert = vi.fn()
@@ -43,4 +43,9 @@ it('新增分类：还没有清单时连默认分类一起合并，已经有清�
   const mine = [{ name: '自己的', color: '#000' }]
   addCategory(mine, '旅行')
   expect(setDoc).toHaveBeenLastCalledWith({}, { categories: { union: [{ name: '旅行', color: expect.any(String) }] } }, { merge: true })
+})
+
+it('重复任务完成后，下一次也属于同一个目标', () => {
+  completeTask({ id: 't', title: '跑步', notes: '', date: '2026-11-24', someday: false, repeat: 'weekly', category: null, important: false, status: 'open', closedAt: null, goalId: 'g', createdAt: 1 })
+  expect(setDoc).toHaveBeenCalledWith({}, expect.objectContaining({ title: '跑步', goalId: 'g', status: 'open' }))
 })

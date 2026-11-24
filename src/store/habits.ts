@@ -16,7 +16,7 @@ const logsSrc = shared<Record<string, Logs>>((set, err) =>
 )
 export const useHabitLogs = () => useShared(logsSrc)
 
-export type HabitInput = Pick<Habit, 'name' | 'emoji' | 'category' | 'kind' | 'target' | 'unit' | 'schedule'>
+export type HabitInput = Pick<Habit, 'name' | 'emoji' | 'category' | 'kind' | 'target' | 'unit' | 'schedule' | 'goalId'>
 
 export function addHabit(p: HabitInput, today: string) {
   const ref = doc(habitsCol())

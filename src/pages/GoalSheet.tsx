@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { defaultPeriod, dueOutside, goalLog, LEVELS, progressOf, switchPeriod, validPeriod } from '../lib/goals'
+import { defaultPeriod, dueOutside, goalLog, LEVELS, LINK_BY, progressOf, switchPeriod, validPeriod } from '../lib/goals'
 import type { FieldWrite } from '../lib/sync'
 import { newId, saveGoal, updateGoal } from '../store'
-import type { Goal, GoalProgress } from '../types'
+import type { Goal, GoalProgress, LinkBy } from '../types'
 import { btn, chip, EmojiInput, Field, input, Sheet } from '../ui'
 import { DatePick } from './TaskSheet'
 
@@ -15,6 +15,7 @@ const KINDS: [GoalProgress['type'], string, string][] = [
   ['manual', '手动', '自己拉到几 %'],
   ['number', '数字', '例如体重 72 → 65 kg'],
   ['milestones', '里程碑', '完成几个算几成'],
+  ['linked', '关联', '按关联的任务、习惯或存钱目标自动算'],
 ]
 
 // 设定里的栏位（进度、状态、里程碑、记录在详情里改）
@@ -31,6 +32,7 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
   const [target, setTarget] = useState(p ? String(p.target) : '')
   const [unit, setUnit] = useState(p?.unit ?? '')
   const [kind, setKind] = useState(goal.progress.type)
+  const [by, setBy] = useState<LinkBy>(goal.progress.type === 'linked' ? goal.progress.by : 'tasks')
   const numOk = kind !== 'number' || (num(start) !== null && num(target) !== null && num(start) !== num(target))
   const periodOk = validPeriod(f.level, f.period)
   const ok = !!f.title.trim() && numOk && periodOk
@@ -39,9 +41,14 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
   function progressWrites(): FieldWrite[] {
     if (kind !== goal.progress.type || !goal.id) {
       const s = num(start)!
-      const next: GoalProgress = kind === 'number' ? { type: 'number', start: s, current: s, target: num(target)!, unit: unit.trim() } : kind === 'manual' ? { type: 'manual', pct: Math.round(progressOf(goal) * 100) } : { type: 'milestones' }
+      const next: GoalProgress =
+        kind === 'number' ? { type: 'number', start: s, current: s, target: num(target)!, unit: unit.trim() }
+        : kind === 'manual' ? { type: 'manual', pct: Math.round(progressOf(goal) * 100) }
+        : kind === 'linked' ? { type: 'linked', by }
+        : { type: 'milestones' }
       return [{ path: ['progress'], value: next }]
     }
+    if (goal.progress.type === 'linked') return by !== goal.progress.by ? [{ path: ['progress', 'by'], value: by }] : []
     if (!p) return []
     const changed: [string, unknown, unknown][] = [['start', num(start), p.start], ['target', num(target), p.target], ['unit', unit.trim(), p.unit]]
     return changed.filter(([, now, was]) => now !== was).map(([k, now]) => ({ path: ['progress', k], value: now }))
@@ -50,7 +57,8 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
   const edited = { ...f, title: f.title.trim(), note: f.note.trim() }
   const settingWrites = (): FieldWrite[] => SETTINGS.filter((k) => edited[k] !== goal[k]).map((k) => ({ path: [k], value: edited[k] }))
   const numEdited = !!p && (start !== String(p.start) || target !== String(p.target) || unit.trim() !== p.unit)
-  const dirty = goal.id ? settingWrites().length > 0 || kind !== goal.progress.type || numEdited : !!(f.title.trim() || f.note.trim())
+  const byEdited = goal.progress.type === 'linked' && by !== goal.progress.by
+  const dirty = goal.id ? settingWrites().length > 0 || kind !== goal.progress.type || numEdited || byEdited : !!(f.title.trim() || f.note.trim())
 
   function save() {
     if (!ok) return
@@ -121,6 +129,18 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
           </div>
         )}
         {kind === 'number' && !numOk && start && target && <p className="mt-1 text-xs text-muted">起点和目标要是不一样的数字</p>}
+        {kind === 'linked' && (
+          <>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {LINK_BY.map(([b, name]) => (
+                <button key={b} className={chip(by === b) + ' px-3! py-1! text-xs'} onClick={() => setBy(b)}>
+                  按{name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-muted">{LINK_BY.find(([b]) => b === by)![2]}。在目标详情里关联。</p>
+          </>
+        )}
       </Field>
 
       <Field name="描述">
