@@ -57,19 +57,19 @@ function ItemRow({ i, sub, onOpen, onTick }: { i: CalItem } & RowProps) {
   const small = sub(i)
   const open = () => onOpen(i)
   return (
-    <div className="flex items-stretch gap-3 border-t border-line first:border-t-0">
-      <button aria-hidden tabIndex={-1} className={`flex w-14 shrink-0 flex-col items-start py-2.5 text-left text-muted tabular-nums ${i.source === 'event' ? 'text-[13px] leading-5' : 'pt-3 text-[11px] leading-4 tracking-wider'}`} onClick={open}>
+    <div className="-mx-2 flex items-stretch gap-3 rounded-xl border-t border-line px-2 transition-colors first:border-t-0 hover:bg-ink/5 active:bg-ink/10">
+      <button aria-hidden tabIndex={-1} className={`plain flex w-14 shrink-0 flex-col items-start py-2.5 text-left text-muted tabular-nums ${i.source === 'event' ? 'text-[13px] leading-5' : 'pt-3 text-[11px] leading-4 tracking-wider'}`} onClick={open}>
         {i.source === 'event' ? itemTime(i) : SOURCE_NAME[i.source]}
         {i.from && i.to && <span className="block text-[11px]">{i.to}</span>}
       </button>
       {i.source === 'task' ? (
-        <button aria-label={i.done ? '标为没完成' : '完成'} className="flex w-6 shrink-0 justify-center pt-2.5" onClick={() => onTick(i)}>
+        <button aria-label={i.done ? '标为没完成' : '完成'} className="plain flex w-6 shrink-0 justify-center pt-2.5" onClick={() => onTick(i)}>
           <span className={`grid size-5 place-items-center rounded-full border-2 border-lav text-[10px] text-white ${i.done ? 'bg-lav' : ''}`}>{i.done && '✓'}</span>
         </button>
       ) : (
-        <button aria-hidden tabIndex={-1} className="flex w-6 shrink-0 justify-center py-2.5 text-lg leading-5" onClick={open}>{i.emoji}</button>
+        <button aria-hidden tabIndex={-1} className="plain flex w-6 shrink-0 justify-center py-2.5 text-lg leading-5" onClick={open}>{i.emoji}</button>
       )}
-      <button className="flex min-w-0 flex-1 flex-col items-start py-2.5 text-left leading-5" onClick={open}>
+      <button className="plain flex min-w-0 flex-1 flex-col items-start py-2.5 text-left leading-5" onClick={open}>
         <span className={`line-clamp-2 w-full break-words ${i.done ? 'text-muted line-through' : ''}`}>{i.title}</span>
         {small && <span className="mt-0.5 block text-xs text-muted">{small}</span>}
       </button>

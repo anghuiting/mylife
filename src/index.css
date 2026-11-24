@@ -23,3 +23,38 @@ body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
+
+/* 点得到的东西都要有反应：滑鼠移上去变深一点，按下去再深一点，有底色的按钮、卡片、chip 还会缩一点点。
+   放在 base 层：有底色的（bg-…）保留自己的颜色、整个调暗；没有底色的（列表里的一行、日历的格子）加一层淡淡的底色 */
+@layer base {
+  button:not(:disabled),
+  label:has(> input[type='date']) {
+    cursor: pointer;
+    transition: background-color 0.15s, filter 0.15s, transform 0.1s;
+  }
+  @media (hover: hover) {
+    button:not(:disabled):hover,
+    label:has(> input[type='date']):hover {
+      background-color: rgb(58 51 70 / 0.05);
+      filter: brightness(0.97);
+    }
+  }
+  button:not(:disabled):active,
+  label:has(> input[type='date']):active {
+    background-color: rgb(58 51 70 / 0.09);
+    filter: brightness(0.92);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button[class*='rounded-full']:not(:disabled):active,
+    button[class*='rounded-3xl']:not(:disabled):active,
+    label:has(> input[type='date']):active {
+      transform: scale(0.97);
+    }
+  }
+  /* 一行拆成几个按钮的（日历的一行）：由整行变色，里面的按钮不各自变色 */
+  button.plain:hover,
+  button.plain:active {
+    background-color: transparent;
+    filter: none;
+  }
+}
