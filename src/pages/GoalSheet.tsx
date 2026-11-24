@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from 'react'
-import { defaultPeriod, goalLog, LEVELS } from '../lib/goals'
-import { newId, saveGoal } from '../store'
+import { useState } from 'react'
+import { defaultPeriod, dueOutside, goalLog, LEVELS, progressOf, switchPeriod, validPeriod } from '../lib/goals'
+import type { FieldWrite } from '../lib/sync'
+import { newId, saveGoal, updateGoal } from '../store'
 import type { Goal, GoalProgress } from '../types'
-import { btn, chip, EmojiInput, input, label, Sheet } from '../ui'
+import { btn, chip, EmojiInput, Field, input, Sheet } from '../ui'
 import { DatePick } from './TaskSheet'
 
 export const blankGoal = (today: string): Goal => ({
   id: '', title: '', emoji: '🎯', note: '', level: 'year', period: defaultPeriod('year', today), due: null, status: 'doing',
-  progress: { type: 'manual', pct: 0 }, milestones: [], log: [], createdAt: 0, updatedAt: 0,
+  progress: { type: 'manual', pct: 0 }, milestones: {}, log: [], createdAt: 0, updatedAt: 0,
 })
 
 const KINDS: [GoalProgress['type'], string, string][] = [
@@ -16,18 +17,12 @@ const KINDS: [GoalProgress['type'], string, string][] = [
   ['milestones', '里程碑', '完成几个算几成'],
 ]
 
+// 设定里的栏位（进度、状态、里程碑、记录在详情里改）
+const SETTINGS = ['title', 'emoji', 'note', 'level', 'period', 'due'] as const
+
 const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : null)
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
-
-// 新目标 / 编辑目标的设定；进度、状态、里程碑在详情里改
+// 新目标 / 编辑目标的设定
 export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today: string; onClose: () => void }) {
   const [f, setF] = useState(goal)
   const set = (p: Partial<Goal>) => setF({ ...f, ...p })
@@ -37,30 +32,47 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
   const [unit, setUnit] = useState(p?.unit ?? '')
   const [kind, setKind] = useState(goal.progress.type)
   const numOk = kind !== 'number' || (num(start) !== null && num(target) !== null && num(start) !== num(target))
-  const periodOk = f.level === 'life' || (f.level === 'year' ? /^\d{4}$/ : /^\d{4}-\d{2}$/).test(f.period ?? '')
+  const periodOk = validPeriod(f.level, f.period)
   const ok = !!f.title.trim() && numOk && periodOk
 
-  function progress(): GoalProgress {
-    if (kind === 'number') {
+  // 进度：换了方式整份换（手动的从现在的进度开始）；数字方式没换，只写改过的起点、目标、单位（另一台设备更新的「现在」不会被盖掉）
+  function progressWrites(): FieldWrite[] {
+    if (kind !== goal.progress.type || !goal.id) {
       const s = num(start)!
-      // 改了起点但还没更新过：现在的值跟着起点
-      const current = p && p.current !== p.start ? p.current : s
-      return { type: 'number', start: s, current, target: num(target)!, unit: unit.trim() }
+      const next: GoalProgress = kind === 'number' ? { type: 'number', start: s, current: s, target: num(target)!, unit: unit.trim() } : kind === 'manual' ? { type: 'manual', pct: Math.round(progressOf(goal) * 100) } : { type: 'milestones' }
+      return [{ path: ['progress'], value: next }]
     }
-    if (kind === 'manual') return goal.progress.type === 'manual' ? goal.progress : { type: 'manual', pct: 0 }
-    return { type: 'milestones' }
+    if (!p) return []
+    const changed: [string, unknown, unknown][] = [['start', num(start), p.start], ['target', num(target), p.target], ['unit', unit.trim(), p.unit]]
+    return changed.filter(([, now, was]) => now !== was).map(([k, now]) => ({ path: ['progress', k], value: now }))
   }
+
+  const edited = { ...f, title: f.title.trim(), note: f.note.trim() }
+  const settingWrites = (): FieldWrite[] => SETTINGS.filter((k) => edited[k] !== goal[k]).map((k) => ({ path: [k], value: edited[k] }))
+  const numEdited = !!p && (start !== String(p.start) || target !== String(p.target) || unit.trim() !== p.unit)
+  const dirty = goal.id ? settingWrites().length > 0 || kind !== goal.progress.type || numEdited : !!(f.title.trim() || f.note.trim())
 
   function save() {
     if (!ok) return
-    const next: Goal = { ...f, title: f.title.trim(), note: f.note.trim(), progress: progress(), updatedAt: Date.now() }
-    if (goal.id) saveGoal(next, goal)
-    else saveGoal({ ...next, createdAt: Date.now(), log: [goalLog('status', today, newId(), { status: next.status, note: '开始' })] })
+    if (goal.id) {
+      const writes = [...settingWrites(), ...progressWrites()]
+      if (writes.length) updateGoal(goal, writes)
+    } else {
+      const now = Date.now()
+      const progress = progressWrites()[0].value as GoalProgress
+      saveGoal({ ...edited, progress, createdAt: now, updatedAt: now, log: [goalLog('status', today, newId(), { status: edited.status, note: '开始' })] })
+    }
+    onClose()
+  }
+
+  // 点面板外面、按 Esc、按返回键关掉时：改过就先问
+  function close() {
+    if (dirty && !confirm('还没保存，确定不要了吗？')) return
     onClose()
   }
 
   return (
-    <Sheet title={goal.id ? '编辑目标' : '新目标'} onClose={onClose}>
+    <Sheet title={goal.id ? '编辑目标' : '新目标'} onClose={close}>
       <div className="flex items-center gap-3">
         <EmojiInput value={f.emoji} onChange={(emoji) => set({ emoji })} />
         <input className={input} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="比如 跑完半程马拉松" />
@@ -69,18 +81,19 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
       <Field name="层级">
         <div className="flex flex-wrap gap-2">
           {LEVELS.map(([lv, name]) => (
-            <button key={lv} className={chip(f.level === lv)} onClick={() => f.level !== lv && set({ level: lv, period: defaultPeriod(lv, today) })}>
+            <button key={lv} className={chip(f.level === lv)} onClick={() => f.level !== lv && set({ level: lv, period: switchPeriod(lv, f.period, today) })}>
               {name}
             </button>
           ))}
         </div>
         {f.level === 'year' && (
           <div className="mt-2 flex items-center gap-2">
-            <input className={input + ' w-28!'} inputMode="numeric" value={f.period ?? ''} onChange={(e) => set({ period: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
+            <input className={input + ' w-28!'} inputMode="numeric" value={f.period ?? ''} placeholder={today.slice(0, 4)} onChange={(e) => set({ period: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
             <span className="text-sm text-muted">年</span>
           </div>
         )}
-        {f.level === 'month' && <input type="month" className={input + ' mt-2'} value={f.period ?? ''} onChange={(e) => set({ period: e.target.value || null })} />}
+        {f.level === 'month' && <input type="month" className={input + ' mt-2'} value={f.period ?? ''} placeholder={today.slice(0, 7)} onChange={(e) => set({ period: e.target.value || null })} />}
+        {!periodOk && <p className="mt-1 text-xs text-muted">{f.level === 'year' ? '年份写 4 位数字，例如 2027' : '选一个月份，例如 2026-12'}</p>}
       </Field>
 
       <Field name="截止日期">
@@ -88,6 +101,7 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
           <button className={chip(!f.due)} onClick={() => set({ due: null })}>{f.level === 'life' ? '不设' : f.level === 'year' ? '年底' : '月底'}</button>
           <DatePick value={f.due} on={!!f.due} today={today} onPick={(due) => set({ due })} />
         </div>
+        {dueOutside(f.level, f.period, f.due) && <p className="mt-1 text-xs text-muted">这个日期不在{f.level === 'year' ? '这一年' : '这个月'}里，可以再确认一下</p>}
       </Field>
 
       <Field name="进度怎么算">

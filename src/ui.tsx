@@ -17,6 +17,18 @@ export const label = 'text-xs tracking-[0.25em] text-muted'
 
 // 按 Esc 关面板；打中文时用 Esc 取消候选字不算
 export const closesOnKey = (e: { key: string; isComposing: boolean; keyCode: number }) => e.key === 'Escape' && !e.isComposing && e.keyCode !== 229
+// 按 Enter 送出；打中文时按 Enter 确认候选字不算（Safari 那次 isComposing 是 false，keyCode 是 229）
+export const submitsOnEnter = (e: { key: string; nativeEvent: { isComposing: boolean }; keyCode: number }) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229
+
+// 面板里的一栏：小标题 + 内容
+export function Field({ name, children }: { name?: string; children: ReactNode }) {
+  return (
+    <div className="mt-4">
+      {name && <p className={label + ' mb-2'}>{name}</p>}
+      {children}
+    </div>
+  )
+}
 
 // 手机返回键：打开面板、进入模块时加一层浏览器历史，按返回关掉最上面那层（见 lib/back）
 const backStack = createBackStack({

@@ -90,7 +90,8 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {MODULES.map((m) => (
-          <button key={m.id} className={card + ' flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80'} onClick={() => go(m.id)}>
+          // 目标占整行：七格排起来不会剩一格落单
+          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${m.id === 'goals' ? 'col-span-2' : ''}`} onClick={() => go(m.id)}>
             <span className="text-xl">{m.emoji}</span>
             <span className="mt-0.5 font-semibold">{m.name}</span>
             <span className="mt-auto pt-1 text-xs text-muted">{text[m.id]}</span>

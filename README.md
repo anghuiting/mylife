@@ -162,7 +162,7 @@ users/{uid}/goals/{id}                    每个目标一份
   title, emoji, note, level（life | year | month）, period（'2027' / '2026-12' / null）, due,
   status（todo | doing | paused | done | cancelled）,
   progress            { type: manual, pct } | { type: number, start, current, target, unit } | { type: milestones }
-  milestones          [{ id, text, done, doneAt }]
+  milestones          { [id]: { text, done, doneAt, order } }（一个一个写）
   log                 [{ id, date, kind（progress | status | milestone）, value, status, note }]（只加不改）
 
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）

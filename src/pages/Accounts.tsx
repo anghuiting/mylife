@@ -1,18 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { accountTotals, adjustBy, balances, formatMoney, parseMoney, parseSigned, setRepeatType } from '../lib/finance'
 import { deleteBill, newId, saveBill, saveFinanceSettings, saveTx, useBills } from '../store'
 import type { Account, Bill, FinanceSettings, Tx } from '../types'
-import { btn, card, chip, EmojiInput, input, label, Section, Sheet } from '../ui'
+import { btn, card, chip, EmojiInput, Field, input, label, Section, Sheet } from '../ui'
 import { blankTx, TxRow } from './TxSheet'
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
 
 // 金额输入框 +「欠款」开关：iPhone 的数字键盘没有负号
 function SignedInput({ text, negative, placeholder, onText, onNegative }: {

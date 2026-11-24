@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { deleteSopRuns, newId, saveWellnessSettings } from '../store'
 import type { Sop, SopFreq, WellnessSettings } from '../types'
-import { btn, chip, EmojiInput, input, label, Sheet } from '../ui'
+import { btn, chip, EmojiInput, Field, input, label, Sheet } from '../ui'
 
 const FREQS: [SopFreq['type'], string][] = [['daily', '每天'], ['days', '每周固定几天'], ['weekly', '每周一次'], ['monthly', '每月一次'], ['ondemand', '需要时']]
 const WEEKDAYS: [number, string][] = [[1, '一'], [2, '二'], [3, '三'], [4, '四'], [5, '五'], [6, '六'], [0, '日']]
@@ -12,14 +12,6 @@ export const freqText = (s: Sop) => {
   return FREQS.find(([t]) => t === f.type)![1]
 }
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
 
 // 新建 / 修改一个 SOP 清单
 export function SopSheet({ sop, settings, onClose }: { sop: Sop | null; settings: WellnessSettings; onClose: () => void }) {

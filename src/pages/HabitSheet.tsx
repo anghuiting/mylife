@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { firstEmoji, switchKind } from '../lib/habits'
 import { changes } from '../lib/sync'
 import { graphemes } from '../lib/text'
 import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
-import { btn, chip, input, label, Sheet } from '../ui'
+import { btn, chip, Field, input, label, Sheet } from '../ui'
 
 // 按字（grapheme）拆开，组合 emoji（比如 🏋️）不会被拆坏
 const split = graphemes
@@ -24,14 +24,6 @@ type Form = Omit<HabitInput, 'schedule'>
 
 const BLANK: Form = { name: '', emoji: '🌱', category: null, kind: 'check', target: 1, unit: '' }
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
 
 export default function HabitSheet({ habit, cats, today, onClose }: { habit: Habit | null; cats: Category[]; today: string; onClose: () => void }) {
   const [f, setF] = useState<Form>(() => {

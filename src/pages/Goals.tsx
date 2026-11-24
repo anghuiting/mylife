@@ -1,13 +1,14 @@
-import { useState } from 'react'
-import { fromISO } from '../lib/dates'
-import { actionsFor, daysLeft, dueOf, filterGoals, goalLog, nextMilestone, periodLabel, progressOf, progressText, STATUS_LOG, type GoalFilter } from '../lib/goals'
+import { useEffect, useState } from 'react'
+import { daysBetween } from '../lib/dates'
+import { actionsFor, dueOf, filterGoals, goalLog, logNewestFirst, milestoneList, nextMilestone, periodLabel, progressOf, progressText, type GoalFilter } from '../lib/goals'
+import { DELETE } from '../lib/sync'
 import { deleteGoal, newId, updateGoal, useGoals } from '../store'
 import type { Goal } from '../types'
-import { btn, card, chip, input, label, Sheet, useToday } from '../ui'
+import { btn, card, chip, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
 import GoalSheet, { blankGoal } from './GoalSheet'
+import { fullDate } from './Journal'
 
 const FILTERS: [GoalFilter, string][] = [['open', '进行中'], ['life', '人生'], ['year', '年度'], ['month', '月度'], ['done', '已完成']]
-const fullDate = (s: string) => `${fromISO(s).getFullYear()}年${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
 const shortDate = (s: string) => `${Number(s.slice(5, 7))}月${Number(s.slice(8))}日`
 const pct = (g: Goal) => Math.round(progressOf(g) * 100)
 
@@ -27,7 +28,7 @@ function dueText(g: Goal, today: string) {
   if (g.status === 'cancelled') return '已取消'
   const due = dueOf(g)
   if (!due) return '没有截止日'
-  const d = daysLeft(due, today)
+  const d = daysBetween(today, due)
   return `截止 ${fullDate(due)}${d === 0 ? ' · 今天' : d > 0 && d <= 60 ? ` · 还有 ${d} 天` : d < 0 ? ' · 已过截止日' : ''}`
 }
 
@@ -60,29 +61,40 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
   const [manual, setManual] = useState(p.type === 'manual' ? p.pct : 0)
   const [current, setCurrent] = useState(p.type === 'number' ? String(p.current) : '')
   const [newMs, setNewMs] = useState('')
+  const [allLog, setAllLog] = useState(false)
+  // 另一台设备改了进度：滑杆和数字跟着更新（只看进度的值，打勾里程碑不会打断正在拉的滑杆）
+  const livePct = p.type === 'manual' ? p.pct : null
+  const liveCurrent = p.type === 'number' ? p.current : null
+  useEffect(() => {
+    if (livePct !== null) setManual(livePct)
+  }, [livePct])
+  useEffect(() => {
+    if (liveCurrent !== null) setCurrent(String(liveCurrent))
+  }, [liveCurrent])
+  const ms = milestoneList(g)
   const log = (kind: Parameters<typeof goalLog>[0], note: string, extra: { value?: number; status?: Goal['status'] } = {}) => goalLog(kind, today, newId(), { ...extra, note })
   const curNum = current.trim() !== '' && Number.isFinite(Number(current)) ? Number(current) : null
 
   function saveManual() {
     if (p.type !== 'manual' || manual === p.pct) return
-    updateGoal(g, { progress: { ...p, pct: manual } }, log('progress', `进度 ${manual}%`, { value: manual }))
+    updateGoal(g, [{ path: ['progress', 'pct'], value: manual }], log('progress', `进度 ${manual}%`, { value: manual }))
   }
   function saveNumber() {
     if (p.type !== 'number' || curNum === null || curNum === p.current) return
-    updateGoal(g, { progress: { ...p, current: curNum } }, log('progress', `更新到 ${curNum}${p.unit ? ' ' + p.unit : ''}`, { value: curNum }))
+    updateGoal(g, [{ path: ['progress', 'current'], value: curNum }], log('progress', `更新到 ${curNum}${p.unit ? ' ' + p.unit : ''}`, { value: curNum }))
   }
+  // 里程碑一个一个写（按 id），两台设备同时打勾不同的都会留下
   function toggle(id: string) {
-    const m = g.milestones.find((x) => x.id === id)!
-    const milestones = g.milestones.map((x) => (x.id === id ? { ...x, done: !x.done, doneAt: x.done ? null : today } : x))
-    updateGoal(g, { milestones }, m.done ? undefined : log('milestone', `完成里程碑「${m.text}」`))
+    const m = g.milestones[id]
+    updateGoal(g, [{ path: ['milestones', id], value: { ...m, done: !m.done, doneAt: m.done ? null : today } }], m.done ? undefined : log('milestone', `完成里程碑「${m.text}」`))
   }
   function addMs() {
     if (!newMs.trim()) return
-    updateGoal(g, { milestones: [...g.milestones, { id: newId(), text: newMs.trim(), done: false, doneAt: null }] })
+    updateGoal(g, [{ path: ['milestones', newId()], value: { text: newMs.trim(), done: false, doneAt: null, order: Date.now() } }])
     setNewMs('')
   }
   function removeMs(id: string) {
-    if (confirm('删除这个里程碑？')) updateGoal(g, { milestones: g.milestones.filter((x) => x.id !== id) })
+    if (confirm('删除这个里程碑？')) updateGoal(g, [{ path: ['milestones', id], value: DELETE }])
   }
 
   return (
@@ -91,10 +103,10 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
         {tag(periodLabel(g))}
         {dueText(g, today)}
       </p>
-      <h2 className="mt-2 font-serif text-3xl">
+      <h2 className="mt-2 font-serif text-3xl break-words">
         {g.emoji} {g.title}
       </h2>
-      {g.note && <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{g.note}</p>}
+      {g.note && <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap">{g.note}</p>}
 
       <div className="mt-4 flex items-baseline gap-2">
         <span className="font-serif text-4xl tabular-nums">{pct(g)}%</span>
@@ -118,25 +130,25 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
 
       <p className={label + ' mt-6'}>里程碑</p>
       <ul className="mt-1">
-        {g.milestones.map((m) => (
+        {ms.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-1.5 text-sm">
             <button aria-label={m.done ? '标为没完成' : '完成'} onClick={() => toggle(m.id)} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${m.done ? 'bg-lav' : ''}`}>
               {m.done && '✓'}
             </button>
-            <span className={`min-w-0 flex-1 ${m.done ? 'text-muted line-through' : ''}`}>{m.text}</span>
+            <span className={`min-w-0 flex-1 break-words ${m.done ? 'text-muted line-through' : ''}`}>{m.text}</span>
             {m.doneAt && <span className="shrink-0 text-xs text-muted">{shortDate(m.doneAt)}</span>}
             <button aria-label="删除里程碑" className="shrink-0 px-1 text-muted" onClick={() => removeMs(m.id)}>×</button>
           </li>
         ))}
       </ul>
       <div className="mt-1 flex gap-2">
-        <input className={input} value={newMs} onChange={(e) => setNewMs(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && addMs()} placeholder="加一个里程碑" />
+        <input className={input} value={newMs} onChange={(e) => setNewMs(e.target.value)} onKeyDown={(e) => submitsOnEnter(e) && addMs()} placeholder="加一个里程碑" />
         <button className={chip(false)} disabled={!newMs.trim()} onClick={addMs}>加</button>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        {actionsFor(g.status).map(([text, status]) => (
-          <button key={status} className={status === 'done' ? btn + ' px-4! py-1.5! text-sm' : 'rounded-full border border-line px-4 py-1.5 text-sm'} onClick={() => updateGoal(g, { status }, log('status', STATUS_LOG[status], { status }))}>
+        {actionsFor(g.status).map(([text, status, note]) => (
+          <button key={status} className={status === 'done' ? btn + ' px-4! py-1.5! text-sm' : 'rounded-full border border-line px-4 py-1.5 text-sm'} onClick={() => updateGoal(g, [{ path: ['status'], value: status }], log('status', note, { status }))}>
             {text}
           </button>
         ))}
@@ -146,13 +158,16 @@ function GoalView({ g, today, onEdit, onClose }: { g: Goal; today: string; onEdi
         <>
           <p className={label + ' mt-6'}>记录</p>
           <ul className="mt-2 space-y-1.5 text-sm">
-            {[...g.log].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20).map((l) => (
+            {logNewestFirst(g).slice(0, allLog ? undefined : 20).map((l) => (
               <li key={l.id} className="flex gap-3">
                 <span className="w-16 shrink-0 text-muted tabular-nums">{shortDate(l.date)}</span>
-                <span>{l.note}</span>
+                <span className="min-w-0 break-words">{l.note}</span>
               </li>
             ))}
           </ul>
+          {!allLog && g.log.length > 20 && (
+            <button className="mt-2 text-sm text-muted" onClick={() => setAllLog(true)}>显示全部 {g.log.length} 条</button>
+          )}
         </>
       )}
 
@@ -187,7 +202,7 @@ export default function Goals() {
 
       <nav className="mt-5 flex gap-2 overflow-x-auto py-2">
         {FILTERS.map(([f, name]) => (
-          <button key={f} className={chip(filter === f)} onClick={() => setFilter(f)}>{name}</button>
+          <button key={f} className={chip(filter === f) + ' px-3!'} onClick={() => setFilter(f)}>{name}</button>
         ))}
       </nav>
 

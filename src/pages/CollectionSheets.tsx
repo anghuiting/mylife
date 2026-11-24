@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { parseNumberField, parseOptions, remapItem } from '../lib/collections'
 import { parseMoney } from '../lib/finance'
 import { tagSuggestions, withPendingTag } from '../lib/journal'
@@ -8,19 +8,11 @@ import { deleteFolderItems, deletePhotos, newId, saveCollections, saveItem, save
 
 export type ItemPatch = Pick<Item, 'title' | 'status' | 'values' | 'photos' | 'link' | 'tags' | 'note'>
 import type { CField, CollectionsSettings, FieldType, Folder, Item } from '../types'
-import { btn, chip, EmojiInput, input, label, Sheet } from '../ui'
+import { btn, chip, EmojiInput, Field, input, label, Sheet } from '../ui'
 import { Thumb } from './Photos'
 
 const MAX_PHOTOS = 4
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
 
 export const blankItem = (f: Folder): Item => ({
   id: '', folderId: f.id, title: '', status: f.statuses[0] ?? null, values: {}, photos: [], link: '', tags: [], note: '', rating: null, review: '', notes: [],

@@ -1,5 +1,5 @@
 import type { Account, Bill, Budget, Currency, FinanceSettings, SavingGoal, Tx } from '../types'
-import { addDays, daysInMonth, fromISO, shiftMonth } from './dates'
+import { addDays, daysBetween, daysInMonth, shiftMonth } from './dates'
 import { graphemes } from './text'
 
 // 规则见 docs/2026-11-23-finance-design.md；金额都是「分」的整数
@@ -172,7 +172,6 @@ export function nextDue(bill: Bill, onOrAfter: string) {
   return d >= onOrAfter ? d : onDay(`${y + 1}-${pad(r.month)}`, r.day)
 }
 
-const daysBetween = (from: string, to: string) => Math.round((fromISO(to).getTime() - fromISO(from).getTime()) / 864e5)
 
 // 即将要付：到期日在 3 天前到 7 天后；到期日前后 10 天内记过这个固定支出就不再显示
 export function upcomingBills(bills: Bill[], txs: Tx[], today: string) {

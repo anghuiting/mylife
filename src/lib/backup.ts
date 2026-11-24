@@ -10,7 +10,7 @@ type Doc = Record<string, unknown>
 export type Rec = Doc & { id: string }
 
 // 每条一份
-const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items'] as const
+const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items', 'goals'] as const
 // 每月 / 每年一份，里面一条条记录：集合 → 记录所在的栏位
 const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs' } as const
 // 改日期会换到别的月份的记录（key 是记录 id）；其他的 key 是日期，不会换文档
@@ -146,7 +146,7 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
 export type PreviewRow = { label: string; total: number; existing: number }
 
 const ROWS: [string, ListKey][] = [
-  ['任务', 'tasks'], ['习惯', 'habits'], ['习惯打卡', 'habitLogs'], ['记账流水', 'finance'], ['固定支出', 'bills'], ['存钱目标', 'savings'],
+  ['目标', 'goals'], ['任务', 'tasks'], ['习惯', 'habits'], ['习惯打卡', 'habitLogs'], ['记账流水', 'finance'], ['固定支出', 'bills'], ['存钱目标', 'savings'],
   ['日记', 'journal'], ['身心健康', 'wellness'], ['SOP 记录', 'sopRuns'], ['收藏', 'items'],
 ]
 

@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { addDays } from '../lib/dates'
 import { entryChanged, hasContent, tagSuggestions, TYPES, withPendingTag } from '../lib/journal'
 import { compressImage } from '../lib/photo'
 import { deletePhotos, newId, saveEntry, savePhoto } from '../store'
 import type { Entry, JournalType } from '../types'
-import { btn, chip, input, label, Sheet } from '../ui'
+import { btn, chip, Field, input, label, Sheet } from '../ui'
 import { Thumb } from './Photos'
 import { DatePick } from './TaskSheet'
 
@@ -16,14 +16,6 @@ export function blankEntry(today: string): Entry {
   return { id: '', type: 'diary', date: today, mood: null, title: '', body: '', items: ['', '', ''], photos: [], tags: [], place: '', createdAt: 0, updatedAt: 0 }
 }
 
-function Field({ name, children }: { name?: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      {name && <p className={label + ' mb-2'}>{name}</p>}
-      {children}
-    </div>
-  )
-}
 
 // 写日记 / 改日记；取消时什么都不写，新加的照片也不会存
 export default function EntrySheet({ entry, entries, today, onClose }: { entry: Entry; entries: Entry[]; today: string; onClose: () => void }) {

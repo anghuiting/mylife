@@ -1,22 +1,14 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { dateLabel, fromISO } from '../lib/dates'
 import { canRemoveMove, formatMoney, savingProgress, parseMoney, saved } from '../lib/finance'
 import { deleteSavingGoal, saveSavingGoal, useSavingGoals } from '../store'
 import type { SavingGoal } from '../types'
-import { btn, card, chip, EmojiInput, input, label, Section, Sheet } from '../ui'
+import { btn, card, chip, EmojiInput, Field, input, label, Section, Sheet } from '../ui'
 import { DatePick } from './TaskSheet'
 
 const fullDate = (s: string) => `${fromISO(s).getFullYear()}年${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
 const pct = (g: SavingGoal) => (g.target ? Math.round((saved(g) / g.target) * 100) : 0)
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
 
 function Bar({ g }: { g: SavingGoal }) {
   return (

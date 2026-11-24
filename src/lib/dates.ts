@@ -63,6 +63,9 @@ export const dow = (s: string) => fromISO(s).getDay()
 export const mondayOf = (s: string) => addDays(s, -((dow(s) + 6) % 7))
 
 // 月份 'YYYY-MM'
+// 两个日期差几天（to 比 from 晚是正数）
+export const daysBetween = (from: string, to: string) => Math.round((fromISO(to).getTime() - fromISO(from).getTime()) / 864e5)
+
 export const daysInMonth = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
 
 export const shiftMonth = (month: string, n: number) => addMonths(month + '-01', n).slice(0, 7)

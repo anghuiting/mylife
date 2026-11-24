@@ -118,6 +118,14 @@ export function saveInMonth<T extends { id: string; date: string }>(c: () => Col
   return id
 }
 
+// 只写给到的栏位路径（例如 ['milestones', id]、['progress', 'pct']），其他栏位不动
+export function writeFields(ref: DocumentReference, writes: FieldWrite[]) {
+  track(() => {
+    const { data, mergeFields } = toSet(writes)
+    return setDoc(ref, data, { mergeFields })
+  })
+}
+
 // 每月一份的删除：留记号，内容先留着（回收站）
 export function deleteInMonth(c: () => CollectionReference, item: { id: string; date: string }) {
   const { data, mergeFields } = toSet([{ path: ['deleted', item.id], value: Date.now() }])

@@ -203,7 +203,8 @@ export type GoalProgress =
   | { type: 'manual'; pct: number } // 0–100
   | { type: 'number'; start: number; current: number; target: number; unit: string } // 可以往下减（体重、负债）
   | { type: 'milestones' } // 完成几个里程碑算几成
-export type Milestone = { id: string; text: string; done: boolean; doneAt: string | null }
+// 里程碑按 id 存，每个单独写：两台设备同时打勾不同的里程碑，两边都会留下；order 决定顺序
+export type Milestone = { text: string; done: boolean; doneAt: string | null; order: number }
 // 进度记录：写下当时的文字，以后改目标的设定也不会变
 export type GoalLog = { id: string; date: string; kind: 'progress' | 'status' | 'milestone'; value: number | null; status: GoalStatus | null; note: string }
 
@@ -217,7 +218,7 @@ export type Goal = {
   due: string | null // 'YYYY-MM-DD'；没填时年度 / 月度用那一年 / 那个月的最后一天
   status: GoalStatus
   progress: GoalProgress
-  milestones: Milestone[]
+  milestones: Record<string, Milestone>
   log: GoalLog[]
   createdAt: number
   updatedAt: number

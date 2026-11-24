@@ -1,24 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { addDays } from '../lib/dates'
 import { convert, formatMoney, nextLastRates, parseMoney, rateFor } from '../lib/finance'
 import { firstEmoji } from '../lib/habits'
 import { deleteTx, saveFinanceSettings, saveTx } from '../store'
 import type { Account, Currency, FinanceSettings, Tx, TxType } from '../types'
-import { btn, chip, input, label, Sheet } from '../ui'
+import { btn, chip, Field, input, Sheet } from '../ui'
 import { DatePick } from './TaskSheet'
 
 const TYPES: [TxType, string][] = [['expense', '支出'], ['income', '收入'], ['transfer', '转账'], ['refund', '退款']]
 const CURRENCIES: [Currency, string][] = [['MYR', 'RM 马币'], ['SGD', 'SGD 新币'], ['CNY', 'CNY 人民币'], ['THB', 'THB 泰铢']]
 const SYMBOL: Record<Currency, string> = { MYR: 'RM', SGD: 'S$', CNY: '¥', THB: '฿' }
 
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="mt-4">
-      <p className={label + ' mb-2'}>{name}</p>
-      {children}
-    </div>
-  )
-}
 
 // 日常账户排前面；归档的不显示（除非这一笔本来就用它）
 export function pickableAccounts(accounts: Account[], keep: (string | null)[] = []) {

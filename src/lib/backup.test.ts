@@ -32,7 +32,7 @@ function apply(store: Map<string, Doc>, writes: Write[]) {
 
 const empty = (): Backup => ({
   app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: '2026-11-24T00:00:00.000Z',
-  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [],
+  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [],
   settings: null, financeSettings: null, wellnessSettings: null, collectionsSettings: null,
 })
 
@@ -46,6 +46,7 @@ const sample = (): Backup => ({
   wellness: [{ id: '2026-11', month: '2026-11', days: { '2026-11-01': { mood: 2 } } }],
   sopRuns: [{ id: 's1_2026', sopId: 's1', year: 2026, runs: { '2026-11-01': { done: [], complete: true, at: 1 } } }],
   items: [{ id: 'i1', title: '书' }],
+  goals: [{ id: 'g1', title: '跑完半马' }],
   settings: { categories: [{ name: '个人', color: '#a99bd0' }] },
   financeSettings: { accounts: [{ id: 'cash', name: '现金' }], budget: { total: 100 } },
 })
@@ -132,6 +133,7 @@ describe('restoreWrites', () => {
   it('恢复到空的资料库 = 备份', () => {
     const s = asStore(sample())
     expect(s.get('tasks/t1')).toEqual({ title: '交报告' })
+    expect(s.get('goals/g1')).toEqual({ title: '跑完半马' })
     expect(s.get('finance/2026-11')).toEqual({ month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } } })
     expect(s.get('habitLogs/h1_2026')).toEqual({ habitId: 'h1', year: 2026, days: { '2026-11-01': { v: 3 } } })
     expect(s.get('meta/settings')).toEqual({ categories: [{ name: '个人', color: '#a99bd0' }] })
