@@ -24,10 +24,12 @@ export function suggestedKcal(s: Pick<DietSettings, 'sex' | 'birthYear' | 'heigh
 export const dailyTarget = (s: DietSettings, weight: number, year: number) => s.kcal ?? suggestedKcal(s, weight, year)
 
 // 运动消耗：MET × 体重 × 小时；种类按名称里的字找（具体的在前），找不到用 4
+// 「走」排在「跑」前面：「跑步机走路」算走路
 const METS: [string, number][] = [
-  ['跳绳', 11], ['慢跑', 7], ['快走', 4.3], ['跑', 9.8], ['走', 3.5], ['骑', 7.5], ['单车', 7.5], ['脚车', 7.5], ['游泳', 8], ['瑜伽', 2.5],
-  ['普拉提', 3], ['重训', 5], ['健身', 5], ['力量', 5], ['舞', 5], ['羽毛球', 5.5], ['篮球', 6.5], ['足球', 7], ['网球', 7.3], ['球', 6],
-  ['爬山', 6.5], ['登山', 6.5], ['hiit', 8], ['拉伸', 2.3], ['伸展', 2.3],
+  ['跳绳', 11], ['慢跑', 7], ['快走', 4.3], ['徒步', 6], ['散步', 3.5], ['步行', 3.5], ['走', 3.5], ['跑', 9.8], ['骑', 7.5], ['单车', 7.5], ['脚车', 7.5],
+  ['游泳', 8], ['瑜伽', 2.5], ['普拉提', 3], ['重训', 5], ['健身', 5], ['力量', 5], ['舞', 5], ['羽毛球', 5.5], ['乒乓', 4], ['篮球', 6.5],
+  ['足球', 7], ['网球', 7.3], ['球', 6], ['爬山', 6.5], ['登山', 6.5], ['hiit', 8], ['拉伸', 2.3], ['伸展', 2.3],
+  ['walk', 3.5], ['jog', 7], ['run', 9.8], ['cycl', 7.5], ['bike', 7.5], ['swim', 8], ['yoga', 2.5], ['gym', 5], ['badminton', 5.5], ['danc', 5],
 ]
 export const met = (kind: string) => METS.find(([w]) => kind.toLowerCase().includes(w))?.[1] ?? 4
 export const burned = (exercise: Exercise[], weight: number) => Math.round(exercise.reduce((s, x) => s + (met(x.kind) * weight * x.minutes) / 60, 0))
@@ -39,9 +41,9 @@ export function latestWeight(days: Record<string, WellDay>, date: string): numbe
   return best?.[1] ?? null
 }
 
-export type DaySummary = { eaten: number; bySlot: Map<MealSlot, FoodEntry[]>; burned: number; target: number | null; left: number | null }
+export type DaySummary = { eaten: number; bySlot: Map<MealSlot, FoodEntry[]>; burned: number | null; target: number | null; left: number | null }
 
-// 一天的数字：吃了、按餐别分、运动消耗、目标、还可以吃（负的是多吃了）
+// 一天的数字：吃了、按餐别分、运动消耗（不知道体重是 null）、目标、还可以吃（负的是多吃了）
 export function daySummary(foods: FoodEntry[], days: Record<string, WellDay>, s: DietSettings | null | undefined, date: string): DaySummary {
   const today = foods.filter((f) => f.date === date).sort((a, b) => a.createdAt - b.createdAt)
   const bySlot = new Map<MealSlot, FoodEntry[]>()
@@ -51,9 +53,9 @@ export function daySummary(foods: FoodEntry[], days: Record<string, WellDay>, s:
   }
   const eaten = today.reduce((x, f) => x + f.kcal, 0)
   const weight = latestWeight(days, date) ?? s?.startWeight ?? null
-  const used = weight !== null ? burned(days[date]?.exercise ?? [], weight) : 0
+  const used = weight !== null ? burned(days[date]?.exercise ?? [], weight) : null
   const target = s && weight !== null ? dailyTarget(s, weight, Number(date.slice(0, 4))) : null
-  const left = target === null ? null : target + (s!.addExercise ? used : 0) - eaten
+  const left = target === null ? null : target + (s!.addExercise ? (used ?? 0) : 0) - eaten
   return { eaten, bySlot, burned: used, target, left }
 }
 
@@ -110,7 +112,8 @@ export function searchPicks(all: FoodPick[], q: string) {
   return t ? all.filter((p) => p.name.toLowerCase().includes(t)) : all
 }
 
-// 那天的餐单里可以直接加的：有食谱、填了卡路里、没跳过、还没加过；份数 = 几人份 ÷ 食谱原本几人份
+// 那天的餐单里可以直接加的：有食谱、填了卡路里、没跳过、还没加过。
+// 食谱的卡路里是「每份」，记的是自己吃的一份（餐单的几人份是煮多少，不是自己吃多少）
 export function mealHints(meals: Meal[], recipes: Recipe[], foods: FoodEntry[], date: string) {
   const byId = new Map(recipes.map((r) => [r.id, r]))
   const added = new Set(foods.filter((f) => f.date === date && f.ref?.startsWith('meal:')).map((f) => f.ref!.slice(5)))
@@ -119,8 +122,7 @@ export function mealHints(meals: Meal[], recipes: Recipe[], foods: FoodEntry[], 
     .flatMap((meal) => {
       const recipe = meal.recipeId ? byId.get(meal.recipeId) : undefined
       if (!recipe || recipe.kcal === null) return []
-      const qty = meal.servings / Math.max(recipe.servings, 1)
-      return [{ meal, recipe, qty, kcal: Math.round(recipe.kcal * qty) }]
+      return [{ meal, recipe, qty: 1, kcal: recipe.kcal }]
     })
 }
 

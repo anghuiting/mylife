@@ -17,6 +17,7 @@ describe('targets', () => {
   })
   it('met and burned', () => {
     expect([met('跑步'), met('慢跑'), met('快走'), met('走路'), met('羽毛球'), met('HIIT'), met('其他')]).toEqual([9.8, 7, 4.3, 3.5, 5.5, 8, 4])
+    expect([met('跑步机走路'), met('散步'), met('徒步'), met('乒乓球'), met('Jogging'), met('gym')]).toEqual([3.5, 3.5, 6, 4, 7, 5])
     expect(burned([{ id: 'a', kind: '跑步', minutes: 30, note: '' }, { id: 'b', kind: '快走', minutes: 30, note: '' }], 60)).toBe(423)
   })
   it('latestWeight: on or before the day', () => {
@@ -41,6 +42,7 @@ describe('daySummary', () => {
     expect(daySummary(foods, days, s({ addExercise: false }), '2026-11-24').left).toBe(1230 - 940)
     expect(daySummary(foods, days, s({ kcal: 1500 }), '2026-11-24').target).toBe(1500)
     expect(daySummary(foods, days, null, '2026-11-24')).toMatchObject({ eaten: 940, target: null, left: null })
+    expect(daySummary(foods, {}, null, '2026-11-24').burned).toBeNull() // 不知道体重
   })
   it('dietToday', () => {
     expect(dietToday(foods, days, s(), '2026-11-24')).toBe('吃了 940 / 1,230 千卡')
@@ -82,7 +84,7 @@ describe('picking food', () => {
       [food({ ref: 'meal:m4' })],
       '2026-11-24',
     )
-    expect(h.map((x) => [x.meal.id, x.qty, x.kcal])).toEqual([['m1', 2, 700]])
+    expect(h.map((x) => [x.meal.id, x.qty, x.kcal])).toEqual([['m1', 1, 350]]) // 每份 350，自己吃一份
   })
   it('defaultSlot', () => {
     expect(['08:00', '12:00', '18:00', '22:00'].map((t) => defaultSlot('2026-11-24', '2026-11-24', t))).toEqual(['breakfast', 'lunch', 'dinner', 'snack'])
