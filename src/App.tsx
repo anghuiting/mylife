@@ -9,6 +9,7 @@ import Journal from './pages/Journal'
 import Login from './pages/Login'
 import Tasks from './pages/Tasks'
 import Wellness from './pages/Wellness'
+import { useNewerData } from './store'
 import { ErrorBoundary } from './ui'
 
 type Page = 'home' | Module
@@ -73,6 +74,12 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
   )
 }
 
+// 资料是新版 App 存的（这台设备还开着旧版）：提示重新打开，免得旧版把新栏位弄丢
+function NewerData() {
+  const newer = useNewerData()
+  return newer ? <p className="mt-4 rounded-2xl bg-lav-soft px-4 py-3 text-sm text-lav-deep">资料是新版 App 存的，这个版本可能显示不全。请关掉 App 再打开，更新到新版。</p> : null
+}
+
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [page, setPage] = useState<Page>('home') // 打开 App 先看到首页
@@ -88,6 +95,7 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-28">
+      <NewerData />
       {/* 首页出错时也能直接进各个模块，不会整个 App 进不去 */}
       <ErrorBoundary
         key={page}

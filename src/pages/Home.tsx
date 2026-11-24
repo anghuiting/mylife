@@ -11,6 +11,7 @@ import { safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useCollections, useEntries, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useToday } from '../ui'
+import RestoreSheet from './RestoreSheet'
 
 export type Module = 'tasks' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
 
@@ -40,6 +41,7 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
   const collections = useCollections()
   const items = useItems()
   const [exporting, setExporting] = useState(false)
+  const [restoring, setRestoring] = useState(false)
 
 
   // 每一格各自算，某一格的数据坏了只显示「—」，不会让整个首页出错
@@ -93,10 +95,12 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
         <button className="block text-lav-deep disabled:opacity-50" disabled={exporting} onClick={() => { setExporting(true); exportJournalPhotos().finally(() => setExporting(false)) }}>
           {exporting ? '导出中…' : '导出照片（日记和收藏，单独一个文件）'}
         </button>
+        <button className="block text-lav-deep" onClick={() => setRestoring(true)}>从备份恢复</button>
         {mb !== null && <p className="text-muted">照片约 {mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB（免费空间约 1 GB）</p>}
         <p className="text-muted">已登录：{email}</p>
         <button className="block text-muted" onClick={() => signOut(auth)}>退出登录</button>
       </div>
+      {restoring && <RestoreSheet onClose={() => setRestoring(false)} />}
     </>
   )
 }
