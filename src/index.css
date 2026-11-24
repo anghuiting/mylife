@@ -51,6 +51,27 @@ body {
       transform: scale(0.97);
     }
   }
+  /* 卡片清单里整行就是一个按钮的（首页、各页的 Section）：由整行变色，左右多出一点、圆角，
+     不会在卡片中间出现一块方方的底色 */
+  ul[class*='shadow-soft'] > li:has(> button:only-child) {
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.875rem;
+    transition: background-color 0.15s;
+  }
+  @media (hover: hover) {
+    ul[class*='shadow-soft'] > li:has(> button:only-child:not(:disabled):hover) {
+      background-color: rgb(58 51 70 / 0.05);
+    }
+  }
+  ul[class*='shadow-soft'] > li:has(> button:only-child:not(:disabled):active) {
+    background-color: rgb(58 51 70 / 0.09);
+  }
+  ul[class*='shadow-soft'] > li > button:only-child:hover,
+  ul[class*='shadow-soft'] > li > button:only-child:active {
+    background-color: transparent;
+    filter: none;
+  }
   /* 一行拆成几个按钮的（日历的一行）：由整行变色，里面的按钮不各自变色 */
   button.plain:hover,
   button.plain:active {
