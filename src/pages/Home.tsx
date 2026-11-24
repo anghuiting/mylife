@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { auth } from '../firebase'
 import { homeCollectionText } from '../lib/collections'
 import { homeCalendarText } from '../lib/calendar'
-import { fromISO, nowTime, weekday } from '../lib/dates'
+import { fromISO, weekday } from '../lib/dates'
 import { homeGoalText } from '../lib/goals'
 import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
@@ -12,7 +12,7 @@ import { buckets } from '../lib/tasks'
 import { safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
-import { card, label, useToday } from '../ui'
+import { card, label, useNow, useToday } from '../ui'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
@@ -37,6 +37,7 @@ const greeting = () => {
 // 首页：每个模块一格，格子里是今天的重点（以后的「总览」从这里长出来）
 export default function Home({ go, email }: { go: (m: Module) => void; email: string }) {
   const today = useToday()
+  const now = useNow()
   const tasks = useTasks()
   const habits = useHabits()
   const logs = useHabitLogs()
@@ -59,7 +60,7 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
       const t = buckets(tasks, today)
       return `今天 ${t.today.length} 件${t.overdue.length ? ` · 过期 ${t.overdue.length} 件` : ''}`
     }),
-    calendar: safely(() => (events ? homeCalendarText(events, today, nowTime()) : '…')),
+    calendar: safely(() => (events ? homeCalendarText(events, today, now) : '…')),
     habits: safely(() => {
       if (!habits || !logs) return '…'
       const h = todayList(habits, logs, today)

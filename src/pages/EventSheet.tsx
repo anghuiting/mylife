@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { dayText, editEvent, eventProblem, moveStart, moveTime } from '../lib/calendar'
-import { deleteEvent, saveEvent, skipOccurrence } from '../store'
+import { dayText, eventProblem, moveStart, moveTime } from '../lib/calendar'
+import { clock, nowTime } from '../lib/dates'
+import { deleteEvent, saveEvent, skipOccurrence, updateEvent } from '../store'
 import type { CalEvent, Repeat } from '../types'
 import { btn, chip, EmojiInput, Field, input, Sheet, useToday } from '../ui'
 import { DatePick } from './TaskSheet'
 
 const REPEATS: [Repeat, string][] = [['none', '不重复'], ['daily', '每天'], ['weekly', '每周'], ['monthly', '每月'], ['yearly', '每年']]
 
-// 日期和时间并排：320 宽也放得下
-const half = input + ' min-w-0 px-3!'
+// 日期和时间并排：320 宽也放得下（字保持 16px，iPhone 才不会放大画面）
+const half = input + ' min-w-0 px-2!'
 
 // 新增或编辑事件；event.id 是空的就是新的。occurrence 是点进来的那一次（「只删这一次」用）
 export default function EventSheet({ event, occurrence, onClose }: { event: CalEvent; occurrence: string | null; onClose: () => void }) {
@@ -25,7 +26,7 @@ export default function EventSheet({ event, occurrence, onClose }: { event: CalE
 
   function save() {
     if (!ok) return
-    if (event.id) saveEvent(editEvent(event, edited), event)
+    if (event.id) updateEvent(event, edited)
     else saveEvent({ ...edited, createdAt: Date.now() })
     onClose()
   }
@@ -34,6 +35,13 @@ export default function EventSheet({ event, occurrence, onClose }: { event: CalE
   function close() {
     if (dirty && !confirm('还没保存，确定不要了吗？')) return
     onClose()
+  }
+
+  // 关掉「全天」：原本有时间的用原本的；不然今天从下一个整点开始（最晚 22:00，不会跨过午夜），其他天 09:00
+  function timed() {
+    if (event.time !== null) return set({ time: event.time, endTime: event.endTime })
+    const h = f.start === today ? Math.min(Number(nowTime().slice(0, 2)) + 1, 22) : 9
+    set({ time: clock(h * 60), endTime: clock((h + 1) * 60) })
   }
 
   function remove() {
@@ -56,7 +64,7 @@ export default function EventSheet({ event, occurrence, onClose }: { event: CalE
           type="checkbox"
           className="size-5 accent-lav-deep"
           checked={allDay}
-          onChange={(e) => set(e.target.checked ? { time: null, endTime: null } : { time: '09:00', endTime: '10:00' })}
+          onChange={(e) => (e.target.checked ? set({ time: null, endTime: null }) : timed())}
         />
       </label>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalEvent } from '../types'
-import { blankEvent, dayText, editEvent, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, moveTime, occurrences, repeatText, type CalItem } from './calendar'
+import { blankEvent, dayText, eventWrites, eventProblem, homeCalendarText, itemsByDay, itemTime, layoutDay, monthGrid, moveStart, moveTime, occurrences, repeatText, type CalItem } from './calendar'
 
 const ev = (p: Partial<CalEvent> = {}): CalEvent => ({
   id: 'e', title: 'x', emoji: '📅', note: '', start: '2026-11-24', end: '2026-11-24', time: null, endTime: null,
@@ -47,6 +47,15 @@ describe('itemsByDay', () => {
     expect(m.get('2026-11-25')![0]).toMatchObject({ from: null, to: null, allDay: true, dayN: 2 })
     expect(m.get('2026-11-26')![0]).toMatchObject({ from: null, to: '02:00', allDay: false, dayN: 3 })
     expect(m.has('2026-11-27')).toBe(false)
+  })
+  it('ending at midnight stays on one day', () => {
+    const m = itemsByDay([ev({ start: '2026-11-24', end: '2026-11-25', time: '23:00', endTime: '00:00' })], '2026-11-01', '2026-11-30')
+    expect(m.get('2026-11-24')![0]).toMatchObject({ from: '23:00', to: null, allDay: false, dayN: 1, days: 1 })
+    expect(m.has('2026-11-25')).toBe(false)
+    const two = itemsByDay([ev({ start: '2026-11-24', end: '2026-11-26', time: '22:00', endTime: '00:00' })], '2026-11-01', '2026-11-30')
+    expect([...two.keys()]).toEqual(['2026-11-24', '2026-11-25'])
+    expect(two.get('2026-11-25')![0]).toMatchObject({ from: null, to: null, allDay: true, dayN: 2, days: 2 })
+    expect(eventProblem(ev({ start: '2026-11-24', end: '2026-11-25', time: '23:00', endTime: '00:00', repeat: 'daily' }))).toBeNull()
   })
   it('one-day timed', () => {
     const m = itemsByDay([ev({ time: '10:00', endTime: '11:00' })], '2026-11-24', '2026-11-24')
@@ -95,10 +104,16 @@ describe('eventProblem', () => {
 
 describe('editing', () => {
   const e = ev({ start: '2026-11-26', end: '2026-11-26', repeat: 'weekly', skips: ['2026-12-03'] })
-  it('editEvent clears skips when start or repeat changes', () => {
-    expect(editEvent(e, { ...e, start: '2026-11-27', end: '2026-11-27' }).skips).toEqual([])
-    expect(editEvent(e, { ...e, repeat: 'monthly' }).skips).toEqual([])
-    expect(editEvent(e, { ...e, title: 'y' }).skips).toEqual(['2026-12-03'])
+  it('eventWrites writes only changed fields', () => {
+    expect(eventWrites(e, { ...e, title: 'y' })).toEqual([{ path: ['title'], value: 'y' }])
+    expect(eventWrites(e, { ...e })).toEqual([])
+  })
+  it('eventWrites clears skips when start or repeat changes', () => {
+    expect(eventWrites(e, { ...e, start: '2026-11-27', end: '2026-11-27' })).toContainEqual({ path: ['skips'], value: [] })
+    expect(eventWrites(e, { ...e, repeat: 'monthly' })).toContainEqual({ path: ['skips'], value: [] })
+    // 这台设备看到的已经是空的也要写：另一台可能刚加了「只删这一次」
+    const none = { ...e, skips: [] }
+    expect(eventWrites(none, { ...none, repeat: 'daily' })).toEqual([{ path: ['repeat'], value: 'daily' }, { path: ['skips'], value: [] }])
   })
   it('moveTime keeps length', () => {
     expect(moveTime(ev({ time: '10:00', endTime: '11:30' }), '14:00')).toMatchObject({ time: '14:00', end: '2026-11-24', endTime: '15:30' })
@@ -182,5 +197,9 @@ describe('text', () => {
     expect(homeCalendarText([ev({ title: '妈妈生日', start: '2026-11-26', end: '2026-11-26' })], '2026-11-24', '12:00')).toBe('接下来：妈妈生日 · 周四')
     expect(homeCalendarText([ev({ start: '2027-01-26', end: '2027-01-26' })], '2026-11-24', '12:00')).toBe('没有安排')
     expect(homeCalendarText([], '2026-11-24', '12:00')).toBe('没有安排')
+    // 全天的不抢下一件有时间的事
+    const both = [ev({ id: 'b', title: '生日' }), ev({ id: 'a', title: '看牙医', time: '10:00', endTime: '11:00' })]
+    expect(homeCalendarText(both, '2026-11-24', '08:00')).toBe('今天 2 件 · 10:00 看牙医')
+    expect(homeCalendarText(both, '2026-11-24', '12:00')).toBe('今天 2 件 · 全天 生日')
   })
 })

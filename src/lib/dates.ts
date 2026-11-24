@@ -11,6 +11,10 @@ export function fromISO(s: string) {
 
 export const todayISO = () => toISO(new Date())
 
+// 'HH:MM' ↔ 离 00:00 几分钟
+export const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+export const clock = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`
+
 // 现在几点 'HH:MM'（当地时间）
 export const nowTime = () => {
   const d = new Date()

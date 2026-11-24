@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createBackStack } from './lib/back'
-import { todayISO, watchToday } from './lib/dates'
+import { nowTime, todayISO, watchToday } from './lib/dates'
 import { firstEmoji } from './lib/habits'
 import { graphemes } from './lib/text'
 
@@ -88,6 +88,16 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
 }
 
 // App 一直开着过了午夜时更新"今天"：回到前台、窗口获得焦点、每分钟检查一次
+// 现在几点 'HH:MM'，每分钟更新一次
+export function useNow() {
+  const [now, setNow] = useState(nowTime)
+  useEffect(() => {
+    const id = setInterval(() => setNow(nowTime()), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  return now
+}
+
 export function useToday() {
   const [today, setToday] = useState(todayISO)
   useEffect(() => {

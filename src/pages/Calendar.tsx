@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { blankEvent, dayText, itemsByDay, itemTime, layoutDay, monthGrid, repeatText, type CalItem } from '../lib/calendar'
-import { addDays, daysInMonth, nowTime, shiftMonth } from '../lib/dates'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { blankEvent, dayText, itemsByDay, itemTime, layoutDay, monthDay, monthGrid, repeatText, type CalItem } from '../lib/calendar'
+import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
 import { useEvents } from '../store'
 import type { CalEvent } from '../types'
-import { btn, card, chip, label, useToday } from '../ui'
+import { btn, card, chip, label, useNow, useToday } from '../ui'
 import EventSheet from './EventSheet'
 
 type View = 'month' | 'agenda' | 'day'
@@ -21,20 +21,6 @@ function savedView(): View {
     return 'month'
   }
 }
-
-function useNow() {
-  const [now, setNow] = useState(nowTime)
-  useEffect(() => {
-    const id = setInterval(() => setNow(nowTime()), 60_000)
-    return () => clearInterval(id)
-  }, [])
-  return now
-}
-
-const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
-
-// 换月时日子不变，遇到小月放在月底
-const sameDayIn = (month: string, sel: string) => `${month}-${String(Math.min(Number(sel.slice(8)), daysInMonth(month))).padStart(2, '0')}`
 
 type Open = (i: CalItem) => void
 
@@ -81,7 +67,7 @@ function MonthView({ sel, setSel, today, events, sub, onOpen, onAdd }: { sel: st
   const items = byDay.get(sel) ?? []
   return (
     <>
-      <Nav text={`${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`} onPrev={() => setSel(sameDayIn(shiftMonth(month, -1), sel))} onNext={() => setSel(sameDayIn(shiftMonth(month, 1), sel))} />
+      <Nav text={`${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`} onPrev={() => setSel(addMonths(sel, -1))} onNext={() => setSel(addMonths(sel, 1))} />
       <div className="mt-3 grid grid-cols-7 text-center">
         {WEEK.map((w) => <span key={w} className="py-1 text-[11px] text-muted">{w}</span>)}
         {grid.map((d) => {
@@ -110,14 +96,15 @@ function AgendaView({ today, events, sub, onOpen }: { today: string; events: Cal
   const [[from, to], setRange] = useState(() => [today, addDays(today, 59)])
   const byDay = itemsByDay(events, from, to)
   const days = [...byDay.keys()].sort()
-  const heading = (d: string) => `${d.slice(0, 4) !== today.slice(0, 4) ? d.slice(0, 4) + '年' : ''}${dayText(d)}`
+  // 「周四 · 11月26日」，不是今年的加上年份
+  const heading = (d: string) => `${weekday(d)} · ${d.slice(0, 4) !== today.slice(0, 4) ? d.slice(0, 4) + '年' : ''}${monthDay(d)}`
   return (
     <>
       <button className="mt-4 px-1 text-sm text-lav-deep" onClick={() => setRange([addDays(from, -60), to])}>↑ 看以前的</button>
       {days.length ? (
         days.map((d) => (
           <section key={d} className="mt-4">
-            <p className="px-1 text-sm text-muted">{d === today ? <><b className="font-semibold text-ink">今天</b> · {heading(d)}</> : heading(d)}</p>
+            <p className="px-1 text-sm text-muted">{d === today ? <><b className="font-semibold text-ink">今天</b> · {dayText(d)}</> : heading(d)}</p>
             <DayList items={byDay.get(d)!} sub={sub} onOpen={onOpen} />
           </section>
         ))
@@ -139,7 +126,7 @@ function DayView({ sel, setSel, today, events, onOpen, onAdd }: { sel: string; s
   const placed = layoutDay(items)
   const first = placed.length ? Math.min(...placed.map((p) => p.top)) : Infinity
   // 换日子时先卷到 7:00，或者当天第一件事（比较早的那个）
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (box.current) box.current.scrollTop = (Math.min(7 * 60, first) * HOUR) / 60
   }, [sel]) // 只在换日子时卷，资料更新时不跳
   const px = (m: number) => (m * HOUR) / 60
@@ -174,7 +161,7 @@ function DayView({ sel, setSel, today, events, onOpen, onAdd }: { sel: string; s
             </button>
           ))}
           {sel === today && (
-            <div className="pointer-events-none absolute right-0 left-12 border-t-2 border-lav-deep" style={{ top: px(mins(now)) }}>
+            <div className="pointer-events-none absolute right-0 left-12 border-t-2 border-lav-deep" style={{ top: px(minutesOf(now)) }}>
               <span className="absolute -top-[5px] -left-1 size-2 rounded-full bg-lav-deep" />
             </div>
           )}
@@ -227,7 +214,8 @@ export default function Calendar() {
       </nav>
 
       {view === 'month' && <MonthView sel={sel} setSel={setSel} today={today} events={events} sub={sub} onOpen={open} onAdd={add} />}
-      {view === 'agenda' && <AgendaView today={today} events={events} sub={sub} onOpen={open} />}
+      {/* 过了午夜从新的今天开始列 */}
+      {view === 'agenda' && <AgendaView key={today} today={today} events={events} sub={sub} onOpen={open} />}
       {view === 'day' && <DayView sel={sel} setSel={setSel} today={today} events={events} onOpen={open} onAdd={add} />}
 
       {editing && <EventSheet key={editing.event.id || 'new'} event={editing.event} occurrence={editing.occurrence} onClose={() => setEditing(null)} />}
