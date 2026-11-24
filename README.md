@@ -2,7 +2,7 @@
 
 个人生活管理 App，做成 PWA：手机上添加到主屏幕后像普通 App 一样用，电脑上直接用浏览器打开。
 
-目前完成的模块：**目标**、**任务**、**日历**、**习惯**、**记账**、**日记**、**身心健康**、**收藏**。打开 App 先看到首页（总览）：今天要做的、模块格子、接下来 7 天、目标进度、本月数字、那年今天，每一行都点得进去，首页只看不改（规则在 `src/lib/overview.ts`）；模块里左上角「⌂ 首页」回首页，右下角圆按钮直接切换模块。
+目前完成的模块：**目标**、**任务**、**日历**、**习惯**、**记账**、**日记**、**身心健康**、**收藏**、**食谱**。打开 App 先看到首页（总览）：今天要做的、模块格子、接下来 7 天、目标进度、本月数字、那年今天，每一行都点得进去，首页只看不改（规则在 `src/lib/overview.ts`）；模块里左上角「⌂ 首页」回首页，右下角圆按钮直接切换模块。
 
 ## 用到的东西
 
@@ -179,6 +179,13 @@ users/{uid}/events/{id}                   日历事件每个一份（deletedAt =
   （没有提醒通知：准时推送要一台一直开着的服务器）
   日历上也显示其他模块有日期的东西（任务、固定支出、存钱截止、目标截止日、日记、健康、习惯、收藏的日期栏位），
   每次从读到的资料现场算，不另外存；点了跳到那个模块打开那一项，按返回回到日历（规则在 src/lib/calendar.ts）
+
+users/{uid}/recipes/{id}                  每道食谱一份（deletedAt = 删掉的时间）
+  name, emoji, photos（和日记共用照片集合，第一张是封面）, category, tags, servings（原本几人份）,
+  prep, cook（分钟）, difficulty, ingredients: [{ id, name, qty（null = 适量）, unit, note, alt（可以换）}],
+  steps, equipment, note, source, status（try | tried | fav）, rating, kcal（每份）,
+  cooked: [{ id, date, rating, note, entryId }]（煮过的纪录，只加不改）
+  看的时候换算份数，原本的份量不改；分类和标签不另存设定（预设的 + 用过的）
 
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）
   folderId, title, status, values: { 栏位 id: 值 }, photos（和日记共用 journalPhotos / journalThumbs）,
