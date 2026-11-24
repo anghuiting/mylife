@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { defaultPeriod, dueOutside, goalLog, LEVELS, LINK_BY, progressOf, switchPeriod, validPeriod } from '../lib/goals'
+import { defaultPeriod, dueOutside, goalLog, LEVELS, LINK_BY, progressEdit, switchPeriod, validPeriod, type Links } from '../lib/goals'
 import type { FieldWrite } from '../lib/sync'
 import { newId, saveGoal, updateGoal } from '../store'
 import type { Goal, GoalProgress, LinkBy } from '../types'
@@ -24,7 +24,7 @@ const SETTINGS = ['title', 'emoji', 'note', 'level', 'period', 'due'] as const
 const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : null)
 
 // 新目标 / 编辑目标的设定
-export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today: string; onClose: () => void }) {
+export default function GoalSheet({ goal, today, links, onClose }: { goal: Goal; today: string; links: Links; onClose: () => void }) {
   const [f, setF] = useState(goal)
   const set = (p: Partial<Goal>) => setF({ ...f, ...p })
   const p = goal.progress.type === 'number' ? goal.progress : null
@@ -37,22 +37,8 @@ export default function GoalSheet({ goal, today, onClose }: { goal: Goal; today:
   const periodOk = validPeriod(f.level, f.period)
   const ok = !!f.title.trim() && numOk && periodOk
 
-  // 进度：换了方式整份换（手动的从现在的进度开始）；数字方式没换，只写改过的起点、目标、单位（另一台设备更新的「现在」不会被盖掉）
-  function progressWrites(): FieldWrite[] {
-    if (kind !== goal.progress.type || !goal.id) {
-      const s = num(start)!
-      const next: GoalProgress =
-        kind === 'number' ? { type: 'number', start: s, current: s, target: num(target)!, unit: unit.trim() }
-        : kind === 'manual' ? { type: 'manual', pct: Math.round(progressOf(goal) * 100) }
-        : kind === 'linked' ? { type: 'linked', by }
-        : { type: 'milestones' }
-      return [{ path: ['progress'], value: next }]
-    }
-    if (goal.progress.type === 'linked') return by !== goal.progress.by ? [{ path: ['progress', 'by'], value: by }] : []
-    if (!p) return []
-    const changed: [string, unknown, unknown][] = [['start', num(start), p.start], ['target', num(target), p.target], ['unit', unit.trim(), p.unit]]
-    return changed.filter(([, now, was]) => now !== was).map(([k, now]) => ({ path: ['progress', k], value: now }))
-  }
+  // 进度那一栏要写什么（见 lib/goals 的 progressEdit）
+  const progressWrites = () => progressEdit(goal, { kind, by, start: num(start), target: num(target), unit: unit.trim() }, links)
 
   const edited = { ...f, title: f.title.trim(), note: f.note.trim() }
   const settingWrites = (): FieldWrite[] => SETTINGS.filter((k) => edited[k] !== goal[k]).map((k) => ({ path: [k], value: edited[k] }))

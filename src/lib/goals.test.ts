@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Goal, Habit, SavingGoal, Task } from '../types'
-import { actionsFor, closedOn, linkedProgress, linkedTo, type Links, dueOf, dueOutside, filterGoals, goalLog, homeGoalText, logNewestFirst, milestoneList, nextMilestone, periodLabel, progressOf, progressText, switchPeriod, validPeriod } from './goals'
+import { actionsFor, closedOn, habitRateFor, linkCandidates, linkedProgress, linkedTo, pickableGoals, progressEdit, suggestsFinish, type Links, dueOf, dueOutside, filterGoals, goalLog, homeGoalText, logNewestFirst, milestoneList, nextMilestone, periodLabel, progressOf, progressText, switchPeriod, validPeriod } from './goals'
 
 const goal = (p: Partial<Goal> = {}): Goal => ({
   id: 'g', title: '目标', emoji: '🎯', note: '', level: 'year', period: '2027', due: null, status: 'doing',
@@ -117,7 +117,7 @@ describe('其他', () => {
 
 describe('关联进度', () => {
   const today = '2026-11-24'
-  const g = goal({ id: 'g', createdAt: new Date(2026, 10, 20).getTime(), progress: { type: 'linked', by: 'tasks' } })
+  const g = goal({ id: 'g', period: '2026', createdAt: new Date(2026, 10, 20).getTime(), progress: { type: 'linked', by: 'tasks' } })
   const task = (id: string, status: Task['status'], goalId: string | null = 'g'): Task => ({
     id, title: id, notes: '', date: null, someday: false, repeat: 'none', category: null, important: false, status, closedAt: null, goalId, createdAt: 1,
   })
@@ -146,6 +146,62 @@ describe('关联进度', () => {
   it('按存钱：加总已存 ÷ 加总目标，最多 1', () => {
     expect(linkedProgress(g, 'savings', links({ savings: [saving('s1', 1000, 300), saving('s2', 1000, 500)] }))).toBe(0.4)
     expect(linkedProgress(g, 'savings', links({ savings: [saving('s1', 100, 300)] }))).toBe(1)
+  })
+
+  it('习惯的完成率：从建立那天和期间开始比较晚的算起，算到今天、截止日、结束那天比较早的', () => {
+    const done = { v: 1 }
+    const logs = { h1: { '2026-11-20': done, '2026-11-21': done, '2026-11-22': done } }
+    // 建立在 11 月 20 日、已经在 11 月 22 日完成：只算 20–22，3/3
+    const closed = { ...g, status: 'done' as const, log: [goalLog('status', '2026-11-22', 'l', { status: 'done', note: '完成' })] }
+    expect(habitRateFor(closed, habit('h1'), links({ logs }))).toBe(1)
+    // 2027 年度的目标在 2026 年 11 月建立：期间还没开始，没有可算的天
+    expect(habitRateFor({ ...g, period: '2027' }, habit('h1'), links({ logs }))).toBeNull()
+    // 习惯比目标晚开始：开始以前的天不算（22 做了，23 没做 → 1/2）
+    expect(habitRateFor(g, { ...habit('h1'), start: '2026-11-22' }, links({ logs }))).toBe(0.5)
+    // 暂停的日子不算（21–22 暂停：20 做了、23 没做 → 1/2）
+    expect(habitRateFor(g, { ...habit('h1'), pauses: [{ from: '2026-11-21', to: '2026-11-23' }] }, links({ logs }))).toBe(0.5)
+  })
+
+  it('完成率都算不出来是 0', () => {
+    expect(linkedProgress({ ...g, period: '2027' }, 'habits', links({ habits: [habit('h1')] }))).toBe(0)
+  })
+
+  it('进度满了才问要不要标为完成；按习惯算的不问', () => {
+    const tasks = [task('a', 'done')]
+    expect(suggestsFinish(g, links({ tasks }))).toBe(true)
+    expect(suggestsFinish({ ...g, status: 'done' }, links({ tasks }))).toBe(false)
+    const byHabit = { ...g, progress: { type: 'linked' as const, by: 'habits' as const } }
+    expect(suggestsFinish(byHabit, links({ habits: [habit('h1')], logs: { h1: { '2026-11-20': { v: 1 }, '2026-11-21': { v: 1 }, '2026-11-22': { v: 1 }, '2026-11-23': { v: 1 } } } }))).toBe(false)
+    expect(suggestsFinish(g, links({}))).toBe(false) // 没关联是 0%
+  })
+
+  it('卡片上的关联说明', () => {
+    expect(progressText(g, links({ tasks: [task('a', 'done'), task('b', 'open')] }))).toBe('任务 1 / 2 件')
+    expect(progressText(g, links({}))).toBe('还没有关联任务')
+    expect(progressText({ ...g, progress: { type: 'linked', by: 'habits' } }, links({ habits: [habit('h1')] }))).toBe('1 个习惯的完成率')
+    expect(progressText({ ...g, progress: { type: 'linked', by: 'savings' } }, links({ savings: [saving('s1', 600000, 300000)] }))).toBe('已存 RM 3,000.00 / RM 6,000.00')
+  })
+
+  it('可以关联的任务：没完成的和已经关联的，取消的不列，按日期排', () => {
+    const t = (id: string, status: Task['status'], goalId: string | null, date: string | null) => ({ ...task(id, status, goalId), date })
+    const l = links({ tasks: [t('late', 'open', null, '2026-12-01'), t('x', 'cancelled', 'g', null), t('done-mine', 'done', 'g', '2026-11-01'), t('done-other', 'done', null, null), t('other-goal', 'open', 'other', '2026-11-25'), t('nodate', 'open', null, null)] })
+    expect(linkCandidates(g, l).tasks.map((x) => x.id)).toEqual(['done-mine', 'other-goal', 'late', 'nodate'])
+  })
+
+  it('选目标的清单：进行中的，加上现在选着的', () => {
+    const list = [goal({ id: 'a' }), goal({ id: 'b', status: 'done' }), goal({ id: 'c', status: 'paused' })]
+    expect(pickableGoals(list, null).map((x) => x.id)).toEqual(['a', 'c'])
+    expect(pickableGoals(list, 'b').map((x) => x.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('编辑进度：换方式整份换，手动的从现在的进度开始；关联只改 by；数字只写改过的', () => {
+    const form = { kind: 'linked' as const, by: 'habits' as const, start: null, target: null, unit: '' }
+    expect(progressEdit(g, form)).toEqual([{ path: ['progress', 'by'], value: 'habits' }])
+    expect(progressEdit(g, { ...form, by: 'tasks' })).toEqual([])
+    expect(progressEdit(g, { ...form, kind: 'manual' }, links({ tasks: [task('a', 'done'), task('b', 'open')] }))).toEqual([{ path: ['progress'], value: { type: 'manual', pct: 50 } }])
+    const num = goal({ id: 'n', progress: { type: 'number', start: 72, current: 69, target: 65, unit: 'kg' } })
+    expect(progressEdit(num, { kind: 'number', by: 'tasks', start: 72, target: 63, unit: 'kg' })).toEqual([{ path: ['progress', 'target'], value: 63 }])
+    expect(progressEdit(goal({ id: '' }), { kind: 'number', by: 'tasks', start: 0, target: 10, unit: '本' })).toEqual([{ path: ['progress'], value: { type: 'number', start: 0, current: 0, target: 10, unit: '本' } }])
   })
 
   it('还没关联或来源删光了是 0', () => {

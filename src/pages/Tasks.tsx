@@ -33,13 +33,12 @@ function QuickAdd({ onAdd }: { onAdd: (title: string) => void }) {
   )
 }
 
-type RowProps = { t: Task; today: string; cats: Category[]; showDate?: boolean; onOpen: (t: Task) => void; onMove?: (t: Task) => void }
+type RowProps = { t: Task; today: string; cats: Category[]; goalIds: Set<string>; showDate?: boolean; onOpen: (t: Task) => void; onMove?: (t: Task) => void }
 
-function Row({ t, today, cats, showDate, onOpen, onMove }: RowProps) {
+function Row({ t, today, cats, goalIds, showDate, onOpen, onMove }: RowProps) {
   const closed = t.status !== 'open'
   const cat = cats.find((c) => c.name === t.category)
-  const goals = useGoals()
-  const inGoal = !!t.goalId && !!goals?.some((g) => g.id === t.goalId) // 回收站里的目标不算
+  const inGoal = !!t.goalId && goalIds.has(t.goalId) // 回收站里的目标读不到，不算
   return (
     <li className="flex items-center gap-3 py-3">
       <button
@@ -80,6 +79,7 @@ function Row({ t, today, cats, showDate, onOpen, onMove }: RowProps) {
 export default function Tasks() {
   const tasks = useTasks()
   const cats = useCategories()
+  const goals = useGoals()
   const today = useToday()
   const [view, setView] = useState<View>('today')
   const [editing, setEditing] = useState<Task | null>(null)
@@ -87,7 +87,7 @@ export default function Tasks() {
 
   if (!tasks) return <p className="pt-24 text-center text-muted">载入中…</p>
   const b = buckets(tasks, today)
-  const rowProps = { today, cats, onOpen: setEditing }
+  const rowProps = { today, cats, goalIds: new Set((goals ?? []).map((g) => g.id)), onOpen: setEditing }
   const counts: Partial<Record<View, number>> = { today: b.overdue.length + b.today.length, upcoming: b.upcoming.length, inbox: b.inbox.length, someday: b.someday.length }
 
   function quickAdd(title: string) {

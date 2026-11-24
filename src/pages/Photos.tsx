@@ -39,17 +39,16 @@ export function PhotoViewer({ ids, start, onClose }: { ids: string[]; start: num
     getPhoto(id).then((d) => d && setFull((f) => ({ ...f, [id]: d })))
   }, [i, ids, full])
   useEffect(() => {
-    // 先接到按键并拦下来，Esc 只关看图，不会连后面的日记面板一起关掉
+    // 左右键换张；Esc 和返回键一样只关最上面这层（见 ui 的 useBack）
     const onKey = (e: KeyboardEvent) => {
-      if (!['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
       e.stopImmediatePropagation()
-      if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1))
       if (e.key === 'ArrowRight') setI((x) => Math.min(ids.length - 1, x + 1))
     }
     addEventListener('keydown', onKey, true)
     return () => removeEventListener('keydown', onKey, true)
-  }, [ids.length, onClose])
+  }, [ids.length])
   const url = full[ids[i]] ?? thumb
   const nav = 'absolute top-1/2 -translate-y-1/2 px-4 py-8 text-3xl text-white/80 disabled:opacity-0'
   return (

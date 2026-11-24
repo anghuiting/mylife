@@ -1,8 +1,9 @@
 // 目标的规则；设计见 docs/2026-11-24-goals-design.md
-import type { Goal, GoalLevel, GoalLog, GoalStatus, Habit, LinkBy, Logs, Milestone, SavingGoal, Task } from '../types'
+import type { Goal, GoalLevel, GoalLog, GoalProgress, GoalStatus, Habit, LinkBy, Logs, Milestone, SavingGoal, Task } from '../types'
 import { daysBetween, daysInMonth, toISO } from './dates'
 import { formatMoney, saved } from './finance'
 import { rate } from './habits'
+import type { FieldWrite } from './sync'
 
 export const LEVELS: [GoalLevel, string][] = [['life', '人生'], ['year', '年度'], ['month', '月度']]
 export const isOpen = (g: Goal) => g.status === 'todo' || g.status === 'doing' || g.status === 'paused'
@@ -24,17 +25,40 @@ export const LINK_BY: [LinkBy, string, string][] = [
   ['savings', '存钱', '关联存钱目标的已存金额 ÷ 目标金额，几个就加总'],
 ]
 
+// 任务按日期排（没日期的在后），一样时先建的在前；习惯、存钱目标按建立时间
+const byTask = (a: Task, b: Task) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.createdAt - b.createdAt
+const byCreated = (a: { createdAt: number }, b: { createdAt: number }) => a.createdAt - b.createdAt
+
 // 属于这个目标的任务（取消的不算）、习惯、存钱目标
 export function linkedTo(g: Goal, l: Links) {
   return {
-    tasks: l.tasks.filter((t) => t.goalId === g.id && t.status !== 'cancelled'),
-    habits: l.habits.filter((h) => h.goalId === g.id),
-    savings: l.savings.filter((s) => s.goalId === g.id),
+    tasks: l.tasks.filter((t) => t.goalId === g.id && t.status !== 'cancelled').sort(byTask),
+    habits: l.habits.filter((h) => h.goalId === g.id).sort(byCreated),
+    savings: l.savings.filter((s) => s.goalId === g.id).sort(byCreated),
   }
 }
 
-// 关联习惯从目标开始那天到今天的完成率；没有可算的天是 null
-export const habitRateFor = (g: Goal, h: Habit, l: Links) => rate(h, l.logs[h.id] ?? {}, toISO(new Date(g.createdAt)), l.today, l.today)
+// 可以拿来关联的：还没完成的任务（已经关联的也列出，可以解除；取消的不列）、全部习惯、全部存钱目标
+export function linkCandidates(g: Goal, l: Links) {
+  return {
+    tasks: l.tasks.filter((t) => t.status !== 'cancelled' && (t.status === 'open' || t.goalId === g.id)).sort(byTask),
+    habits: [...l.habits].sort(byCreated),
+    savings: [...l.savings].sort(byCreated),
+  }
+}
+
+// 选「属于哪个目标」的清单：进行中的，加上现在选着的那个（就算已经完成）；回收站里的本来就读不到
+export const pickableGoals = (goals: Goal[], current: string | null | undefined) => goals.filter((g) => isOpen(g) || g.id === current)
+
+// 目标期间开始的那天：年度 1 月 1 日、月度 1 号；人生没有
+const periodStart = (g: Goal) => (g.level === 'year' && g.period ? `${g.period}-01-01` : g.level === 'month' && g.period ? `${g.period}-01` : null)
+
+// 关联习惯的完成率：从「目标建立那天、期间开始」比较晚的那天，算到「今天、截止日、结束那天」比较早的那天；没有可算的天是 null
+export function habitRateFor(g: Goal, h: Habit, l: Links) {
+  const from = [toISO(new Date(g.createdAt)), periodStart(g) ?? ''].sort().pop()!
+  const to = [l.today, dueOf(g) ?? '9999', isOpen(g) ? '9999' : closedOn(g) || '9999'].sort()[0]
+  return from > to ? null : rate(h, l.logs[h.id] ?? {}, from, to, l.today)
+}
 
 // 0–1；还没关联或关联的都删掉了是 0
 export function linkedProgress(g: Goal, by: LinkBy, l: Links) {
@@ -46,6 +70,28 @@ export function linkedProgress(g: Goal, by: LinkBy, l: Links) {
   }
   const target = x.savings.reduce((n, s) => n + s.target, 0)
   return target > 0 ? clamp01(x.savings.reduce((n, s) => n + saved(s), 0) / target) : 0
+}
+
+// 进度满了要不要问「标为完成吗」：按习惯算的不问（完成率是坚持得怎么样，不是做完了）
+export const suggestsFinish = (g: Goal, l: Links) => isOpen(g) && !(g.progress.type === 'linked' && g.progress.by === 'habits') && progressOf(g, l) >= 1
+
+// 编辑面板里进度那一栏的写法：换了方式整份换（手动的从现在的进度开始）；
+// 数字方式没换只写改过的起点、目标、单位（另一台设备更新的「现在」不会被盖掉）；关联方式没换只写 by
+export type ProgressForm = { kind: GoalProgress['type']; by: LinkBy; start: number | null; target: number | null; unit: string }
+export function progressEdit(goal: Goal, f: ProgressForm, links?: Links): FieldWrite[] {
+  const p = goal.progress
+  if (f.kind !== p.type || !goal.id) {
+    const next: GoalProgress =
+      f.kind === 'number' ? { type: 'number', start: f.start!, current: f.start!, target: f.target!, unit: f.unit }
+      : f.kind === 'manual' ? { type: 'manual', pct: Math.round(progressOf(goal, links) * 100) }
+      : f.kind === 'linked' ? { type: 'linked', by: f.by }
+      : { type: 'milestones' }
+    return [{ path: ['progress'], value: next }]
+  }
+  if (p.type === 'linked') return f.by !== p.by ? [{ path: ['progress', 'by'], value: f.by }] : []
+  if (p.type !== 'number') return []
+  const fields: [string, unknown, unknown][] = [['start', f.start, p.start], ['target', f.target, p.target], ['unit', f.unit, p.unit]]
+  return fields.filter(([, now, was]) => now !== was).map(([k, now]) => ({ path: ['progress', k], value: now }))
 }
 
 // 0–1；数字目标可以往下减（体重 72 → 65）；关联的要给来源，没给当作 0

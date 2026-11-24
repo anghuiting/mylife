@@ -33,7 +33,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
 
   function save() {
     if (!ok) return
-    saveSavingGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, goalId: f.goalId ?? null, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
+    saveSavingGoal({ ...(goal ?? f), name: f.name.trim(), emoji: f.emoji, target: target!, deadline: f.deadline, goalId: f.goalId, createdAt: f.createdAt || Date.now() }, goal ?? undefined)
     onClose()
   }
 
@@ -71,7 +71,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
       </Field>
 
       {goals.length > 0 && (
-        <Field name="属于目标">
+        <Field name="目标">
           <GoalChips goals={goals} value={f.goalId} onChange={(goalId) => set({ goalId })} />
         </Field>
       )}

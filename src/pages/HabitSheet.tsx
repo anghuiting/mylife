@@ -30,7 +30,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
   const [f, setF] = useState<Form>(() => {
     if (!habit) return BLANK
     const { name, emoji, category, kind, target, unit } = habit
-    return { name, emoji, category, kind, target, unit, goalId: habit.goalId ?? null }
+    return { name, emoji, category, kind, target, unit, goalId: habit.goalId } // 旧习惯没有 goalId：照旧，没改就不写
   })
   const goals = usePickableGoals(habit?.goalId)
   const [sched, setSched] = useState<Schedule['type']>(habit?.schedule.type ?? 'daily')

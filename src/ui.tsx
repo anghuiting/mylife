@@ -46,23 +46,33 @@ if (typeof window !== 'undefined') {
 // onBack 里的画面更新马上做完（面板马上卸载并 release），返回堆栈才知道它关了没有
 export const pushBack = (onBack: () => void) => backStack.push(() => flushSync(onBack))
 
-// 打开时（active）加一层，按返回调用 onBack；用别的方法关掉时拿掉那层
+// 打开时（active）加一层，按返回调用 onBack；用别的方法关掉时拿掉那层。面板、看大图、菜单都算「盖在上面的」
+let overlays = 0
 export function useBack(onBack: () => void, active = true) {
   const latest = useRef(onBack)
   useEffect(() => {
     latest.current = onBack
   })
-  useEffect(() => (active ? pushBack(() => latest.current()) : undefined), [active])
+  useEffect(() => {
+    if (!active) return
+    overlays++
+    const release = pushBack(() => latest.current())
+    return () => {
+      overlays--
+      release()
+    }
+  }, [active])
 }
+
+// 按 Esc = 按返回：只关最上面那层（几个面板叠着时不会一次全关）；没有盖在上面的东西就不管
+if (typeof window !== 'undefined')
+  addEventListener('keydown', (e) => {
+    if (closesOnKey(e) && overlays > 0) history.back()
+  })
 
 // 从底部弹出的面板（电脑上居中）
 export function Sheet({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
   useBack(onClose)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => closesOnKey(e) && onClose()
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [onClose])
 
   return (
     <div className="fixed inset-0 z-20 flex items-end justify-center bg-ink/20 sm:items-center" onClick={onClose}>

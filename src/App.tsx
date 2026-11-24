@@ -35,7 +35,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
     setOpen(false)
     if (p !== page) go(p)
   }
-  // 打开时焦点移到菜单里；Esc 关掉；方向键在格子里移动
+  // 打开时焦点移到菜单里；方向键在格子里移动（Esc 和返回键一样，见 ui 的 useBack）
   useEffect(() => {
     if (!open) return
     menu.current?.querySelector('button')?.focus()
@@ -43,8 +43,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
       const items = [...(menu.current?.querySelectorAll('button') ?? [])]
       const i = items.indexOf(document.activeElement as HTMLButtonElement)
       const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key]
-      if (e.key === 'Escape') setOpen(false)
-      else if (step && i >= 0) {
+      if (step && i >= 0) {
         e.preventDefault()
         items[Math.min(Math.max(i + step, 0), items.length - 1)].focus()
       }

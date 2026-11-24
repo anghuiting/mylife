@@ -159,9 +159,11 @@ users/{uid}/meta/system
                       在 src/lib/backup.ts 的 UPGRADES 加一步（恢复旧备份用），再加启动迁移（先提示下载备份，每一步可重跑）
 
 users/{uid}/goals/{id}                    每个目标一份
+  （任务、习惯、存钱目标有 goalId：属于哪个目标，最多一个；目标里不另外存清单）
   title, emoji, note, level（life | year | month）, period（'2027' / '2026-12' / null）, due,
   status（todo | doing | paused | done | cancelled）,
   progress            { type: manual, pct } | { type: number, start, current, target, unit } | { type: milestones }
+                      | { type: linked, by: tasks | habits | savings }（按关联的东西自动算）
   milestones          { [id]: { text, done, doneAt, order } }（一个一个写）
   log                 [{ id, date, kind（progress | status | milestone）, value, status, note }]（只加不改）
 
