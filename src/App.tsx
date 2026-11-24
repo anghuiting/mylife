@@ -1,6 +1,7 @@
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
+import Calendar from './pages/Calendar'
 import Collections from './pages/Collections'
 import Finance from './pages/Finance'
 import Goals from './pages/Goals'
@@ -18,6 +19,7 @@ type Page = 'home' | Module
 const PAGES: Record<Module, () => ReactNode> = {
   goals: () => <Goals />,
   tasks: () => <Tasks />,
+  calendar: () => <Calendar />,
   habits: () => <Habits />,
   finance: () => <Finance />,
   journal: () => <Journal />,

@@ -136,9 +136,9 @@ export function layoutDay(items: CalItem[]): Placed[] {
   const spans = items
     .filter((i) => !i.allDay)
     .map((item) => {
-      // 最矮 20 分钟，太晚开始的往上挪，不会超出 24:00
-      const top = Math.min(item.from ? mins(item.from) : 0, 1420)
-      return { item, top, end: Math.max(item.to ? mins(item.to) : 1440, top + 20) }
+      // 最矮 30 分钟（放得下一行字），太晚开始的往上挪，不会超出 24:00
+      const top = Math.min(item.from ? mins(item.from) : 0, 1410)
+      return { item, top, end: Math.max(item.to ? mins(item.to) : 1440, top + 30) }
     })
     .sort((a, b) => a.top - b.top || b.end - a.end)
   const out: Placed[] = []

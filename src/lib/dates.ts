@@ -11,6 +11,12 @@ export function fromISO(s: string) {
 
 export const todayISO = () => toISO(new Date())
 
+// 现在几点 'HH:MM'（当地时间）
+export const nowTime = () => {
+  const d = new Date()
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 // 每分钟看一下日期变了没有（App 一直开着过了午夜）；返回停止的函数
 export function watchToday(onChange: (today: string) => void) {
   let last = todayISO()

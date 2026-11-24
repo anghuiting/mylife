@@ -148,6 +148,10 @@ describe('layoutDay', () => {
     const p = layoutDay([item('A', '09:00', '12:00'), item('B', '09:00', '10:00'), item('C', '10:00', '11:00')])
     expect(p.find((x) => x.item.title === 'C')).toMatchObject({ col: 1, cols: 2 })
   })
+  it('short ones get room for a line', () => {
+    expect(layoutDay([item('s', '10:00', '10:05')])[0]).toMatchObject({ top: 600, height: 30 })
+    expect(layoutDay([item('z', '23:50', '23:59')])[0]).toMatchObject({ top: 1410, height: 30 })
+  })
   it('skips all-day items', () => {
     expect(layoutDay([{ ...item('all', null, null), allDay: true }])).toEqual([])
   })

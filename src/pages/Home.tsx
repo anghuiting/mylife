@@ -2,7 +2,8 @@ import { signOut } from 'firebase/auth'
 import { useState } from 'react'
 import { auth } from '../firebase'
 import { homeCollectionText } from '../lib/collections'
-import { fromISO, weekday } from '../lib/dates'
+import { homeCalendarText } from '../lib/calendar'
+import { fromISO, nowTime, weekday } from '../lib/dates'
 import { homeGoalText } from '../lib/goals'
 import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
@@ -10,16 +11,17 @@ import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
 import { safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useCollections, useEntries, useGoals, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
+import { exportData, exportJournalPhotos, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useToday } from '../ui'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
-export type Module = 'goals' | 'tasks' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
+export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
 
 export const MODULES: { id: Module; emoji: string; name: string }[] = [
   { id: 'goals', emoji: '🎯', name: '目标' },
   { id: 'tasks', emoji: '✅', name: '任务' },
+  { id: 'calendar', emoji: '📅', name: '日历' },
   { id: 'habits', emoji: '🌱', name: '习惯' },
   { id: 'finance', emoji: '💰', name: '记账' },
   { id: 'journal', emoji: '📖', name: '日记' },
@@ -44,6 +46,7 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
   const collections = useCollections()
   const items = useItems()
   const goals = useGoals()
+  const events = useEvents()
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
 
@@ -56,6 +59,7 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
       const t = buckets(tasks, today)
       return `今天 ${t.today.length} 件${t.overdue.length ? ` · 过期 ${t.overdue.length} 件` : ''}`
     }),
+    calendar: safely(() => (events ? homeCalendarText(events, today, nowTime()) : '…')),
     habits: safely(() => {
       if (!habits || !logs) return '…'
       const h = todayList(habits, logs, today)
@@ -89,9 +93,9 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
       </header>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
-        {MODULES.map((m) => (
-          // 目标占整行：七格排起来不会剩一格落单
-          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${m.id === 'goals' ? 'col-span-2' : ''}`} onClick={() => go(m.id)}>
+        {MODULES.map((m, i) => (
+          // 目标占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单
+          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${m.id === 'goals' || (i === MODULES.length - 1 && MODULES.length % 2 === 0) ? 'col-span-2' : ''}`} onClick={() => go(m.id)}>
             <span className="text-xl">{m.emoji}</span>
             <span className="mt-0.5 font-semibold">{m.name}</span>
             <span className="mt-auto pt-1 text-xs text-muted">{text[m.id]}</span>
