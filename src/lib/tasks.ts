@@ -1,7 +1,8 @@
 import type { Repeat, Task } from '../types'
 import { addDays, addMonths, toISO } from './dates'
 
-function step(date: string, repeat: Exclude<Repeat, 'none'>, k: number) {
+// 从 date 往后第 k 次（每次都从原日期算，月底不会越算越早）；日历的重复事件也用
+export function step(date: string, repeat: Exclude<Repeat, 'none'>, k: number) {
   if (repeat === 'daily') return addDays(date, k)
   if (repeat === 'weekly') return addDays(date, 7 * k)
   if (repeat === 'monthly') return addMonths(date, k)

@@ -16,6 +16,23 @@ export type Task = {
   createdAt: number
 }
 
+// 日历事件：users/{uid}/events/{id}；日期和「几点」都是当地的，不换算时区
+export type CalEvent = {
+  id: string
+  title: string
+  emoji: string
+  note: string
+  start: string // 第一天 'YYYY-MM-DD'
+  end: string // 最后一天，一天的事和 start 一样
+  time: string | null // 开始时间 'HH:MM'；null 表示全天
+  endTime: string | null // 结束那天的结束时间；全天的是 null
+  repeat: Repeat
+  until: string | null // 最后一次最晚哪天开始；null 表示一直重复
+  skips: string[] // 「只删这一次」删掉的那几次的开始日期
+  createdAt: number
+  updatedAt: number
+}
+
 export type Category = { name: string; color: string }
 
 export type HabitKind = 'check' | 'count' | 'duration'
