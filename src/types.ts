@@ -193,3 +193,32 @@ export type Item = {
 }
 
 export type CollectionsSettings = { folders: Folder[] }
+
+// ---------- 目标 ----------
+
+export type GoalLevel = 'life' | 'year' | 'month'
+export type GoalStatus = 'todo' | 'doing' | 'paused' | 'done' | 'cancelled'
+// 每个目标选一种进度方式；按任务、习惯、存钱目标自动算的「关联」在 Sprint 3 加
+export type GoalProgress =
+  | { type: 'manual'; pct: number } // 0–100
+  | { type: 'number'; start: number; current: number; target: number; unit: string } // 可以往下减（体重、负债）
+  | { type: 'milestones' } // 完成几个里程碑算几成
+export type Milestone = { id: string; text: string; done: boolean; doneAt: string | null }
+// 进度记录：写下当时的文字，以后改目标的设定也不会变
+export type GoalLog = { id: string; date: string; kind: 'progress' | 'status' | 'milestone'; value: number | null; status: GoalStatus | null; note: string }
+
+export type Goal = {
+  id: string
+  title: string
+  emoji: string
+  note: string
+  level: GoalLevel
+  period: string | null // 年度 '2027'；月度 '2026-12'；人生 null
+  due: string | null // 'YYYY-MM-DD'；没填时年度 / 月度用那一年 / 那个月的最后一天
+  status: GoalStatus
+  progress: GoalProgress
+  milestones: Milestone[]
+  log: GoalLog[]
+  createdAt: number
+  updatedAt: number
+}
