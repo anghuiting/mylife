@@ -79,12 +79,12 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
 
   return (
     <div className="fixed inset-0 z-20 flex items-end justify-center bg-ink/20 sm:items-center" onClick={onClose}>
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-paper p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[28px]"
-      >
-        {title && <h2 className="mb-4 font-serif text-2xl">{title}</h2>}
-        {children}
+      {/* 外框负责圆角；里面能滚动的那块上下、右边往内缩一点，滚动条才不会顶到圆角外面（内容的位置不变） */}
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-t-[28px] bg-paper pt-3 pb-3 sm:rounded-[28px]">
+        <div className="mr-1.5 max-h-[calc(85dvh-1.5rem)] overflow-y-auto pt-2 pr-3.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-5">
+          {title && <h2 className="mb-4 font-serif text-2xl">{title}</h2>}
+          {children}
+        </div>
       </div>
     </div>
   )
