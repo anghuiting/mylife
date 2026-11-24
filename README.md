@@ -24,6 +24,17 @@
 
 首页最下面点「导出数据」，会下载一个 JSON 文件，里面是全部任务、习惯、习惯记录、记账（账目、账户、预算、固定支出、存钱目标）、日记文字、身心健康（每天的记录、SOP 清单和打勾记录）、收藏和分类。照片比较大，另外用首页的「导出照片」导出成一个文件。
 
+文件里有版本号（`schemaVersion`），以前没有版本号的备份当作版本 1。
+
+## 从备份恢复
+
+首页最下面点「从备份恢复」，选资料备份和／或照片备份，先看预览再按「恢复」。规则（详见 `docs/2026-11-24-backup-restore-design.md`）：
+
+- 只加不删：备份里的每一条放回去，同一条用备份的版本；备份之后新加的保留
+- 设置（分类、账户、收藏夹、SOP）合并，现在才有的保留
+- 开始写入前先下载一份现在的资料（`mylife-恢复前-日期.json`）；要连网
+- 同一份恢复两次结果一样；中途失败可以再试一次
+
 ## 修改代码
 
 需要 Node 22 或以上版本。
@@ -31,7 +42,7 @@
 ```bash
 npm install     # 安装依赖
 npm run dev     # 本地运行，浏览器打开显示的网址
-npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算、日记统计、身心健康统计、收藏）
+npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算、日记统计、身心健康统计、收藏、备份恢复）
 ```
 
 推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
@@ -42,7 +53,7 @@ npm test        # 跑测试（日期计算、重复任务、视图分组、习�
 |---|---|
 | `src/firebase.ts` | Firebase 项目配置 |
 | `src/store.ts` | 所有数据读写 |
-| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）、记账（金额、余额、预算、到期日）、日记（那年今天、回顾、搜索）、身心健康（睡眠、SOP 周期、趋势）的计算（都有测试） |
+| `src/lib/` | 日期、重复任务、视图分组、习惯统计（连续天数、完成率、热力图）、记账（金额、余额、预算、到期日）、日记（那年今天、回顾、搜索）、身心健康（睡眠、SOP 周期、趋势）的计算，以及备份检查和恢复规则（都有测试） |
 | `src/pages/` | 页面 |
 | `src/ui.tsx` | 共用的样式和弹出面板 |
 | `firestore.rules` | 数据权限规则：每个人只能读写自己的数据。这个文件只是留底，实际生效的是贴在 Firebase 控制台 Firestore → Rules 里的那份，改了要重新贴 |
@@ -133,6 +144,11 @@ users/{uid}/meta/wellness
 users/{uid}/meta/collections
   folders             [{ id, name, emoji, statuses（最后一个算完成）, fields: [{ id, name, type, options, price }],
                         layout: list | grid, hidden }]
+
+users/{uid}/meta/system
+  schemaVersion       资料版本（现在是 1）；资料比 App 新时页面顶部提示更新
+                      以后改结构：新栏位尽量可选、不升版本；必须改旧资料时版本 +1，
+                      在 src/lib/backup.ts 的 UPGRADES 加一步（恢复旧备份用），再加启动迁移（先提示下载备份，每一步可重跑）
 
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）
   folderId, title, status, values: { 栏位 id: 值 }, photos（和日记共用 journalPhotos / journalThumbs）,
