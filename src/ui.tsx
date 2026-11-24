@@ -151,18 +151,105 @@ export function EmojiCircle({ emoji, progress, done, dim, size = 46 }: { emoji: 
   )
 }
 
-// 输入框里打一个 emoji 就换成它（取最后打的那个）
+// 圆圈里是现在的 emoji，点了打开选 emoji 的面板
 export function EmojiInput({ value, onChange }: { value: string; onChange: (e: string) => void }) {
+  const [open, setOpen] = useState(false)
   return (
-    <input
-      aria-label="emoji"
-      className="size-14 shrink-0 rounded-full bg-lav-soft text-center text-2xl outline-none"
-      value={value}
-      onChange={(e) => {
-        const all = graphemes(e.target.value).filter((g) => firstEmoji(g))
-        if (all.length) onChange(all[all.length - 1])
-      }}
-    />
+    <>
+      <button type="button" aria-label="选 emoji" className="grid size-14 shrink-0 place-items-center rounded-full bg-lav-soft text-2xl" onClick={() => setOpen(true)}>
+        {value}
+      </button>
+      {open && <EmojiPicker value={value} onPick={(e) => { onChange(e); setOpen(false) }} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+// 全部 emoji 的资料比较大（约 70 KB），第一次打开面板才载入
+type EmojiGroup = { name: string; icon: string; list: { e: string; words: string }[] }
+let emojiGroups: Promise<EmojiGroup[]> | null = null
+function loadEmoji() {
+  emojiGroups ??= import('./lib/emojiData').then((m) =>
+    m.EMOJI_GROUPS.map(([name, icon, text]) => ({
+      name,
+      icon,
+      list: text.split('\n').map((line) => {
+        const i = line.indexOf(' ')
+        return i < 0 ? { e: line, words: '' } : { e: line.slice(0, i), words: line.slice(i + 1) }
+      }),
+    })),
+  )
+  emojiGroups.catch(() => (emojiGroups = null)) // 载入失败（离线又还没存过）下次再试
+  return emojiGroups
+}
+
+// 最近用过的 emoji 记在这台设备上，只是方便；读不到就当没有
+const RECENT_KEY = 'mylife.recentEmoji'
+function recentEmoji(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+function rememberEmoji(e: string) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([e, ...recentEmoji().filter((x) => x !== e)].slice(0, 24)))
+  } catch {
+    // 存不了就算了
+  }
+}
+
+// 选 emoji：全部 emoji 分组、可以用中文搜索、最近用过；键盘输入的（例如有肤色的）也可以
+export function EmojiPicker({ value, onPick, onClose }: { value: string; onPick: (e: string) => void; onClose: () => void }) {
+  const [groups, setGroups] = useState<EmojiGroup[] | 'failed' | null>(null)
+  const [recent] = useState(recentEmoji)
+  const [tab, setTab] = useState(recent.length ? -1 : 0) // -1 是最近用过
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    loadEmoji().then(setGroups, () => setGroups('failed'))
+  }, [])
+  const pick = (e: string) => {
+    rememberEmoji(e)
+    onPick(e)
+  }
+  const query = q.trim()
+  const loaded = Array.isArray(groups) ? groups : null
+  const shown = query
+    ? (loaded ?? []).flatMap((g) => g.list).filter((x) => x.e === query || x.words.includes(query)).map((x) => x.e)
+    : tab < 0
+      ? recent
+      : (loaded?.[tab].list.map((x) => x.e) ?? [])
+  const tabBtn = (on: boolean) => `grid size-8 place-items-center rounded-xl text-xl ${on ? 'bg-lav-soft' : 'opacity-60'}`
+  return (
+    <Sheet title="选 emoji" onClose={onClose}>
+      <input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索，例如 生日、猫、咖啡" />
+      {!query && (
+        <div className="mt-3 flex justify-between">
+          {recent.length > 0 && <button aria-label="最近用过" aria-pressed={tab < 0} className={tabBtn(tab < 0)} onClick={() => setTab(-1)}>🕘</button>}
+          {loaded?.map((g, i) => <button key={g.name} aria-label={g.name} aria-pressed={tab === i} className={tabBtn(tab === i)} onClick={() => setTab(i)}>{g.icon}</button>)}
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted">
+        {groups === 'failed' ? '没连上网，全部 emoji 还没载入；可以用下面的键盘输入' : !groups ? '载入中…' : query ? (shown.length ? `找到 ${shown.length} 个` : '没有找到，换个说法试试') : tab < 0 ? '最近用过' : loaded![tab].name}
+      </p>
+      <div className="mt-1 grid h-[min(45dvh,20rem)] grid-cols-8 content-start gap-1 overflow-y-auto">
+        {shown.map((e) => (
+          <button key={e} className={`h-10 rounded-xl text-[24px] ${e === value ? 'bg-lav-soft' : ''}`} onClick={() => pick(e)}>{e}</button>
+        ))}
+      </div>
+      <label className="mt-4 flex items-center gap-3 text-sm text-muted">
+        <span className="shrink-0">用键盘输入</span>
+        <input
+          className={input}
+          placeholder="例如 👍🏽"
+          onChange={(e) => {
+            const all = graphemes(e.target.value).filter((g) => firstEmoji(g))
+            if (all.length) pick(all[all.length - 1])
+          }}
+        />
+      </label>
+    </Sheet>
   )
 }
 

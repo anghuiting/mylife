@@ -45,6 +45,8 @@ npm run dev     # 本地运行，浏览器打开显示的网址
 npm test        # 跑测试（日期计算、重复任务、视图分组、习惯统计、记账计算、日记统计、身心健康统计、收藏、备份恢复、写入规则、返回键、目标、日历重复规则）
 ```
 
+选 emoji 的面板用的全部 emoji 和中文名称在 `src/lib/emojiData.ts`，由 `scripts/emoji-data.mjs` 产生（Emoji 15.0 + CLDR 中文名称，App 不连网拿）。以后想加新的 emoji，照脚本开头的说明跑一次。
+
 推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
 
 ## 文件说明

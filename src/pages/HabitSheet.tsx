@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { firstEmoji, switchKind } from '../lib/habits'
+import { switchKind } from '../lib/habits'
 import { changes } from '../lib/sync'
 import { graphemes } from '../lib/text'
 import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
-import { btn, chip, Field, input, label, Sheet } from '../ui'
+import { btn, chip, EmojiPicker, Field, input, label, Sheet } from '../ui'
 import { GoalChips, usePickableGoals } from './GoalPicker'
 
 // 按字（grapheme）拆开，组合 emoji（比如 🏋️）不会被拆坏
@@ -36,7 +36,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
   const [sched, setSched] = useState<Schedule['type']>(habit?.schedule.type ?? 'daily')
   const [days, setDays] = useState(habit?.schedule.type === 'days' ? habit.schedule.days : [1, 3, 5])
   const [times, setTimes] = useState(habit?.schedule.type === 'weekly' ? habit.schedule.times : 3)
-  const [typing, setTyping] = useState(false)
+  const [picking, setPicking] = useState(false)
   const set = (p: Partial<Form>) => setF({ ...f, ...p })
 
   const ok = !!f.name.trim() && f.target >= 1 && (sched !== 'days' || days.length > 0) && (sched !== 'weekly' || (times >= 1 && times <= 7))
@@ -61,29 +61,15 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
     <Sheet title={habit ? '编辑习惯' : '新习惯'} onClose={onClose}>
       <div className="flex items-center gap-3">
         <button
-          aria-label="输入任意 emoji"
+          aria-label="选 emoji"
           className="grid size-16 shrink-0 place-items-center rounded-full bg-lav-soft text-[34px]"
-          onClick={() => setTyping(true)}
+          onClick={() => setPicking(true)}
         >
           {f.emoji}
         </button>
         <input className={input} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="习惯名称" />
       </div>
-      {typing && (
-        <input
-          autoFocus
-          className={input + ' mt-3'}
-          placeholder="输入任意 emoji"
-          onChange={(e) => {
-            const emoji = firstEmoji(e.target.value)
-            if (emoji) {
-              set({ emoji })
-              setTyping(false)
-            }
-          }}
-          onBlur={() => setTyping(false)}
-        />
-      )}
+      {picking && <EmojiPicker value={f.emoji} onPick={(emoji) => { set({ emoji }); setPicking(false) }} onClose={() => setPicking(false)} />}
 
       {EMOJI.map(([group, list]) => (
         <div key={group}>
@@ -101,7 +87,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
           </div>
         </div>
       ))}
-      <p className="mt-2 text-xs text-muted">想用别的 emoji：点上面的大圆圈，用键盘里的 emoji 输入</p>
+      <p className="mt-2 text-xs text-muted">想用别的 emoji：点上面的大圆圈，可以从全部 emoji 里选或搜索</p>
 
       <Field name="分类">
         <div className="flex flex-wrap gap-2">
