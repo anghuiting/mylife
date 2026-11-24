@@ -4,7 +4,7 @@ export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections' | 'recipes'
 
 // 从日历跳到某个模块时要打开什么：那一项的 id、那一天、收藏的文件夹、要记的固定支出、记账的哪一页
-export type Target = { id?: string; date?: string; folderId?: string; billId?: string; tab?: 'savings' }
+export type Target = { id?: string; date?: string; folderId?: string; billId?: string; tab?: 'savings' | 'meals' | 'grocery'; amount?: number; note?: string }
 
 export type Task = {
   id: string
@@ -67,6 +67,36 @@ export type Recipe = {
   createdAt: number
   updatedAt: number
 }
+
+// 餐单：users/{uid}/meals/{YYYY-MM}，meals 里一餐一项；有食谱的用 recipeId 找，title / emoji 是食谱不见了时的备用
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+export type Meal = {
+  id: string
+  date: string
+  slot: MealSlot
+  recipeId: string | null
+  title: string
+  emoji: string
+  servings: number
+  note: string
+  status: 'planned' | 'cooked' | 'skipped'
+  cookedId: string | null // 标「煮了」时加到食谱「煮过」的那一条
+  createdAt: number
+}
+
+// 买菜清单：users/{uid}/grocery/{id}；每一样在 items 里，一样一样写
+export type Amount = { qty: number | null; unit: string } // qty null = 适量（或写在 unit 的「少许」）
+export type GroceryItem = {
+  name: string
+  amounts: Amount[] // 单位不一样的分开（不换算）
+  category: string
+  note: string
+  price: number | null // 估计价钱（分）
+  checked: boolean
+  from: string[] // 哪几道菜要用
+  order: number
+}
+export type GroceryList = { id: string; name: string; emoji: string; items: Record<string, GroceryItem>; createdAt: number; updatedAt: number }
 
 export type Category = { name: string; color: string }
 

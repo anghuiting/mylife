@@ -32,7 +32,7 @@ function apply(store: Map<string, Doc>, writes: Write[]) {
 
 const empty = (): Backup => ({
   app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: '2026-11-24T00:00:00.000Z',
-  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [], events: [], recipes: [],
+  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [], events: [], recipes: [], meals: [], grocery: [],
   settings: null, financeSettings: null, wellnessSettings: null, collectionsSettings: null,
 })
 
@@ -49,6 +49,8 @@ const sample = (): Backup => ({
   goals: [{ id: 'g1', title: '跑完半马' }],
   events: [{ id: 'ev1', title: '牙医' }],
   recipes: [{ id: 'rc1', name: '番茄炒蛋' }],
+  meals: [{ id: '2026-11', month: '2026-11', meals: { m1: { date: '2026-11-24', title: '番茄炒蛋' } } }],
+  grocery: [{ id: 'g1', name: '买菜', items: { i1: { name: '番茄' } } }],
   settings: { categories: [{ name: '个人', color: '#a99bd0' }] },
   financeSettings: { accounts: [{ id: 'cash', name: '现金' }], budget: { total: 100 } },
 })
@@ -138,6 +140,8 @@ describe('restoreWrites', () => {
     expect(s.get('goals/g1')).toEqual({ title: '跑完半马' })
     expect(s.get('events/ev1')).toEqual({ title: '牙医' })
     expect(s.get('recipes/rc1')).toEqual({ name: '番茄炒蛋' })
+    expect(s.get('grocery/g1')).toEqual({ name: '买菜', items: { i1: { name: '番茄' } } })
+    expect((s.get('meals/2026-11')!.meals as Record<string, unknown>).m1).toEqual({ date: '2026-11-24', title: '番茄炒蛋' })
     expect(s.get('finance/2026-11')).toEqual({ month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } } })
     expect(s.get('habitLogs/h1_2026')).toEqual({ habitId: 'h1', year: 2026, days: { '2026-11-01': { v: 3 } } })
     expect(s.get('meta/settings')).toEqual({ categories: [{ name: '个人', color: '#a99bd0' }] })

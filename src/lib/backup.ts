@@ -10,11 +10,11 @@ type Doc = Record<string, unknown>
 export type Rec = Doc & { id: string }
 
 // 每条一份
-const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items', 'goals', 'events', 'recipes'] as const
+const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items', 'goals', 'events', 'recipes', 'grocery'] as const
 // 每月 / 每年一份，里面一条条记录：集合 → 记录所在的栏位
-const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs' } as const
+const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs', meals: 'meals' } as const
 // 改日期会换到别的月份的记录（key 是记录 id）；其他的 key 是日期，不会换文档
-const MOVABLE = new Set<string>(['finance', 'journal'])
+const MOVABLE = new Set<string>(['finance', 'journal', 'meals'])
 // 设置：备份里的栏位 → meta 里的文档
 const SETTINGS = { settings: 'settings', financeSettings: 'finance', wellnessSettings: 'wellness', collectionsSettings: 'collections' } as const
 
@@ -147,7 +147,7 @@ export type PreviewRow = { label: string; total: number; existing: number }
 
 const ROWS: [string, ListKey][] = [
   ['目标', 'goals'], ['日历事件', 'events'], ['任务', 'tasks'], ['习惯', 'habits'], ['习惯打卡', 'habitLogs'], ['记账流水', 'finance'], ['固定支出', 'bills'], ['存钱目标', 'savings'],
-  ['日记', 'journal'], ['身心健康', 'wellness'], ['SOP 记录', 'sopRuns'], ['收藏', 'items'], ['食谱', 'recipes'],
+  ['日记', 'journal'], ['身心健康', 'wellness'], ['SOP 记录', 'sopRuns'], ['收藏', 'items'], ['食谱', 'recipes'], ['餐单', 'meals'], ['买菜清单', 'grocery'],
 ]
 
 // 每条记录的身份：每条一份的用 id；会换月份的用记录 id；其他用「文档 id / 记录 key」

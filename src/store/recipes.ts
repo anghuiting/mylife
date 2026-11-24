@@ -1,4 +1,4 @@
-import { arrayUnion, doc } from 'firebase/firestore'
+import { arrayRemove, arrayUnion, doc } from 'firebase/firestore'
 import type { Cooked, Recipe } from '../types'
 import { col, docsSource, saveDoc, softDelete, useShared, writeFields } from './core'
 
@@ -19,4 +19,10 @@ export function addCooked(r: Recipe, c: Cooked) {
     ...(r.status === 'try' ? [{ path: ['status'], value: 'tried' }] : []),
     { path: ['updatedAt'], value: Date.now() },
   ])
+}
+
+// 拿掉一条煮过的纪录（餐单「改回还没煮」）：要和存的那条一模一样才拿得掉，所以从读到的食谱里找
+export function removeCooked(r: Recipe, cookedId: string) {
+  const c = r.cooked.find((x) => x.id === cookedId)
+  if (c) writeFields(doc(recipesCol(), r.id), [{ path: ['cooked'], value: arrayRemove(c) }, { path: ['updatedAt'], value: Date.now() }])
 }

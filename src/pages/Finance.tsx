@@ -108,7 +108,7 @@ export default function Finance({ target }: { target?: Target | null }) {
   const settings = useFinanceSettings()
   const bills = useBills()
   const today = useToday()
-  const [tab, setTab] = useState<Tab>(target?.tab ?? 'ledger')
+  const [tab, setTab] = useState<Tab>(target?.tab === 'savings' ? 'savings' : 'ledger')
   const [back, setBack] = useState(0)
   const [editing, setEditing] = useState<Tx | null>(null)
   // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」，日期是那次的到期日（还没到就用今天），记了才对得上那一次
@@ -116,6 +116,11 @@ export default function Finance({ target }: { target?: Target | null }) {
   const bill = target?.billId ? bills?.find((b) => b.id === target.billId) : null
   const billDate = target?.date && target.date < today ? target.date : today
   useOpenOnce(bill && settings ? billTx(bill, settings, billDate) : null, setEditing)
+  // 买菜清单的「记到记账」：金额、备注先填好，分类有「买菜」就选它；按保存才记
+  const shopping = target?.amount !== undefined && settings
+    ? { ...blankTx(settings, today), amount: target.amount, note: target.note ?? '', category: settings.expenseCats.some((c) => c.name === '买菜') ? '买菜' : null }
+    : null
+  useOpenOnce(shopping, setEditing)
   const month = shownMonth(today, back)
 
   if (!txs || !settings) return <p className="pt-24 text-center text-muted">载入中…</p>
