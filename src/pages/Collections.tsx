@@ -1,12 +1,12 @@
-import { useRef, useState } from 'react'
-import { folderStats, isDone, searchItems, setStatus, sortItems, subtitle } from '../lib/collections'
+import { useEffect, useRef, useState } from 'react'
+import { applyDoneAt, folderStats, isDone, onlyTimeChanged, searchItems, setStatus, shownFilter, sortItems, subtitle } from '../lib/collections'
 import { fromISO } from '../lib/dates'
 import { formatMoney } from '../lib/finance'
 import { reconcile } from '../lib/wellness'
 import { addTask, deleteItem, newId, saveItem, useCollections, useFinanceSettings, useItems } from '../store'
 import type { CollectionsSettings, Folder, Item } from '../types'
 import { card, chip, input, label, Typed, useToday } from '../ui'
-import { blankItem, FolderSheet, ItemSheet } from './CollectionSheets'
+import { blankItem, FolderSheet, ItemSheet, type ItemPatch } from './CollectionSheets'
 import { PhotoViewer, Thumb } from './Photos'
 import TxSheet, { blankTx } from './TxSheet'
 
@@ -72,6 +72,20 @@ function Detail({ it, f, today, onBack, onEdit, write, onPhoto }: {
   const [noteText, setNoteText] = useState('')
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
   const change = (p: Partial<Item>) => write({ ...it, ...p, updatedAt: Date.now() })
+  // 离开这一项（返回、换模块）时，还没点「记下」的笔记和正在改的笔记也存上
+  const draft = useRef({ noteText, editing, it, change, today })
+  draft.current = { noteText, editing, it, change, today }
+  useEffect(
+    () => () => {
+      const d = draft.current
+      let notes = d.it.notes
+      const e = d.editing
+      if (e && e.text.trim()) notes = notes.map((x) => (x.id === e.id ? { ...x, text: e.text.trim() } : x))
+      if (d.noteText.trim()) notes = [{ id: newId(), date: d.today, text: d.noteText.trim() }, ...notes]
+      if (notes !== d.it.notes) d.change({ notes })
+    },
+    [],
+  )
   const values = f.fields.filter((x) => it.values[x.id] !== null && it.values[x.id] !== undefined && it.values[x.id] !== '')
   const ids = it.photos.map((p) => p.id)
 
@@ -94,7 +108,7 @@ function Detail({ it, f, today, onBack, onEdit, write, onPhoto }: {
 
       {f.statuses.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {f.statuses.map((s) => <button key={s} aria-pressed={it.status === s} className={chip(it.status === s)} onClick={() => write(setStatus(f, { ...it, updatedAt: Date.now() }, s, today))}>{s}</button>)}
+          {f.statuses.map((s) => <button key={s} aria-pressed={it.status === s} className={chip(it.status === s)} onClick={() => { const n = setStatus(f, it, s, today); if (n !== it) write({ ...n, updatedAt: Date.now() }) }}>{s}</button>)}
         </div>
       )}
       {it.doneAt && <p className="mt-2 text-xs text-muted">{it.status} · {fullDate(it.doneAt)}</p>}
@@ -182,36 +196,45 @@ export default function Collections() {
   if (!settings || !items) return <p className="pt-24 text-center text-muted">载入中…</p>
   const stored = Object.fromEntries(items.map((i) => [i.id, i]))
   pending.current = reconcile(pending.current, stored)
-  const all = items.map((i) => pending.current[i.id] ?? i)
+  const all = [...items.map((i) => pending.current[i.id] ?? i), ...Object.values(pending.current).filter((p) => !stored[p.id])]
   const folders = (settings as CollectionsSettings).folders
   const folderOf = (id: string) => folders.find((f) => f.id === id)
   const folder = folderId ? folderOf(folderId) : undefined
   const item = itemId ? all.find((i) => i.id === itemId) : undefined
 
-  // 变成完成状态、有价格的（心愿单买了）：问要不要记一笔
-  function afterSave(next: Item, before: Item) {
+  // 变成完成状态、有价格的（心愿单买了）：问要不要记一笔；新加的一项直接放在完成状态也问
+  function afterSave(next: Item, before: Item | null) {
     const f = folderOf(next.folderId)
-    if (!f || !isDone(f, next.status) || isDone(f, before.status)) return
+    if (!f || !isDone(f, next.status) || (before && isDone(f, before.status))) return
     const p = f.fields.find((x) => x.price)
     const price = p ? Number(next.values[p.id]) : 0
     if (price > 0 && confirm(`「${next.title}」买了，要记一笔支出吗？`)) setBuying({ it: next, price })
   }
 
+  // 每次都从最新的内容改；只改了时间（比如再点一次已选的状态）就不写
   function write(next: Item) {
-    const before = pending.current[next.id] ?? stored[next.id]
-    pending.current[next.id] = next
+    const before = next.id ? (pending.current[next.id] ?? stored[next.id] ?? null) : null
+    if (before && onlyTimeChanged(before, next)) return
+    const saved = { ...next, id: saveItem(next) }
+    pending.current[saved.id] = saved
     rerender((x) => x + 1)
-    saveItem(next)
-    if (before) afterSave(next, before)
+    afterSave(saved, before)
+  }
+
+  // 编辑面板只交出它管的几样，合到最新的那一项上（感想、星星、笔记不会被盖掉）
+  function saveFromSheet(base: Item, patch: ItemPatch) {
+    const f = folderOf(base.folderId)!
+    const latest = base.id ? (pending.current[base.id] ?? stored[base.id] ?? base) : base
+    write(applyDoneAt(f, base.id ? latest : null, { ...latest, ...patch, createdAt: latest.createdAt || Date.now(), updatedAt: Date.now() }, today))
   }
 
   const sheets = (
     <>
       {editItem && folderOf(editItem.folderId) && (
-        <ItemSheet key={editItem.id || 'new'} item={editItem} folder={folderOf(editItem.folderId)!} items={all} today={today} onSaved={afterSave} onClose={() => setEditItem(null)} />
+        <ItemSheet key={editItem.id || 'new'} item={editItem} folder={folderOf(editItem.folderId)!} items={all} onSave={(patch) => saveFromSheet(editItem, patch)} onClose={() => setEditItem(null)} />
       )}
       {editFolder && (
-        <FolderSheet key={editFolder === 'new' ? 'new' : editFolder.id} folder={editFolder === 'new' ? null : editFolder} settings={settings} items={all} onDeleted={() => { setEditFolder(null); setFolderId(null) }} onClose={() => setEditFolder(null)} />
+        <FolderSheet key={editFolder === 'new' ? 'new' : editFolder.id} folder={editFolder === 'new' ? null : editFolder} settings={settings} items={all} today={today} onDeleted={() => { setEditFolder(null); setFolderId(null) }} onClose={() => setEditFolder(null)} />
       )}
       {buying && <BuyTx it={buying.it} price={buying.price} today={today} onClose={() => setBuying(null)} />}
       {viewer && <PhotoViewer ids={viewer.ids} start={viewer.start} onClose={() => setViewer(null)} />}
@@ -221,7 +244,7 @@ export default function Collections() {
   if (item && folder) {
     return (
       <>
-        <Detail it={item} f={folder} today={today} onBack={() => setItemId(null)} onEdit={() => setEditItem(item)} write={write} onPhoto={(ids, start) => setViewer({ ids, start })} />
+        <Detail key={item.id} it={item} f={folder} today={today} onBack={() => setItemId(null)} onEdit={() => setEditItem(item)} write={write} onPhoto={(ids, start) => setViewer({ ids, start })} />
         {sheets}
       </>
     )
@@ -229,7 +252,8 @@ export default function Collections() {
 
   if (folder) {
     const mine = sortItems(folder, all.filter((i) => i.folderId === folder.id))
-    const shown = filter === null ? mine : mine.filter((i) => i.status === filter)
+    const active = shownFilter(folder, filter) // 筛选的状态被改名或删掉了就当成「全部」
+    const shown = active === null ? mine : mine.filter((i) => i.status === active)
     const stats = folderStats(folder, all)
     const open = (i: Item) => setItemId(i.id)
     return (
@@ -242,11 +266,11 @@ export default function Collections() {
         {stats.openPrice !== null && stats.openPrice > 0 && <p className="mt-1 text-sm text-muted">还没买的加起来 {formatMoney(stats.openPrice)}</p>}
         {folder.statuses.length > 0 && (
           <nav className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 py-2">
-            <button aria-pressed={filter === null} className={chip(filter === null)} onClick={() => setFilter(null)}>全部 <span className="opacity-70">{stats.total}</span></button>
-            {folder.statuses.map((s) => <button key={s} aria-pressed={filter === s} className={chip(filter === s)} onClick={() => setFilter(filter === s ? null : s)}>{s} <span className="opacity-70">{stats.counts[s]}</span></button>)}
+            <button aria-pressed={active === null} className={chip(active === null)} onClick={() => setFilter(null)}>全部 <span className="opacity-70">{stats.total}</span></button>
+            {folder.statuses.map((s) => <button key={s} aria-pressed={active === s} className={chip(active === s)} onClick={() => setFilter(active === s ? null : s)}>{s} <span className="opacity-70">{stats.counts[s]}</span></button>)}
           </nav>
         )}
-        <button className="mt-3 w-full rounded-full bg-lav-deep py-3 text-white active:opacity-80" onClick={() => setEditItem({ ...blankItem(folder), status: filter ?? folder.statuses[0] ?? null })}>＋ 加一项</button>
+        <button className="mt-3 w-full rounded-full bg-lav-deep py-3 text-white active:opacity-80" onClick={() => setEditItem({ ...blankItem(folder), status: active ?? folder.statuses[0] ?? null })}>＋ 加一项</button>
         {shown.length === 0 && <p className="mt-10 text-center font-serif text-xl text-muted">还没有，加第一个吧</p>}
         {folder.layout === 'grid' ? (
           <div className="mt-3 grid grid-cols-2 gap-3">{shown.map((i) => <ItemCard key={i.id} it={i} f={folder} onOpen={() => open(i)} />)}</div>
@@ -260,7 +284,7 @@ export default function Collections() {
 
   const visible = folders.filter((f) => !f.hidden)
   const hidden = folders.filter((f) => f.hidden)
-  const results = searchItems(all, query)
+  const results = searchItems(all, folders, query)
 
   return (
     <>

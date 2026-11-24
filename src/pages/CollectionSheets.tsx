@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { isDone } from '../lib/collections'
+import { parseNumberField, parseOptions, remapItem } from '../lib/collections'
 import { parseMoney } from '../lib/finance'
 import { tagSuggestions, withPendingTag } from '../lib/journal'
 import { compressImage } from '../lib/photo'
 import { sameValue } from '../lib/wellness'
 import { deleteFolderItems, deletePhotos, newId, saveCollections, saveItem, savePhoto } from '../store'
+
+export type ItemPatch = Pick<Item, 'title' | 'status' | 'values' | 'photos' | 'link' | 'tags' | 'note'>
 import type { CField, CollectionsSettings, FieldType, Folder, Item } from '../types'
 import { btn, chip, EmojiInput, input, label, Sheet } from '../ui'
 import { Thumb } from './Photos'
@@ -27,14 +29,19 @@ export const blankItem = (f: Folder): Item => ({
 
 type Pending = { id: string; full: string; thumb: string; bytes: number }
 
-// 新建 / 修改一项（名称、状态、栏位、照片、链接、标签、备注）；感想和笔记在详情页写
-export function ItemSheet({ item, folder, items, today, onSaved, onClose }: {
-  item: Item; folder: Folder; items: Item[]; today: string; onSaved: (saved: Item, before: Item) => void; onClose: () => void
+// 新建 / 修改一项（名称、状态、栏位、照片、链接、标签、备注）；感想和笔记在详情页写。
+// 保存时只交出这几样，由收藏页合到最新的那一项上（别的地方刚改的感想、星星不会被盖掉）
+export function ItemSheet({ item, folder, items, onSave, onClose }: {
+  item: Item; folder: Folder; items: Item[]; onSave: (patch: ItemPatch) => void; onClose: () => void
 }) {
   const [f, setF] = useState(item)
-  // 价格栏位用文字框编辑（RM），保存时换成「分」
-  const priceOf = (x: CField) => (typeof item.values[x.id] === 'number' ? String((item.values[x.id] as number) / 100) : '')
-  const [prices, setPrices] = useState<Record<string, string>>(() => Object.fromEntries(folder.fields.filter((x) => x.price).map((x) => [x.id, priceOf(x)])))
+  // 数字栏位用文字框编辑（打得了小数点），保存时才换成数字；价格是 RM，保存时换成「分」
+  const textOf = (x: CField) => {
+    const v = item.values[x.id]
+    return v === null || v === undefined ? '' : String(x.price && typeof v === 'number' ? v / 100 : v)
+  }
+  const [initialNums] = useState<Record<string, string>>(() => Object.fromEntries(folder.fields.filter((x) => x.type === 'number').map((x) => [x.id, textOf(x)])))
+  const [nums, setNums] = useState(initialNums)
   const [pending, setPending] = useState<Pending[]>([])
   const [removed, setRemoved] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -42,8 +49,9 @@ export function ItemSheet({ item, folder, items, today, onSaved, onClose }: {
   const set = (p: Partial<Item>) => setF({ ...f, ...p })
   const setValue = (id: string, v: string | number | null) => set({ values: { ...f.values, [id]: v } })
   const known = tagSuggestions(items)
-  const badPrice = Object.values(prices).some((s) => s.trim() && parseMoney(s) === null)
-  const ok = !!f.title.trim() && !busy && !badPrice
+  const priceIds = new Set(folder.fields.filter((x) => x.price).map((x) => x.id))
+  const badNumber = Object.entries(nums).some(([id, s]) => s.trim() !== '' && (priceIds.has(id) ? parseMoney(s) === null : parseNumberField(s) === 'invalid'))
+  const ok = !!f.title.trim() && !busy && !badNumber
   const count = f.photos.length + pending.length
 
   async function addPhotos(files: FileList | null) {
@@ -72,7 +80,7 @@ export function ItemSheet({ item, folder, items, today, onSaved, onClose }: {
   }
 
   function close() {
-    if ((!sameValue(f, item) || pending.length || removed.length || tagText.trim()) && !confirm('还没保存，确定不要了吗？')) return
+    if ((!sameValue(f, item) || !sameValue(nums, initialNums) || pending.length || removed.length || tagText.trim()) && !confirm('还没保存，确定不要了吗？')) return
     onClose()
   }
 
@@ -81,15 +89,14 @@ export function ItemSheet({ item, folder, items, today, onSaved, onClose }: {
     for (const p of pending) savePhoto(p.id, p.full, p.thumb)
     deletePhotos(removed)
     const values = { ...f.values }
-    for (const [id, s] of Object.entries(prices)) values[id] = s.trim() ? parseMoney(s) : null
-    const now = Date.now()
-    const doneAt = isDone(folder, f.status) ? (isDone(folder, item.status) ? item.doneAt : today) : null
-    const saved: Item = {
-      ...f, values, doneAt, title: f.title.trim(), link: f.link.trim(), note: f.note.trim(), tags: withPendingTag(f.tags, tagText, known),
-      photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))], createdAt: f.createdAt || now, updatedAt: now,
+    for (const [id, s] of Object.entries(nums)) {
+      const n = priceIds.has(id) ? parseMoney(s) : parseNumberField(s)
+      values[id] = s.trim() && n !== 'invalid' ? n : null
     }
-    saved.id = saveItem(saved)
-    onSaved(saved, item)
+    onSave({
+      title: f.title.trim(), status: f.status, values, link: f.link.trim(), note: f.note.trim(), tags: withPendingTag(f.tags, tagText, known),
+      photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))],
+    })
     onClose()
   }
 
@@ -113,23 +120,20 @@ export function ItemSheet({ item, folder, items, today, onSaved, onClose }: {
                 <button key={o} aria-pressed={f.values[x.id] === o} className={chip(f.values[x.id] === o)} onClick={() => setValue(x.id, f.values[x.id] === o ? null : o)}>{o}</button>
               ))}
             </div>
-          ) : x.price ? (
-            <input className={input} inputMode="decimal" value={prices[x.id] ?? ''} onChange={(e) => setPrices({ ...prices, [x.id]: e.target.value })} />
+          ) : x.type === 'number' ? (
+            <input aria-label={x.name} className={input} inputMode="decimal" value={nums[x.id] ?? ''} onChange={(e) => setNums({ ...nums, [x.id]: e.target.value })} />
           ) : (
             <input
+              aria-label={x.name}
               className={input}
               type={x.type === 'date' ? 'date' : 'text'}
-              inputMode={x.type === 'number' ? 'decimal' : undefined}
               value={f.values[x.id] === null || f.values[x.id] === undefined ? '' : String(f.values[x.id])}
-              onChange={(e) => {
-                const v = e.target.value
-                setValue(x.id, x.type === 'number' ? (v.trim() && Number.isFinite(Number(v)) ? Number(v) : v.trim() ? v : null) : v || null)
-              }}
+              onChange={(e) => setValue(x.id, e.target.value || null)}
             />
           )}
         </Field>
       ))}
-      {badPrice && <p className="mt-1 text-xs text-[#b4474f]">价格格式不对，最多两位小数</p>}
+      {badNumber && <p className="mt-1 text-xs text-[#b4474f]">数字格式不对（价格最多两位小数）</p>}
 
       <Field name={`照片 · ${count}/${MAX_PHOTOS}`}>
         <div className="flex flex-wrap gap-2">
@@ -177,8 +181,8 @@ const TYPES: [FieldType, string][] = [['text', '文字'], ['number', '数字'], 
 type StatusRow = { orig: string | null; name: string }
 
 // 新建 / 修改收藏夹：emoji、名称、状态（可以没有）、自己的栏位、排法；隐藏、删除
-export function FolderSheet({ folder, settings, items, onDeleted, onClose }: {
-  folder: Folder | null; settings: CollectionsSettings; items: Item[]; onDeleted: () => void; onClose: () => void
+export function FolderSheet({ folder, settings, items, today, onDeleted, onClose }: {
+  folder: Folder | null; settings: CollectionsSettings; items: Item[]; today: string; onDeleted: () => void; onClose: () => void
 }) {
   const [f, setF] = useState<Folder>(folder ?? { id: '', name: '', emoji: '📁', statuses: [], fields: [], layout: 'list', hidden: false, createdAt: 0 })
   const [rows, setRows] = useState<StatusRow[]>(() => (folder?.statuses ?? ['想要', '完成']).map((s) => ({ orig: folder ? s : null, name: s })))
@@ -199,18 +203,18 @@ export function FolderSheet({ folder, settings, items, onDeleted, onClose }: {
     const statuses = rows.filter((r) => r.name.trim()).map((r) => r.name.trim())
     const fields: CField[] = f.fields.map((x) => {
       const out: CField = { id: x.id, name: x.name.trim(), type: x.type }
-      if (x.type === 'select') out.options = (optionText[x.id] ?? '').split(/[、,，\n]/).map((s) => s.trim()).filter(Boolean)
+      if (x.type === 'select') out.options = parseOptions(optionText[x.id] ?? '')
       if (x.type === 'number' && x.price) out.price = true
       return out
     })
     const next: Folder = { ...f, name: f.name.trim(), statuses, fields, id: f.id || newId(), createdAt: f.createdAt || Date.now() }
     saveCollections({ folders: folder ? settings.folders.map((x) => (x.id === folder.id ? next : x)) : [...settings.folders, next] })
-    // 改了名字的状态，里面的东西跟着改；删掉的状态，里面的东西改成第一个状态
+    // 里面的东西跟着改：状态改名 / 删掉 / 调顺序、完成日期、价格开关换算、栏位换了类型
     if (folder) {
       const renamed = new Map(rows.filter((r) => r.orig && r.name.trim() && r.orig !== r.name.trim()).map((r) => [r.orig!, r.name.trim()]))
-      for (const it of items.filter((i) => i.folderId === folder.id && i.status !== null)) {
-        const s = renamed.get(it.status!) ?? (statuses.includes(it.status!) ? it.status : statuses[0] ?? null)
-        if (s !== it.status) saveItem({ ...it, status: s, doneAt: s !== null && s === statuses[statuses.length - 1] ? (it.doneAt ?? null) : null, updatedAt: Date.now() })
+      for (const it of items.filter((i) => i.folderId === folder.id)) {
+        const changed = remapItem(folder, next, renamed, it, today)
+        if (changed) saveItem({ ...changed, updatedAt: Date.now() })
       }
     }
     onClose()
@@ -282,9 +286,17 @@ export function FolderSheet({ folder, settings, items, onDeleted, onClose }: {
         </div>
       </Field>
 
+      {folder && (
+        <Field name="在收藏首页">
+          <div className="flex gap-2">
+            <button aria-pressed={!f.hidden} className={chip(!f.hidden)} onClick={() => set({ hidden: false })}>显示</button>
+            <button aria-pressed={f.hidden} className={chip(f.hidden)} onClick={() => set({ hidden: true })}>隐藏</button>
+          </div>
+        </Field>
+      )}
+
       <div className="mt-6 flex items-center gap-4">
         {folder && <button className="text-sm text-muted" onClick={remove}>删除</button>}
-        {folder && <button className="text-sm text-muted" onClick={() => { saveCollections({ folders: settings.folders.map((x) => (x.id === folder.id ? { ...x, hidden: !x.hidden } : x)) }); onClose() }}>{folder.hidden ? '取消隐藏' : '隐藏'}</button>}
         <button className={btn + ' flex-1'} disabled={!ok} onClick={save}>保存</button>
       </div>
     </Sheet>

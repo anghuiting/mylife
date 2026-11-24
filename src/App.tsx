@@ -1,5 +1,5 @@
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
 import Collections from './pages/Collections'
 import Finance from './pages/Finance'
@@ -23,17 +23,36 @@ const PAGES: Record<Module, () => ReactNode> = {
 }
 
 // 右下角圆按钮：点开弹出首页和各模块，直接切换
+// 放在 z-10：弹出面板（z-20）和看大图（z-30）会盖住它，不会挡住面板里的「保存」
 function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
   const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
   const pick = (p: Page) => {
     setOpen(false)
     if (p !== page) go(p)
   }
+  // 打开时焦点移到菜单里；Esc 关掉；方向键在格子里移动
+  useEffect(() => {
+    if (!open) return
+    menu.current?.querySelector('button')?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      const items = [...(menu.current?.querySelectorAll('button') ?? [])]
+      const i = items.indexOf(document.activeElement as HTMLButtonElement)
+      const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key]
+      if (e.key === 'Escape') setOpen(false)
+      else if (step && i >= 0) {
+        e.preventDefault()
+        items[Math.min(Math.max(i + step, 0), items.length - 1)].focus()
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [open])
   return (
     <>
       {open && <div className="fixed inset-0 z-10 bg-ink/20" onClick={() => setOpen(false)} />}
       {open && (
-        <div role="menu" className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-20 grid w-60 grid-cols-3 gap-1 rounded-3xl bg-paper p-2.5 shadow-xl">
+        <div ref={menu} role="menu" className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 grid w-60 grid-cols-3 gap-1 rounded-3xl bg-paper p-2.5 shadow-xl">
           {[{ id: 'home' as Page, emoji: '⌂', name: '首页' }, ...MODULES].map((m) => (
             <button key={m.id} role="menuitem" aria-current={m.id === page} className={`flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] ${m.id === page ? 'bg-lav-soft text-lav-deep' : 'text-muted'}`} onClick={() => pick(m.id)}>
               <span className="text-2xl leading-8">{m.emoji}</span>
@@ -45,7 +64,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
       <button
         aria-label={open ? '关闭' : '切换模块'}
         aria-expanded={open}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-20 grid size-14 place-items-center rounded-full bg-lav-deep text-2xl text-white shadow-lg active:opacity-80"
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-lav-deep text-2xl text-white shadow-lg active:opacity-80"
         onClick={() => setOpen(!open)}
       >
         {open ? '×' : '⋯'}
@@ -69,7 +88,15 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-28">
-      <ErrorBoundary key={page}>
+      {/* 首页出错时也能直接进各个模块，不会整个 App 进不去 */}
+      <ErrorBoundary
+        key={page}
+        extra={page === 'home' && (
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            {MODULES.map((m) => <button key={m.id} className="rounded-full bg-paper px-4 py-2 text-sm shadow-soft" onClick={() => go(m.id)}>{m.emoji} {m.name}</button>)}
+          </div>
+        )}
+      >
         {page === 'home' ? (
           <Home go={go} email={user.email ?? ''} />
         ) : (

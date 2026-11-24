@@ -7,6 +7,7 @@ import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
+import { safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useCollections, useEntries, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useToday } from '../ui'
@@ -40,22 +41,34 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
   const items = useItems()
   const [exporting, setExporting] = useState(false)
 
-  const t = tasks && buckets(tasks, today)
-  const h = habits && logs && todayList(habits, logs, today)
-  const otd = entries ? onThisDay(entries, today).length : 0
-  const monthCount = entries ? entries.filter((e) => e.date.startsWith(today.slice(0, 7))).length : 0
-  const mood = days && entries ? dayMood(today, days, entries) : null
-  const sleep = days?.[today] ? sleepMinutes(days[today].sleep) : null
 
+  // 每一格各自算，某一格的数据坏了只显示「—」，不会让整个首页出错
   const text: Record<Module, string> = {
-    tasks: t ? `今天 ${t.today.length} 件${t.overdue.length ? ` · 过期 ${t.overdue.length} 件` : ''}` : '…',
-    habits: h ? (h.total ? `今天完成 ${h.done}/${h.total}` : '今天没有要做的') : '…',
-    finance: txs ? `本月支出 RM ${Math.round(monthSummary(txs, today.slice(0, 7)).spend / 100).toLocaleString('en-US')}` : '…',
-    journal: entries ? (otd ? `那年今天 ${otd} 篇` : `本月 ${monthCount} 篇`) : '…',
-    wellness: days ? [mood && `${MOODS[mood - 1].emoji} ${MOODS[mood - 1].name}`, sleep !== null && `睡 ${formatDuration(sleep)}`].filter(Boolean).join(' · ') || '今天还没记' : '…',
-    collections: collections && items ? homeCollectionText(collections.folders, items) : '…',
+    tasks: safely(() => {
+      if (!tasks) return '…'
+      const t = buckets(tasks, today)
+      return `今天 ${t.today.length} 件${t.overdue.length ? ` · 过期 ${t.overdue.length} 件` : ''}`
+    }),
+    habits: safely(() => {
+      if (!habits || !logs) return '…'
+      const h = todayList(habits, logs, today)
+      return h.total ? `今天完成 ${h.done}/${h.total}` : '今天没有要做的'
+    }),
+    finance: safely(() => txs ? `本月支出 RM ${Math.round(monthSummary(txs, today.slice(0, 7)).spend / 100).toLocaleString('en-US')}` : '…'),
+    journal: safely(() => {
+      if (!entries) return '…'
+      const otd = onThisDay(entries, today).length
+      return otd ? `那年今天 ${otd} 篇` : `本月 ${entries.filter((e) => e.date.startsWith(today.slice(0, 7))).length} 篇`
+    }),
+    wellness: safely(() => {
+      if (!days || !entries) return '…'
+      const mood = dayMood(today, days, entries)
+      const sleep = days[today] ? sleepMinutes(days[today].sleep) : null
+      return [mood && `${MOODS[mood - 1].emoji} ${MOODS[mood - 1].name}`, sleep !== null && `睡 ${formatDuration(sleep)}`].filter(Boolean).join(' · ') || '今天还没记'
+    }),
+    collections: safely(() => collections && items ? homeCollectionText(collections.folders, items) : '…'),
   }
-  const mb = entries && items ? photoBytes([...entries, ...items]) / 1024 / 1024 : null
+  const mb = entries && items ? (() => { try { return photoBytes([...entries, ...items]) / 1024 / 1024 } catch { return null } })() : null
   const d = fromISO(today)
 
   return (

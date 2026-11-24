@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Folder, Item } from '../types'
-import { collectionsLoaded, DEFAULT_COLLECTIONS, folderStats, homeCollectionText, searchItems, setStatus, sortItems, subtitle } from './collections'
+import { applyDoneAt, collectionsLoaded, DEFAULT_COLLECTIONS, folderStats, homeCollectionText, onlyTimeChanged, parseNumberField, parseOptions, remapItem, searchItems, setStatus, shownFilter, sortItems, subtitle } from './collections'
+import { safely } from './text'
 import { photoBytes } from './journal'
 
 const T = '2026-11-23'
@@ -71,15 +72,16 @@ describe('搜索', () => {
   const books = F('books')
   const a = it_({ title: '被讨厌的勇气', values: { [books.fields[0].id]: '岸见一郎' }, tags: ['心理学'] })
   const b = it_({ title: '小王子', review: '最喜欢狐狸那一段', notes: [{ id: 'n', date: T, text: '摘抄：只有用心才能看清' }] })
-  const c = it_({ title: 'Nasi Lemak 店', note: '在 Bangsar' })
+  const c = it_({ title: 'Nasi Lemak 店', note: '在 Bangsar', values: { gone: '删掉的栏位里的字' } })
   it('名称、感想、笔记、标签、栏位、备注，不分大小写，开头的 # 不算', () => {
     const all = [a, b, c]
-    expect(searchItems(all, '岸见')).toEqual([a])
-    expect(searchItems(all, '#心理学')).toEqual([a])
-    expect(searchItems(all, '狐狸')).toEqual([b])
-    expect(searchItems(all, '摘抄')).toEqual([b])
-    expect(searchItems(all, 'bangsar')).toEqual([c])
-    expect(searchItems(all, '  ')).toEqual([])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, '岸见')).toEqual([a])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, '#心理学')).toEqual([a])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, '狐狸')).toEqual([b])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, '摘抄')).toEqual([b])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, 'bangsar')).toEqual([c])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, '  ')).toEqual([])
+    expect(searchItems(all, DEFAULT_COLLECTIONS.folders, '删掉的栏位')).toEqual([]) // 删掉的栏位不再搜得到
   })
 })
 
@@ -106,5 +108,62 @@ describe('设置和照片', () => {
   })
   it('照片空间也算收藏里的照片', () => {
     expect(photoBytes([it_({ photos: [{ id: 'p', bytes: 100000 }] })])).toBe(110000)
+  })
+})
+
+describe('审查发现的问题', () => {
+  const books = F('books')
+  it('新加的一项直接放在最后一个状态，也记下完成日期；本来就完成的保留原来的日期', () => {
+    expect(applyDoneAt(books, null, it_({ status: '读完' }), T).doneAt).toBe(T)
+    const done = it_({ status: '读完', doneAt: '2026-11-01' })
+    expect(applyDoneAt(books, done, { ...done, title: '改名' }, T).doneAt).toBe('2026-11-01')
+    expect(applyDoneAt(books, done, { ...done, status: '在读' }, T).doneAt).toBe(null)
+  })
+  it('只改了时间不算改动（不重复写、不跳到最上面）', () => {
+    const a = it_({ updatedAt: 1 })
+    expect(onlyTimeChanged(a, { ...a, updatedAt: 99 })).toBe(true)
+    expect(onlyTimeChanged(a, { ...a, rating: 3, updatedAt: 99 })).toBe(false)
+  })
+  it('筛选的状态被改名或删掉了，就当成「全部」', () => {
+    expect(shownFilter(books, '在读')).toBe('在读')
+    expect(shownFilter(books, '读过')).toBe(null)
+    expect(shownFilter(books, null)).toBe(null)
+  })
+  it('数字栏位：可以有小数；看不懂的不存', () => {
+    expect(parseNumberField('13.5')).toBe(13.5)
+    expect(parseNumberField('0.5')).toBe(0.5)
+    expect(parseNumberField('1,000')).toBe(1000)
+    expect(parseNumberField('')).toBe(null)
+    expect(parseNumberField('abc')).toBe('invalid')
+  })
+  it('选项去掉重复和空的', () => {
+    expect(parseOptions('便宜、中等，贵、便宜, ')).toEqual(['便宜', '中等', '贵'])
+  })
+  it('改收藏夹：状态改名、删掉、调顺序后，里面的东西跟着改，完成日期也对', () => {
+    const next = { ...books, statuses: ['想读', '读完', '在读'] } // 「在读」变成最后一个
+    const reading = it_({ status: '在读' })
+    const finished = it_({ status: '读完', doneAt: '2026-11-01' })
+    expect(remapItem(books, next, new Map(), reading, T)).toMatchObject({ status: '在读', doneAt: T })
+    expect(remapItem(books, next, new Map(), finished, T)).toMatchObject({ status: '读完', doneAt: null })
+    const renamed = { ...books, statuses: ['想读', '在读', '看完'] }
+    expect(remapItem(books, renamed, new Map([['读完', '看完']]), finished, T)).toMatchObject({ status: '看完', doneAt: '2026-11-01' })
+    const fewer = { ...books, statuses: ['在读', '读完'] }
+    expect(remapItem(books, fewer, new Map(), it_({ status: '想读' }), T)).toMatchObject({ status: '在读', doneAt: null })
+    expect(remapItem(books, books, new Map(), reading, T)).toBe(null) // 没变就不用写
+  })
+  it('改收藏夹：栏位打开 / 关掉「价格」会换算；换了类型看不懂的值就清掉', () => {
+    const f = { ...books, fields: [{ id: 'p', name: '价', type: 'number' as const }, { id: 'd', name: '日', type: 'text' as const }] }
+    const priced = { ...f, fields: [{ id: 'p', name: '价', type: 'number' as const, price: true }, { id: 'd', name: '日', type: 'date' as const }] }
+    const a = it_({ status: '想读', values: { p: 129, d: '下个月' } })
+    expect(remapItem(f, priced, new Map(), a, T)?.values).toEqual({ p: 12900, d: null })
+    expect(remapItem(priced, f, new Map(), it_({ status: '想读', values: { p: 12900 } }), T)?.values).toEqual({ p: 129 })
+  })
+  it('日期栏位里不是日期的值不会显示成 NaN', () => {
+    const tr = F('travel')
+    expect(subtitle(tr, it_({ values: { [tr.fields[0].id]: '槟城', [tr.fields[1].id]: '下个月' } }))).toBe('槟城')
+  })
+  it('首页某一格算错了也不会让整个首页出错', () => {
+    expect(safely(() => { throw new Error('坏数据') })).toBe('—')
+    expect(safely(() => '今天 3 件')).toBe('今天 3 件')
   })
 })

@@ -1,6 +1,7 @@
 import type { CField, CollectionsSettings, Folder, Item } from '../types'
 import { fromISO } from './dates'
 import { formatMoney } from './finance'
+import { sameValue } from './wellness'
 
 // 规则见 docs/2026-11-23-collections-design.md
 
@@ -23,6 +24,55 @@ export const DEFAULT_COLLECTIONS: CollectionsSettings = {
 }
 
 export const isDone = (f: Folder, status: string | null) => f.statuses.length > 0 && status === f.statuses[f.statuses.length - 1]
+
+// 完成日期：变成完成状态时记今天（新加的一项也是）；本来就完成的保留原来的日期；不是完成状态就清掉
+export function applyDoneAt(f: Folder, before: Item | null, next: Item, today: string): Item {
+  const keep = before && isDone(f, before.status) && before.doneAt
+  const doneAt = isDone(f, next.status) ? (keep ? before.doneAt : today) : null
+  return next.doneAt === doneAt ? next : { ...next, doneAt }
+}
+
+// 只改了更新时间、别的都一样 → 不用写，也不让它跳到列表最上面
+export const onlyTimeChanged = (a: Item, b: Item) => sameValue({ ...a, updatedAt: 0 }, { ...b, updatedAt: 0 })
+
+// 筛选的状态被改名或删掉了，就当成「全部」
+export const shownFilter = (f: Folder, filter: string | null) => (filter !== null && f.statuses.includes(filter) ? filter : null)
+
+// 数字栏位：可以有小数、千分位逗号；空的 → null；看不懂 → 'invalid'
+export function parseNumberField(s: string): number | null | 'invalid' {
+  const t = s.trim().replace(/,/g, '')
+  if (!t) return null
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : 'invalid'
+}
+
+// 选项：用顿号、逗号或换行隔开，去掉空的和重复的
+export const parseOptions = (text: string) => [...new Set(text.split(/[、,，\n]/).map((x) => x.trim()).filter(Boolean))]
+
+const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+
+// 改了收藏夹以后，一项要怎么跟着改：状态改名 / 删掉 / 调顺序、完成日期、价格开关换算、栏位换了类型；没变返回 null
+export function remapItem(oldF: Folder, newF: Folder, renamed: Map<string, string>, item: Item, today: string): Item | null {
+  let status = item.status
+  if (status !== null) status = renamed.get(status) ?? (newF.statuses.includes(status) ? status : (newF.statuses[0] ?? null))
+  const values = { ...item.values }
+  for (const x of newF.fields) {
+    const v = values[x.id]
+    const old = oldF.fields.find((o) => o.id === x.id)
+    if (v === null || v === undefined || !old) continue
+    if (old.type !== x.type) {
+      if (x.type === 'date') values[x.id] = isDate(v) ? v : null
+      else if (x.type === 'number') values[x.id] = String(v).trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null
+      else if (x.type === 'select') values[x.id] = (x.options ?? []).includes(String(v)) ? String(v) : null
+      else values[x.id] = String(v)
+    } else if (x.type === 'number' && !!old.price !== !!x.price && Number.isFinite(Number(v))) {
+      values[x.id] = x.price ? Math.round(Number(v) * 100) : Number(v) / 100
+    }
+  }
+  const wasDone = isDone(oldF, item.status) && item.doneAt
+  const doneAt = isDone(newF, status) ? (wasDone ? item.doneAt : today) : null
+  if (status === item.status && doneAt === item.doneAt && sameValue(values, item.values)) return null
+  return { ...item, status, doneAt, values }
+}
 
 // 换状态：变成最后一个状态记下完成日期，改回去清掉；点同一个不变
 export function setStatus(f: Folder, item: Item, status: string | null, today: string): Item {
@@ -54,17 +104,18 @@ const md = (s: string) => `${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()
 export function subtitle(f: Folder, item: Item) {
   const val = (x: CField | undefined) => (x ? item.values[x.id] : null)
   const text = val(f.fields.find((x) => (x.type === 'text' || x.type === 'select') && item.values[x.id]))
-  const date = val(f.fields.find((x) => x.type === 'date' && item.values[x.id]))
+  const date = val(f.fields.find((x) => x.type === 'date' && isDate(item.values[x.id])))
   const price = val(priceField(f))
   return [text, date ? md(String(date)) : null, price !== null && price !== '' ? formatMoney(Number(price)) : null].filter(Boolean).join(' · ')
 }
 
-// 搜名称、备注、感想、笔记、标签、自己栏位的值；不分大小写，开头的 # 不算
-export function searchItems(items: Item[], text: string) {
+// 搜名称、备注、感想、笔记、标签、自己栏位的值（删掉的栏位不算）；不分大小写，开头的 # 不算
+export function searchItems(items: Item[], folders: Folder[], text: string) {
   const t = text.trim().replace(/^#+/, '').toLowerCase()
   if (!t) return []
+  const fieldsOf = (i: Item) => folders.find((f) => f.id === i.folderId)?.fields ?? []
   return items.filter((i) =>
-    [i.title, i.note, i.review, ...i.notes.map((x) => x.text), ...i.tags, ...Object.values(i.values).map((v) => (v === null ? '' : String(v)))]
+    [i.title, i.note, i.review, ...i.notes.map((x) => x.text), ...i.tags, ...fieldsOf(i).map((x) => (i.values[x.id] == null ? '' : String(i.values[x.id])))]
       .join('\n')
       .toLowerCase()
       .includes(t),

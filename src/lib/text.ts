@@ -3,3 +3,12 @@ export function graphemes(s: string) {
   if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) return [...new Intl.Segmenter().segment(s)].map((g) => g.segment)
   return Array.from(s)
 }
+
+// 算不出来（比如某份数据坏了）就显示「—」，不让整个页面出错
+export function safely(fn: () => string, fallback = '—') {
+  try {
+    return fn()
+  } catch {
+    return fallback
+  }
+}

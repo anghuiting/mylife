@@ -104,7 +104,7 @@ export function EmojiInput({ value, onChange }: { value: string; onChange: (e: s
 }
 
 // 页面出错时不白屏：显示一句话和重新载入按钮（数据都在 Firestore 里，重新载入不会丢）
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<{ children: ReactNode; extra?: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
@@ -116,6 +116,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
         <p className="font-serif text-2xl">出了点问题</p>
         <p className="mt-2 text-sm text-muted">已经记下的内容不会丢</p>
         <button className={btn + ' mt-6'} onClick={() => location.reload()}>重新载入</button>
+        {this.props.extra}
       </div>
     )
   }
