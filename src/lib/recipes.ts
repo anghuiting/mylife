@@ -36,9 +36,18 @@ export function qtyText(n: number) {
   return String(Math.round(n * 100) / 100)
 }
 
-// 一样食材的份量（factor = 看的份数 ÷ 原本份数）：没有数量的写单位（例如「少许」），连单位都没有写「适量」
+// 单位里的范围（贴上「鸡蛋 2-3 个」时存成单位「2-3个」）：拆成上下限和真正的单位
+export function rangeOf(unit: string): { lo: number; hi: number; unit: string } | null {
+  const m = unit.match(/^(\d+(?:\.\d+)?)\s*[-~～到至]\s*(\d+(?:\.\d+)?)\s*(.*)$/)
+  return m ? { lo: Number(m[1]), hi: Number(m[2]), unit: m[3].trim() } : null
+}
+
+// 一样食材的份量（factor = 看的份数 ÷ 原本份数）：没有数量的写单位（例如「少许」），连单位都没有写「适量」；范围两头都换算
 export function amountText(i: Ingredient, factor: number) {
-  if (i.qty === null) return i.unit || '适量'
+  if (i.qty === null) {
+    const r = rangeOf(i.unit)
+    return r ? `${qtyText(r.lo * factor)}-${qtyText(r.hi * factor)}${r.unit ? ` ${r.unit}` : ''}` : i.unit || '适量'
+  }
   return `${qtyText(i.qty * factor)}${i.unit ? ` ${i.unit}` : ''}`
 }
 

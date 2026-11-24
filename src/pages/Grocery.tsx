@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { formatMoney, parseMoney } from '../lib/finance'
 import { addAmount, amountsText, CATEGORIES, estimate, groceryFrom, groupGrocery, guessCategory, mergeInto, parseAmounts, weekDays, weekSources, type Shown, type Source } from '../lib/meals'
 import { parseIngredient } from '../lib/recipes'
@@ -31,7 +31,9 @@ function ItemSheet({ listId, item, onClose }: { listId: string; item: Shown; onC
   function save() {
     if (!ok) return
     const { id, ...rest } = item
-    writeGroceryItems(listId, [{ id, item: { ...rest, name: name.trim(), amounts: parseAmounts(amounts), category, note: note.trim(), price: money } }])
+    // 数量没改就照原本的存（文字换回去会少掉一些细节）
+    const parsed = amounts === amountsText(item.amounts) ? item.amounts : parseAmounts(amounts)
+    writeGroceryItems(listId, [{ id, item: { ...rest, name: name.trim(), amounts: parsed, category, note: note.trim(), price: money } }])
     onClose()
   }
   return (
@@ -77,6 +79,9 @@ function GenerateSheet({ lists, current, recipes, week, onDone, onClose }: {
   const sources: Source[] = mode === 'week'
     ? fromWeek.filter((s) => !off.has(s.recipe.id))
     : recipes.filter((r) => picked[r.id]).map((r) => ({ recipe: r, servings: picked[r.id] }))
+  // 要加到的清单里，已经有这几道菜的食材（还没买的）：提醒一下，免得同一周生成两次
+  const target = lists.find((l) => l.id === to)
+  const again = !!target && sources.some((s) => Object.values(target.items).some((x) => !x.checked && x.from.includes(s.recipe.name)))
   const toggle = (set: Set<string>, id: string) => {
     const s = new Set(set)
     if (!s.delete(id)) s.add(id)
@@ -155,6 +160,7 @@ function GenerateSheet({ lists, current, recipes, week, onDone, onClose }: {
           <button className={chip(to === 'new') + ' px-3!'} onClick={() => setTo('new')}>新清单</button>
         </div>
       </Field>
+      {again && <p className="mt-3 text-xs text-lav-deep">清单里已经有这几道菜的食材（还没买的），再生成会把数量再加一次。</p>}
       <p className="mt-3 text-xs leading-relaxed text-muted">几人份会算进去。一样的食材、一样的单位加起来；单位不一样的分开写，不会乱换算；「适量」的只列一次。清单里还没买的同一样会合起来。</p>
       <button className={btn + ' mt-5 w-full'} disabled={!sources.length} onClick={run}>生成</button>
     </Sheet>
@@ -186,21 +192,6 @@ export default function Grocery({ recipes, genWeek, onGenDone, onSpend }: { reci
   const [editing, setEditing] = useState<Shown | null>(null)
   const [setting, setSetting] = useState(false)
   const [generating, setGenerating] = useState(!!genWeek)
-  const made = useRef(false)
-
-  // 第一次用：没有清单就先建一张「🛒 买菜」
-  useEffect(() => {
-    if (lists && !lists.length && !made.current) {
-      made.current = true
-      addGroceryList('买菜', '🛒')
-    }
-  }, [lists])
-
-  if (!lists?.length) return <p className="pt-16 text-center text-muted">载入中…</p>
-  const list = lists.find((l) => l.id === listId) ?? lists[0]
-  const groups = groupGrocery(list.items)
-  const total = estimate(list.items)
-  const hasGot = Object.values(list.items).some((x) => x.checked)
 
   function choose(id: string) {
     setListId(id)
@@ -210,6 +201,21 @@ export default function Grocery({ recipes, genWeek, onGenDone, onSpend }: { reci
       // 存不了就算了
     }
   }
+
+  if (!lists) return <p className="pt-16 text-center text-muted">载入中…</p>
+  // 还没有清单（第一次用，或全部删掉了）：按一下建一张
+  if (!lists.length) {
+    return (
+      <div className="pt-12 text-center">
+        <p className="font-serif text-xl text-muted">还没有买菜清单</p>
+        <button className={btn + ' mt-5'} onClick={() => choose(addGroceryList('买菜', '🛒'))}>🛒 建一张买菜清单</button>
+      </div>
+    )
+  }
+  const list = lists.find((l) => l.id === listId) ?? lists[0]
+  const groups = groupGrocery(list.items)
+  const total = estimate(list.items)
+  const hasGot = Object.values(list.items).some((x) => x.checked)
 
   function newList() {
     const name = prompt('新清单的名称（例如 日用品）')?.trim()
@@ -254,7 +260,7 @@ export default function Grocery({ recipes, genWeek, onGenDone, onSpend }: { reci
                     <span className={`block truncate ${x.checked ? 'line-through' : ''}`}>{x.name}</span>
                     {(x.from.length > 0 || x.note) && <span className="block truncate text-xs text-muted">{[x.note, x.from.join('、')].filter(Boolean).join(' · ')}</span>}
                   </span>
-                  <span className="shrink-0 text-right text-sm text-lav-deep tabular-nums">
+                  <span className="max-w-[45%] shrink-0 text-right text-sm break-words text-lav-deep tabular-nums">
                     {amountsText(x.amounts)}
                     {x.price !== null && <span className="block text-xs text-muted">{formatMoney(x.price)}</span>}
                   </span>

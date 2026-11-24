@@ -49,11 +49,21 @@ describe('grocery', () => {
     expect(addAmount([{ qty: 1, unit: '个' }], { qty: null, unit: '' })).toEqual([{ qty: 1, unit: '个' }])
     expect(addAmount([{ qty: null, unit: '' }], { qty: 2, unit: '个' })).toEqual([{ qty: 2, unit: '个' }])
     expect(addAmount([{ qty: null, unit: '少许' }], { qty: null, unit: '少许' })).toEqual([{ qty: null, unit: '少许' }])
+    // 适量、少许和顺序无关；有数量就不写；单位不分大小写
+    expect(addAmount([{ qty: null, unit: '' }], { qty: null, unit: '少许' })).toEqual([{ qty: null, unit: '少许' }])
+    expect(addAmount([{ qty: null, unit: '少许' }], { qty: null, unit: '' })).toEqual([{ qty: null, unit: '少许' }])
+    expect(addAmount([{ qty: null, unit: '少许' }], { qty: 2, unit: 'g' })).toEqual([{ qty: 2, unit: 'g' }])
+    expect(addAmount([{ qty: 1, unit: 'Cup' }], { qty: 1, unit: 'cup' })).toEqual([{ qty: 2, unit: 'Cup' }])
+    // 范围：上下限各自加
+    expect(addAmount([{ qty: 4, max: 6, unit: '个' }], { qty: 2, unit: '个' })).toEqual([{ qty: 6, max: 8, unit: '个' }])
   })
   it('parseAmounts', () => {
     expect(parseAmounts('500 g · 2 只')).toEqual([{ qty: 500, unit: 'g' }, { qty: 2, unit: '只' }])
     expect(parseAmounts('1½杯')).toEqual([{ qty: 1.5, unit: '杯' }])
-    expect(parseAmounts('适量')).toEqual([{ qty: null, unit: '适量' }])
+    expect(parseAmounts('适量')).toEqual([{ qty: null, unit: '' }])
+    expect(parseAmounts('2-3个')).toEqual([{ qty: 2, max: 3, unit: '个' }])
+    expect(parseAmounts('1,5 kg')).toEqual([{ qty: 1.5, unit: 'kg' }])
+    expect(parseAmounts(amountsText([{ qty: 6, max: 9, unit: '个' }]))).toEqual([{ qty: 6, max: 9, unit: '个' }])
     expect(parseAmounts('')).toEqual([])
   })
   it('amountsText', () => {
@@ -61,6 +71,7 @@ describe('grocery', () => {
     expect(amountsText([{ qty: 500, unit: 'g' }, { qty: 2, unit: '只' }])).toBe('500 g · 2 只')
     expect(amountsText([{ qty: null, unit: '' }])).toBe('适量')
     expect(amountsText([{ qty: 1.5, unit: '杯' }])).toBe('1½ 杯')
+    expect(amountsText([{ qty: 6, max: 9, unit: '个' }])).toBe('6-9 个')
   })
   it('groceryFrom scales servings, merges same names, notes where from', () => {
     const soup = recipe({ id: 's', name: '鸡汤', servings: 2, ingredients: [ing('番茄', 2, '个'), ing('鸡腿', 500, 'g'), ing('Salt', null, '')] })
@@ -70,6 +81,11 @@ describe('grocery', () => {
       ['鸡腿', '6 只 · 250 g', ['番茄炒蛋', '鸡汤']],
       ['salt', '适量', ['番茄炒蛋', '鸡汤']],
     ])
+  })
+  it('groceryFrom scales ranges', () => {
+    const a = recipe({ servings: 2, ingredients: [ing('鸡蛋', null, '2-3个')] })
+    const b = recipe({ id: 'b', name: '蛋饼', servings: 2, ingredients: [ing('鸡蛋', null, '2-3个')] })
+    expect(amountsText(groceryFrom([{ recipe: a, servings: 4 }, { recipe: b, servings: 2 }])[0].amounts)).toBe('6-9 个')
   })
   it('mergeInto: same name and not ticked merges; ticked stays apart', () => {
     const list = { id: 'l', name: '买菜', emoji: '🛒', items: { a: item({ name: '番茄', amounts: [{ qty: 1, unit: '个' }], from: ['沙拉'], order: 1 }), b: item({ name: '鸡蛋', amounts: [{ qty: 6, unit: '个' }], checked: true, order: 2 }) }, createdAt: 1, updatedAt: 1 } as GroceryList
@@ -89,5 +105,6 @@ describe('grocery', () => {
     expect(groupGrocery(items).map(([g, list]) => [g, list.map((x) => x.id)])).toEqual([['蔬果', ['c', 'a']], ['肉类海鲜', ['b']], ['已买', ['d']]])
     expect(estimate(items)).toBe(1800)
     expect(estimate({ d: items.d })).toBe(200) // 全部买了就算全部
+    expect(estimate({ a: items.a, d: items.d })).toBe(200) // 还没买的都没写价钱
   })
 })

@@ -18,6 +18,7 @@ const grocerySrc = docsSource<GroceryList>(groceryCol)
 export const useGroceryLists = () => useShared(grocerySrc)
 
 export const addGroceryList = (name: string, emoji: string) => saveDoc(groceryCol, { id: '', name, emoji, items: {}, createdAt: Date.now(), updatedAt: Date.now() })
+
 export const renameGroceryList = (id: string, name: string, emoji: string) =>
   writeFields(doc(groceryCol(), id), [{ path: ['name'], value: name }, { path: ['emoji'], value: emoji }, { path: ['updatedAt'], value: Date.now() }])
 export const deleteGroceryList = (id: string) => softDelete(doc(groceryCol(), id))

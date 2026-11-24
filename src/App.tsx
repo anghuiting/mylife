@@ -95,7 +95,7 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [page, setPage] = useState<Page>('home') // 打开 App 先看到首页
   const pageBack = useRef<(() => void) | null>(null) // 在模块里时有一层历史：按返回回到首页
-  const jumpBack = useRef<(() => void) | null>(null) // 从日历跳到某个模块时再多一层：按返回回到日历
+  const jumps = useRef<{ release: () => void; from: Module }[]>([]) // 从一个模块跳到另一个时多一层（可以连着跳好几次）：按返回一层一层回去
   const [target, setTarget] = useState<Target | null>(null)
   const [jumpedFrom, setJumpedFrom] = useState<Module | null>(null) // 跳过来的：左上角写「‹ 原来的模块」
   useEffect(
@@ -110,11 +110,11 @@ export default function App() {
   if (user === undefined) return null
   if (!user) return <Login />
 
-  // 拿掉「回原来的模块」那一层（用按钮回首页、切到别的模块时）
+  // 拿掉「回原来的模块」那几层（用按钮回首页、切到别的模块时）
   function dropJump() {
-    const release = jumpBack.current
-    jumpBack.current = null
-    release?.()
+    const all = jumps.current
+    jumps.current = []
+    for (const j of [...all].reverse()) j.release()
     setJumpedFrom(null)
   }
 
@@ -143,15 +143,16 @@ export default function App() {
 
   // 从某个模块点了别的模块的东西（例如日历上的任务、买菜清单的「记到记账」）：去那里打开它；按返回回到原来的地方
   function jump(p: Module, t: Target, from: Module, back: Target) {
-    jumpBack.current = pushBack(() => {
-      const release = jumpBack.current
-      jumpBack.current = null
-      release?.()
+    const layer = { release: () => {}, from }
+    layer.release = pushBack(() => {
+      jumps.current = jumps.current.filter((x) => x !== layer)
+      layer.release()
       scrollTo(0, 0) // 先卷回顶端；日程视图画好后自己卷到那一天
-      setJumpedFrom(null)
+      setJumpedFrom(jumps.current.at(-1)?.from ?? null) // 之前还跳过的话，左上角写再前一个模块
       setTarget(back)
       setPage(from)
     })
+    jumps.current = [...jumps.current, layer]
     setJumpedFrom(from)
     setTarget(t)
     setPage(p)

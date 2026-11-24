@@ -41,6 +41,7 @@ describe('amounts', () => {
     expect(amountText(ing('盐', null, '少许'), 2)).toBe('少许')
     expect(amountText(ing('胡椒'), 1)).toBe('适量')
     expect(amountText(ing('柠檬', 1), 0.5)).toBe('½')
+    expect(amountText(ing('鸡蛋', null, '2-3个'), 2)).toBe('4-6 个')
   })
 })
 

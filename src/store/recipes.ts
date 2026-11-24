@@ -22,7 +22,13 @@ export function addCooked(r: Recipe, c: Cooked) {
 }
 
 // 拿掉一条煮过的纪录（餐单「改回还没煮」）：要和存的那条一模一样才拿得掉，所以从读到的食谱里找
+// 拿掉的是唯一的一条、状态是「试过」：改回「想试」（「煮了」时自动改成试过的，一起退回）
 export function removeCooked(r: Recipe, cookedId: string) {
   const c = r.cooked.find((x) => x.id === cookedId)
-  if (c) writeFields(doc(recipesCol(), r.id), [{ path: ['cooked'], value: arrayRemove(c) }, { path: ['updatedAt'], value: Date.now() }])
+  if (!c) return
+  writeFields(doc(recipesCol(), r.id), [
+    { path: ['cooked'], value: arrayRemove(c) },
+    ...(r.cooked.length === 1 && r.status === 'tried' ? [{ path: ['status'], value: 'try' }] : []),
+    { path: ['updatedAt'], value: Date.now() },
+  ])
 }

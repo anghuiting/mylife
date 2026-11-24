@@ -85,7 +85,7 @@ export type Meal = {
 }
 
 // 买菜清单：users/{uid}/grocery/{id}；每一样在 items 里，一样一样写
-export type Amount = { qty: number | null; unit: string } // qty null = 适量（或写在 unit 的「少许」）
+export type Amount = { qty: number | null; unit: string; max?: number | null } // qty null = 适量（或写在 unit 的「少许」）；max 是范围（2-3 个）的上限
 export type GroceryItem = {
   name: string
   amounts: Amount[] // 单位不一样的分开（不换算）

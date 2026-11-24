@@ -8,7 +8,7 @@ import { addCooked, addTask, deleteMeal, newId, removeCooked, saveMeal, useMeals
 import type { Meal, Recipe } from '../types'
 import { btn, card, chip, Field, input, Sheet, useToday } from '../ui'
 
-export const blankMeal = (date: string): Meal => ({
+const blankMeal = (date: string): Meal => ({
   id: '', date, slot: 'dinner', recipeId: null, title: '', emoji: '🍽️', servings: 1, note: '', status: 'planned', cookedId: null, createdAt: 0,
 })
 
@@ -18,15 +18,18 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
   const [q, setQ] = useState(meal.recipeId ? '' : meal.title)
   const [prep, setPrep] = useState(false)
   const [prepTitle, setPrepTitle] = useState('')
-  const [prepDate, setPrepDate] = useState(addDays(meal.date, -1))
+  const [prepDay, setPrepDay] = useState<string | null>(null) // 没自己选就跟着这餐的日期（前一天）
+  const prepDate = prepDay ?? addDays(f.date, -1)
   const set = (p: Partial<Meal>) => setF({ ...f, ...p })
   const byId = new Map(recipes.map((r) => [r.id, r]))
   const recipe = f.recipeId ? byId.get(f.recipeId) : undefined
-  const name = recipe ? recipe.name : q.trim()
-  const found = recipe ? [] : searchRecipes(recipes, q).slice(0, 6)
+  const gone = !!f.recipeId && !recipe // 选的食谱后来被删了：用存下来的名称
+  const name = recipe ? recipe.name : gone ? f.title : q.trim()
+  const found = f.recipeId ? [] : searchRecipes(recipes, q).slice(0, 6)
   // 存的样子：选了食谱就抄一份名称和 emoji（食谱被删了还看得到）；没选就用打的字
   const edited = (): Meal => ({ ...f, title: name, emoji: recipe ? recipe.emoji : f.recipeId ? f.emoji : '🍽️', note: f.note.trim() })
-  const dirty = meal.id ? !sameValue(edited(), meal) : !!name
+  // 改过没有：和打开时的表单比（食谱后来改了名称不算改过）
+  const dirty = meal.id ? !sameValue(f, meal) || (!f.recipeId && q.trim() !== (meal.recipeId ? '' : meal.title)) : !!name
   const ok = !!name
 
   function pick(r: Recipe) {
@@ -51,11 +54,17 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
     save({ ...edited(), status: 'cooked', cookedId })
   }
 
-  // 跳过、改回还没煮：之前标「煮了」加的那一条拿掉
+  // 跳过、改回还没煮：之前标「煮了」加的那一条拿掉（从有那一条的食谱找，中途换过菜也找得到）
   function unCook(status: Meal['status']) {
-    const r = meal.recipeId ? byId.get(meal.recipeId) : undefined
+    const r = meal.cookedId ? recipes.find((x) => x.cooked.some((c) => c.id === meal.cookedId)) : undefined
     if (r && meal.cookedId) removeCooked(r, meal.cookedId)
     save({ ...edited(), status, cookedId: null })
+  }
+
+  // 看食谱会先关掉这个面板：改过就先问
+  function view(id: string) {
+    if (dirty && !confirm('还没保存，确定不要了吗？')) return
+    onView(id)
   }
 
   function close() {
@@ -73,12 +82,12 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
       </div>
 
       <Field name="吃什么">
-        {recipe ? (
+        {f.recipeId ? (
           <div className="flex items-center gap-2">
-            <button className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-lav-soft px-4 py-2.5 text-left" onClick={() => onView(recipe.id)}>
-              <span className="text-xl">{recipe.emoji}</span>
-              <span className="min-w-0 flex-1 truncate">{recipe.name}</span>
-              <span className="shrink-0 text-xs text-lav-deep">看食谱 ›</span>
+            <button className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-lav-soft px-4 py-2.5 text-left disabled:opacity-100" disabled={gone} onClick={() => recipe && view(recipe.id)}>
+              <span className="text-xl">{recipe ? recipe.emoji : f.emoji}</span>
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="shrink-0 text-xs text-lav-deep">{gone ? '食谱已删除' : '看食谱 ›'}</span>
             </button>
             <button aria-label="换一道" className="shrink-0 px-2 text-sm text-muted" onClick={() => set({ recipeId: null })}>换</button>
           </div>
@@ -120,7 +129,7 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
           {prep && (
             <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
               <input className={input + ' min-w-0'} value={prepTitle} onChange={(e) => setPrepTitle(e.target.value)} placeholder={`准备：${name || '…'}`} />
-              <input type="date" aria-label="哪天做" className={input + ' w-40! px-3!'} value={prepDate} onChange={(e) => e.target.value && setPrepDate(e.target.value)} />
+              <input type="date" aria-label="哪天做" className={input + ' w-40! px-3!'} value={prepDate} onChange={(e) => e.target.value && setPrepDay(e.target.value)} />
             </div>
           )}
         </Field>

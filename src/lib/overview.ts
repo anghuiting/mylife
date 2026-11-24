@@ -61,8 +61,8 @@ export function todayCalendar(d: CalData, today: string): { items: CalItem[]; mo
 
 // 今天的餐单：「午餐 番茄炒蛋 · 晚餐 咖喱面」
 export function mealsToday(meals: Meal[], recipes: Recipe[], today: string): string | null {
-  const list = mealsByDay(meals, today, today).get(today)
-  if (!list) return null
+  const list = mealsByDay(meals, today, today).get(today)?.filter((m) => m.status !== 'skipped')
+  if (!list?.length) return null
   const byId = new Map(recipes.map((r) => [r.id, r]))
   return list.map((m) => `${slotName(m.slot)} ${mealName(m, byId).title}`).join(' · ')
 }

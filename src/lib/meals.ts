@@ -1,6 +1,6 @@
 import type { Amount, GroceryItem, GroceryList, Meal, MealSlot, Recipe } from '../types'
 import { addDays, mondayOf } from './dates'
-import { parseQtyText, qtyText } from './recipes'
+import { parseQtyText, qtyText, rangeOf } from './recipes'
 
 export const SLOTS: [MealSlot, string][] = [['breakfast', '早餐'], ['lunch', '午餐'], ['dinner', '晚餐'], ['snack', '点心']]
 export const slotName = (s: MealSlot) => SLOTS.find(([x]) => x === s)![1]
@@ -45,31 +45,52 @@ export function weekSources(meals: Meal[], recipes: Recipe[], from: string, to: 
 
 // 加一份数量：同单位、都有数量就加起来；单位不一样多一项（不换算）；
 // 「适量」只留一个，已经有数量就不再加；有了数量把原本的「适量」拿掉
+// 没写数量的（适量、少许）只是「要一点」：有数量的时候就不用写；两个都是的留比较具体的那个（少许比适量具体）
+// 和顺序无关；单位不分大小写
+const vague = (x: Amount) => x.qty === null
+const sameUnit = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 export function addAmount(list: Amount[], a: Amount): Amount[] {
-  if (a.qty === null) {
-    if (a.unit === '') return list.length ? list : [a]
-    return list.some((x) => x.qty === null && x.unit === a.unit) ? list : [...list, a]
+  if (vague(a)) {
+    if (list.some((x) => !vague(x))) return list
+    const v = list.find(vague)
+    return !v ? [...list, a] : v.unit === '' && a.unit !== '' ? list.map((x) => (x === v ? a : x)) : list
   }
-  const rest = list.filter((x) => !(x.qty === null && x.unit === ''))
-  const same = rest.find((x) => x.qty !== null && x.unit === a.unit)
-  if (same) return rest.map((x) => (x === same ? { ...x, qty: x.qty! + a.qty! } : x))
-  return [...rest, a]
+  const rest = list.filter((x) => !vague(x))
+  const same = rest.find((x) => sameUnit(x.unit, a.unit))
+  if (!same) return [...rest, a]
+  // 范围（有 max）加起来：上下限各自加
+  const max = same.max != null || a.max != null ? (same.max ?? same.qty!) + (a.max ?? a.qty!) : null
+  return rest.map((x) => (x === same ? { ...x, qty: x.qty! + a.qty!, ...(max !== null ? { max } : {}) } : x))
 }
 
 export const amountsText = (list: Amount[]) =>
-  list.map((a) => (a.qty === null ? a.unit || '适量' : `${qtyText(a.qty)}${a.unit ? ` ${a.unit}` : ''}`)).join(' · ')
+  list
+    .map((a) => (a.qty === null ? a.unit || '适量' : `${qtyText(a.qty)}${a.max != null ? `-${qtyText(a.max)}` : ''}${a.unit ? ` ${a.unit}` : ''}`))
+    .join(' · ')
 
 // 编辑时打的数量「500 g · 2 只」：用 · , 、 分开，每段前面的数字是数量、后面是单位；没有数字的整段当单位
+// 「适量」写回成没有单位；「2-3 个」是范围；「1,5 kg」的逗号当小数点
 export function parseAmounts(text: string): Amount[] {
   return text
+    .replace(/(\d),(\d)/g, '$1.$2')
     .split(/[·,，、]/)
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((s) => {
+    .map((s): Amount => {
+      if (s === '适量') return { qty: null, unit: '' }
+      const r = rangeOf(s)
+      if (r) return { qty: r.lo, max: r.hi, unit: r.unit }
       const m = s.match(/^([\d.\/½¼¾⅓⅔ ]*\d[\d.\/½¼¾⅓⅔]*|[½¼¾⅓⅔])\s*(.*)$/)
       const q = m ? parseQtyText(m[1]) : null
       return typeof q === 'number' ? { qty: q, unit: m![2].trim() } : { qty: null, unit: s }
     })
+}
+
+// 食谱里的一样食材换成要买的数量：范围（存在单位里的「2-3个」）两头都换算
+function toAmount(qty: number | null, unit: string, factor: number): Amount {
+  if (qty !== null) return { qty: qty * factor, unit }
+  const r = rangeOf(unit)
+  return r ? { qty: r.lo * factor, max: r.hi * factor, unit: r.unit } : { qty: null, unit }
 }
 
 const key = (name: string) => name.trim().toLowerCase()
@@ -84,7 +105,7 @@ export function groceryFrom(sources: Source[]): GroceryItem[] {
       if (!name) continue
       const k = key(name)
       const g = out.get(k) ?? { name, amounts: [], category: '其他', note: '', price: null, checked: false, from: [], order: 0 }
-      g.amounts = addAmount(g.amounts, { qty: i.qty === null ? null : i.qty * factor, unit: i.unit })
+      g.amounts = addAmount(g.amounts, toAmount(i.qty, i.unit, factor))
       if (!g.from.includes(recipe.name)) g.from = [...g.from, recipe.name]
       out.set(k, g)
     }
@@ -148,9 +169,9 @@ export function groupGrocery(items: Record<string, GroceryItem>): [string, Shown
   return groups
 }
 
-// 估计总价（分）：还没买的加起来；全部买了就算全部
+// 估计总价（分）：还没买的加起来；还没买的都没写价钱（或全部买了）就算全部
 export function estimate(items: Record<string, GroceryItem>) {
   const all = Object.values(items)
-  const left = all.filter((x) => !x.checked)
-  return (left.length ? left : all).reduce((s, x) => s + (x.price ?? 0), 0)
+  const sum = (xs: GroceryItem[]) => xs.reduce((s, x) => s + (x.price ?? 0), 0)
+  return sum(all.filter((x) => !x.checked)) || sum(all)
 }

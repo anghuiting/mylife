@@ -10,9 +10,9 @@ type Doc = Record<string, unknown>
 export type Rec = Doc & { id: string }
 
 // 每条一份
-const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items', 'goals', 'events', 'recipes', 'grocery'] as const
+const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items', 'goals', 'events', 'recipes'] as const
 // 每月 / 每年一份，里面一条条记录：集合 → 记录所在的栏位
-const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs', meals: 'meals' } as const
+const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs', meals: 'meals', grocery: 'items' } as const
 // 改日期会换到别的月份的记录（key 是记录 id）；其他的 key 是日期，不会换文档
 const MOVABLE = new Set<string>(['finance', 'journal', 'meals'])
 // 设置：备份里的栏位 → meta 里的文档
