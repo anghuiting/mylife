@@ -3,20 +3,22 @@ import { useState } from 'react'
 import { auth } from '../firebase'
 import { homeCollectionText } from '../lib/collections'
 import { fromISO, weekday } from '../lib/dates'
+import { homeGoalText } from '../lib/goals'
 import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
 import { safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useCollections, useEntries, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
+import { exportData, exportJournalPhotos, useCollections, useEntries, useGoals, useHabitLogs, useHabits, useItems, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useToday } from '../ui'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
-export type Module = 'tasks' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
+export type Module = 'goals' | 'tasks' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections'
 
 export const MODULES: { id: Module; emoji: string; name: string }[] = [
+  { id: 'goals', emoji: '🎯', name: '目标' },
   { id: 'tasks', emoji: '✅', name: '任务' },
   { id: 'habits', emoji: '🌱', name: '习惯' },
   { id: 'finance', emoji: '💰', name: '记账' },
@@ -41,12 +43,14 @@ export default function Home({ go, email }: { go: (m: Module) => void; email: st
   const days = useWellDays()
   const collections = useCollections()
   const items = useItems()
+  const goals = useGoals()
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
 
 
   // 每一格各自算，某一格的数据坏了只显示「—」，不会让整个首页出错
   const text: Record<Module, string> = {
+    goals: safely(() => (goals ? homeGoalText(goals, today) : '…')),
     tasks: safely(() => {
       if (!tasks) return '…'
       const t = buckets(tasks, today)

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
 import Collections from './pages/Collections'
 import Finance from './pages/Finance'
+import Goals from './pages/Goals'
 import Habits from './pages/Habits'
 import Home, { MODULES, type Module } from './pages/Home'
 import Journal from './pages/Journal'
@@ -15,6 +16,7 @@ import { ErrorBoundary, pushBack, useBack } from './ui'
 type Page = 'home' | Module
 
 const PAGES: Record<Module, () => ReactNode> = {
+  goals: () => <Goals />,
   tasks: () => <Tasks />,
   habits: () => <Habits />,
   finance: () => <Finance />,
