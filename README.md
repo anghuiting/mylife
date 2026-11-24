@@ -177,6 +177,8 @@ users/{uid}/events/{id}                   日历事件每个一份（deletedAt =
                       一次的长度不能比重复间隔长
   skips               「只删这一次」删掉的那几次的开始日期；改开始日期或重复方式时清空
   （没有提醒通知：准时推送要一台一直开着的服务器）
+  日历上也显示其他模块有日期的东西（任务、固定支出、存钱截止、目标截止日、日记、健康、习惯、收藏的日期栏位），
+  每次从读到的资料现场算，不另外存；点了跳到那个模块打开那一项，按返回回到日历（规则在 src/lib/calendar.ts）
 
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）
   folderId, title, status, values: { 栏位 id: 值 }, photos（和日记共用 journalPhotos / journalThumbs）,
