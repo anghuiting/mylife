@@ -3,7 +3,8 @@
 
 import { sameValue } from './wellness'
 
-export const SCHEMA_VERSION = 1
+// 2：删除改成留记号（每条一份的 deletedAt；每月一份的 deleted.{id}），旧版 App 不认得，所以升版本
+export const SCHEMA_VERSION = 2
 
 type Doc = Record<string, unknown>
 export type Rec = Doc & { id: string }
@@ -25,7 +26,9 @@ export type Data = Record<ListKey, Rec[]> & Record<SettingsKey, Doc | null>
 export type Backup = Data & { app: 'mylife'; schemaVersion: number; exportedAt: string }
 
 // 以后改资料结构时，在这里加一步：把版本 n 的备份转成 n + 1
-const UPGRADES: Record<number, (b: Backup) => Backup> = {}
+const UPGRADES: Record<number, (b: Backup) => Backup> = {
+  1: (b) => b, // 版本 1 没有删除记号，不用转换
+}
 
 export function upgradeBackup(b: Backup): Backup {
   let out = b
@@ -106,13 +109,22 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
     const where = new Map<string, string>()
     if (MOVABLE.has(col)) for (const r of current[col]) for (const k of Object.keys(entriesOf(r, field))) where.set(k, r.id)
     const remove = new Map<string, [string, string][]>()
+    const drop = (docId: string, path: [string, string]) => remove.set(docId, [...(remove.get(docId) ?? []), path])
+    const now = new Map(current[col].map((r) => [r.id, entriesOf(r, 'deleted')]))
     for (const { id, ...data } of backup[col]) {
       const entries = entriesOf(data, field)
-      const fields: Write['fields'] = [...Object.keys(data).filter((k) => k !== field), ...Object.keys(entries).map((k): [string, string] => [field, k])]
-      if (fields.length) out.push({ path: [col, id], data: { ...data, [field]: entries }, fields })
+      const marks = entriesOf(data, 'deleted') // 删除记号也一条条写
+      const fields: Write['fields'] = [
+        ...Object.keys(data).filter((k) => k !== field && k !== 'deleted'),
+        ...Object.keys(entries).map((k): [string, string] => [field, k]),
+        ...Object.keys(marks).map((k): [string, string] => ['deleted', k]),
+      ]
+      if (fields.length) out.push({ path: [col, id], data: { ...data, [field]: entries, deleted: marks }, fields })
       for (const k of Object.keys(entries)) {
         const at = where.get(k)
-        if (at && at !== id) remove.set(at, [...(remove.get(at) ?? []), [field, k]])
+        if (at && at !== id) drop(at, [field, k])
+        // 备份里没删的记录，现在有删除记号：清掉，以备份为准
+        if (!marks[k] && now.get(id)?.[k]) drop(id, ['deleted', k])
       }
     }
     for (const [id, r] of remove) out.push({ path: [col, id], data: {}, remove: r })

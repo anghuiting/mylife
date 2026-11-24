@@ -81,6 +81,11 @@ describe('parseBackupFile', () => {
     }
   })
 
+  it('版本 1 的备份升到现在的版本', () => {
+    const r = parseBackupFile(JSON.stringify({ ...sample(), schemaVersion: 1 }))
+    expect(r.kind === 'data' && r.backup.schemaVersion).toBe(SCHEMA_VERSION)
+  })
+
   it('较新 App 的备份不让导入', () => {
     const r = parseBackupFile(JSON.stringify({ ...sample(), schemaVersion: SCHEMA_VERSION + 1 }))
     expect(r).toEqual({ kind: 'error', message: '这份备份来自较新的 App，请先更新 App' })
@@ -174,6 +179,20 @@ describe('restoreWrites', () => {
     apply(s, restoreWrites(sample(), empty()))
     expect(s.get('tasks/t1')).toEqual({ title: '交报告' })
     expect(s.get('tasks/t2')).toEqual({ title: '新的' })
+  })
+
+  it('删除记号一条条写，现在别的记号保留', () => {
+    const b = { ...empty(), journal: [{ id: '2026-11', month: '2026-11', entries: { e1: { title: '删了' } }, deleted: { e1: 5 } }] }
+    const s = new Map<string, Doc>([['journal/2026-11', { month: '2026-11', entries: { e9: { title: '后来删的' } }, deleted: { e9: 7 } }]])
+    apply(s, restoreWrites(b, toData(s)))
+    expect(s.get('journal/2026-11')).toEqual({ month: '2026-11', entries: { e9: { title: '后来删的' }, e1: { title: '删了' } }, deleted: { e9: 7, e1: 5 } })
+  })
+
+  it('备份里没删的记录，现在有删除记号就清掉', () => {
+    const s = asStore(sample())
+    s.set('finance/2026-11', { month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } }, deleted: { a: 9 } })
+    apply(s, restoreWrites(sample(), toData(s)))
+    expect(s.get('finance/2026-11')).toEqual({ month: '2026-11', txs: { a: { amount: 100 }, b: { amount: 200 } }, deleted: {} })
   })
 
   it('现在的设置里和默认值一样的项不保留（新设备自动存的）', () => {
