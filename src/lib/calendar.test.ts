@@ -233,6 +233,9 @@ describe('calendarDays (sources)', () => {
     expect(on(m, '2026-11-30')[0]).toMatchObject({ source: 'money', title: '电费 RM 120.00', emoji: '💡', sub: '已记', done: true, go: { page: 'finance', target: { id: 'x' } } })
     expect(on(m, '2026-12-31')[0]).toMatchObject({ sub: '还没记', done: false, go: { page: 'finance', target: { billId: 'b', date: '2026-12-31' } } })
     expect([...m.keys()]).toEqual(['2026-11-30', '2026-12-31'])
+    // 建立以前的到期日不放
+    const later = all(base({ bills: [{ ...bill, createdAt: new Date(2026, 11, 5).getTime() }] }))
+    expect([...later.keys()]).toEqual(['2026-12-31'])
   })
   it('saving deadline', () => {
     const g = { id: 's', name: '去日本', emoji: '🗾', target: 600000, deadline: '2026-12-01', moves: [], createdAt: 1 } as SavingGoal

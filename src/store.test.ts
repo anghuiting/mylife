@@ -8,10 +8,12 @@ vi.mock('firebase/firestore', () => ({
   doc: vi.fn(() => ({})),
   updateDoc,
   setDoc,
+  deleteDoc: vi.fn(() => Promise.resolve()),
   arrayUnion: vi.fn((...items: unknown[]) => ({ union: items })),
 }))
 
-const { addCategory, completeTask, deleteHabit, DEFAULT_CATEGORIES, updateTask } = await import('./store')
+const { deleteDoc } = (await import('firebase/firestore')) as unknown as { deleteDoc: ReturnType<typeof vi.fn> }
+const { addCategory, completeTask, deleteHabit, DEFAULT_CATEGORIES, reopenTask, updateTask } = await import('./store')
 
 beforeEach(() => {
   globalThis.alert = vi.fn()
@@ -48,4 +50,12 @@ it('新增分类：还没有清单时连默认分类一起合并，已经有清�
 it('重复任务完成后，下一次也属于同一个目标', () => {
   completeTask({ id: 't', title: '跑步', notes: '', date: '2026-11-24', someday: false, repeat: 'weekly', category: null, important: false, status: 'open', closedAt: null, goalId: 'g', createdAt: 1 })
   expect(setDoc).toHaveBeenCalledWith({}, expect.objectContaining({ title: '跑步', goalId: 'g', status: 'open' }))
+})
+
+it('撤销完成：下一次还没做才删掉，已经做完的留着', () => {
+  const t = { id: 'a', title: '跑步', notes: '', date: '2026-11-20', someday: false, repeat: 'daily' as const, category: null, important: false, status: 'done' as const, closedAt: 1, nextId: 'b', createdAt: 1 }
+  reopenTask(t, { ...t, id: 'b', status: 'done', nextId: 'c' })
+  expect(deleteDoc).not.toHaveBeenCalled()
+  reopenTask(t, { ...t, id: 'b', status: 'open', nextId: null })
+  expect(deleteDoc).toHaveBeenCalledTimes(1)
 })

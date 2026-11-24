@@ -111,10 +111,11 @@ export default function Finance({ target }: { target?: Target | null }) {
   const [tab, setTab] = useState<Tab>(target?.tab ?? 'ledger')
   const [back, setBack] = useState(0)
   const [editing, setEditing] = useState<Tx | null>(null)
-  // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」
+  // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」，日期是那次的到期日（还没到就用今天），记了才对得上那一次
   useOpenOnce(target?.id ? txs?.find((t) => t.id === target.id) : null, setEditing)
   const bill = target?.billId ? bills?.find((b) => b.id === target.billId) : null
-  useOpenOnce(bill && settings ? billTx(bill, settings, today) : null, setEditing)
+  const billDate = target?.date && target.date < today ? target.date : today
+  useOpenOnce(bill && settings ? billTx(bill, settings, billDate) : null, setEditing)
   const month = shownMonth(today, back)
 
   if (!txs || !settings) return <p className="pt-24 text-center text-muted">载入中…</p>

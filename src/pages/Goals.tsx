@@ -163,7 +163,7 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
       <ul className="mt-1 text-sm">
         {x.tasks.map((t) => (
           <li key={t.id} className="flex items-center gap-3 py-1.5">
-            <button aria-label={t.status === 'done' ? '标为没完成' : '完成'} onClick={() => (t.status === 'done' ? reopenTask(t) : completeTask(t))} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${t.status === 'done' ? 'bg-lav' : ''}`}>
+            <button aria-label={t.status === 'done' ? '标为没完成' : '完成'} onClick={() => (t.status === 'done' ? reopenTask(t, links.tasks.find((x) => x.id === t.nextId)) : completeTask(t))} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${t.status === 'done' ? 'bg-lav' : ''}`}>
               {t.status === 'done' && '✓'}
             </button>
             <span className={`min-w-0 flex-1 break-words ${t.status === 'done' ? 'text-muted line-through' : ''}`}>{t.title}</span>

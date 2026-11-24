@@ -37,11 +37,12 @@ export function completeTask(t: Task) {
   updateTask(t.id, { status: 'done', closedAt: Date.now(), nextId })
 }
 
-// 撤销完成；如果当时生成了下一次，真的删掉（程序自己建的，不进回收站）
-export function reopenTask(t: Task) {
-  const next = t.nextId
-  if (next) track(() => deleteDoc(doc(tasksCol(), next)))
-  updateTask(t.id, { status: 'open', closedAt: null, nextId: null })
+// 撤销完成；如果当时生成了下一次、而且还没做，真的删掉（程序自己建的，不进回收站）。
+// next 是读到的那一次：已经做完或取消了就留着（例如在日历上点了以前某一次的圆圈）
+export function reopenTask(t: Task, next?: Task) {
+  const drop = !!t.nextId && (!next || next.status === 'open')
+  if (drop) track(() => deleteDoc(doc(tasksCol(), t.nextId!)))
+  updateTask(t.id, { status: 'open', closedAt: null, nextId: drop ? null : t.nextId })
 }
 
 // ---------- 分类（任务和习惯分开存：settings.categories / settings.habitCategories） ----------

@@ -6,7 +6,7 @@ import { todayList } from './habits'
 import { MOODS, TYPES } from './journal'
 import { changes, type FieldWrite } from './sync'
 import { step } from './tasks'
-import { dayMood, formatDuration, sleepMinutes } from './wellness'
+import { formatDuration, moodsByDate, sleepMinutes } from './wellness'
 
 // 日历上的东西从哪里来；筛选的顺序和名称
 export type Source = 'event' | 'task' | 'money' | 'goal' | 'journal' | 'health' | 'habit' | 'collection'
@@ -131,51 +131,57 @@ const oneDay = (source: Source, x: Extra): CalItem => ({
 
 const inRange = (d: string | null | undefined, from: string, to: string): d is string => !!d && d >= from && d <= to
 
+// 关掉的来源整段不算（资料多的时候省时间）
 function sourceItems(d: CalData, from: string, to: string, hidden: Set<Source>): CalItem[] {
   const out: CalItem[] = []
-  const add = (source: Source, x: Extra) => hidden.has(source) || out.push(oneDay(source, x))
+  const add = (source: Source, x: Extra) => out.push(oneDay(source, x))
+  const shown = (s: Source) => !hidden.has(s)
   // 任务：没做完的放在日期那天；做完的放在完成那天；取消的不放
-  for (const t of d.tasks) {
+  if (shown('task')) for (const t of d.tasks) {
     const done = t.status === 'done'
     const date = done ? (t.closedAt ? toISO(new Date(t.closedAt)) : null) : t.status === 'open' ? t.date : null
     if (!inRange(date, from, to)) continue
     const sub = [t.important && '重要', !done && date < d.today && '过期'].filter(Boolean).join(' · ')
     add('task', { id: t.id, date, title: t.title, emoji: '✅', sub, done, important: t.important, go: { page: 'tasks', target: { id: t.id } } })
   }
-  // 固定支出：范围里每个到期日；已经记了就划掉，点了打开那一笔
-  for (const b of d.bills) {
-    for (let due = nextDue(b, from); due <= to; due = nextDue(b, addDays(due, 1))) {
-      const paid = paidTx(b, due, d.txs)
+  // 固定支出：建立以后、范围里的每个到期日；已经记了就划掉，点了打开那一笔
+  const byBill = new Map<string, Tx[]>()
+  if (shown('money')) for (const t of d.txs) if (t.billId) byBill.set(t.billId, [...(byBill.get(t.billId) ?? []), t])
+  if (shown('money')) for (const b of d.bills) {
+    const created = toISO(new Date(b.createdAt))
+    for (let due = nextDue(b, created > from ? created : from); due <= to; due = nextDue(b, addDays(due, 1))) {
+      const paid = paidTx(b, due, byBill.get(b.id) ?? [])
       add('money', {
         id: b.id, date: due, title: `${b.name} ${formatMoney(b.amount)}`, emoji: b.emoji, sub: paid ? '已记' : '还没记', done: !!paid,
         go: { page: 'finance', target: paid ? { id: paid.id } : { billId: b.id, date: due } },
       })
     }
   }
-  for (const g of d.savings) {
+  if (shown('money')) for (const g of d.savings) {
     if (inRange(g.deadline, from, to)) add('money', { id: g.id, date: g.deadline, title: g.name, emoji: g.emoji, sub: '存钱截止', go: { page: 'finance', target: { tab: 'savings' } } })
   }
-  for (const g of d.goals) {
+  if (shown('goal')) for (const g of d.goals) {
     const due = dueOf(g)
     if (isOpen(g) && inRange(due, from, to)) add('goal', { id: g.id, date: due, title: g.title, emoji: g.emoji, sub: '截止日', go: { page: 'goals', target: { id: g.id } } })
   }
-  for (const e of d.entries) {
+  if (shown('journal')) for (const e of d.entries) {
     if (!inRange(e.date, from, to)) continue
     const title = e.title.trim() || e.body.trim().split('\n')[0] || TYPES.find(([t]) => t === e.type)?.[1] || '日记'
     add('journal', { id: e.id, date: e.date, title, emoji: e.mood ? MOODS[e.mood - 1].emoji : '📖', go: { page: 'journal', target: { id: e.id } } })
   }
   // 健康和习惯：不放未来
   const last = to < d.today ? to : d.today
-  for (const [date, day] of Object.entries(d.days)) {
+  const moods = shown('health') ? moodsByDate(d.days, d.entries) : {}
+  if (shown('health')) for (const [date, day] of Object.entries(d.days)) {
     if (!inRange(date, from, last)) continue
-    const mood = dayMood(date, d.days, d.entries)
+    const mood = moods[date] ?? null
     const sleep = sleepMinutes(day.sleep)
     const moved = day.exercise.reduce((s, x) => s + x.minutes, 0)
     const parts = [mood && `心情${MOODS[mood - 1].name}`, sleep !== null && `睡 ${formatDuration(sleep)}`, moved > 0 && `运动 ${moved} 分钟`, day.weight !== null && `${day.weight} kg`]
     const title = parts.filter(Boolean).join(' · ') || '有记录'
     add('health', { id: date, date, title, emoji: mood ? MOODS[mood - 1].emoji : '🌿', go: { page: 'wellness', target: { date } } })
   }
-  if (!hidden.has('habit') && d.habits.length) {
+  if (shown('habit') && d.habits.length) {
     for (let date = from; date <= last; date = addDays(date, 1)) {
       const { done, total } = todayList(d.habits, d.logs, date)
       if (total) add('habit', { id: date, date, title: `完成 ${done}/${total}`, emoji: '🌱', go: { page: 'habits', target: {} } })
@@ -183,7 +189,7 @@ function sourceItems(d: CalData, from: string, to: string, hidden: Set<Source>):
   }
   // 收藏：没隐藏的文件夹里「日期」栏位的值
   const folders = new Map(d.folders.filter((f) => !f.hidden).map((f) => [f.id, f]))
-  for (const it of d.items) {
+  if (shown('collection')) for (const it of d.items) {
     const f = folders.get(it.folderId)
     for (const field of f?.fields ?? []) {
       const v = it.values[field.id]

@@ -90,7 +90,6 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
   )
 }
 
-// App 一直开着过了午夜时更新"今天"：回到前台、窗口获得焦点、每分钟检查一次
 // 从日历跳过来时打开指定的那一项：资料读到、找到了才开，只开一次（找不到就只停在那一页）
 export function useOpenOnce<T>(item: T | null | undefined, open: (it: T) => void) {
   const done = useRef(false)
@@ -111,6 +110,7 @@ export function useNow() {
   return now
 }
 
+// App 一直开着过了午夜时更新"今天"：回到前台、窗口获得焦点、每分钟检查一次
 export function useToday() {
   const [today, setToday] = useState(todayISO)
   useEffect(() => {

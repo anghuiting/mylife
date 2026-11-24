@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { blankEvent, calendarDays, dayText, dotCount, itemTime, layoutDay, monthDay, monthGrid, repeatText, SOURCES, type CalData, type CalItem, type Source } from '../lib/calendar'
 import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
 import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
@@ -57,20 +57,20 @@ function ItemRow({ i, sub, onOpen, onTick }: { i: CalItem } & RowProps) {
   const small = sub(i)
   const open = () => onOpen(i)
   return (
-    <div className="flex items-start gap-3 border-t border-line first:border-t-0">
-      <button aria-hidden tabIndex={-1} className={`w-14 shrink-0 py-2.5 text-left text-muted tabular-nums ${i.source === 'event' ? 'text-[13px] leading-5' : 'pt-3 text-[11px] leading-4 tracking-wider'}`} onClick={open}>
+    <div className="flex items-stretch gap-3 border-t border-line first:border-t-0">
+      <button aria-hidden tabIndex={-1} className={`flex w-14 shrink-0 flex-col items-start py-2.5 text-left text-muted tabular-nums ${i.source === 'event' ? 'text-[13px] leading-5' : 'pt-3 text-[11px] leading-4 tracking-wider'}`} onClick={open}>
         {i.source === 'event' ? itemTime(i) : SOURCE_NAME[i.source]}
         {i.from && i.to && <span className="block text-[11px]">{i.to}</span>}
       </button>
       {i.source === 'task' ? (
-        <button aria-label={i.done ? '标为没完成' : '完成'} className="grid w-6 shrink-0 place-items-center py-2.5" onClick={() => onTick(i)}>
+        <button aria-label={i.done ? '标为没完成' : '完成'} className="flex w-6 shrink-0 justify-center pt-2.5" onClick={() => onTick(i)}>
           <span className={`grid size-5 place-items-center rounded-full border-2 border-lav text-[10px] text-white ${i.done ? 'bg-lav' : ''}`}>{i.done && '✓'}</span>
         </button>
       ) : (
-        <button aria-hidden tabIndex={-1} className="w-6 shrink-0 py-2.5 text-center text-lg leading-5" onClick={open}>{i.emoji}</button>
+        <button aria-hidden tabIndex={-1} className="flex w-6 shrink-0 justify-center py-2.5 text-lg leading-5" onClick={open}>{i.emoji}</button>
       )}
-      <button className="min-w-0 flex-1 py-2.5 text-left leading-5" onClick={open}>
-        <span className={`block break-words ${i.done ? 'text-muted line-through' : ''}`}>{i.title}</span>
+      <button className="flex min-w-0 flex-1 flex-col items-start py-2.5 text-left leading-5" onClick={open}>
+        <span className={`line-clamp-2 w-full break-words ${i.done ? 'text-muted line-through' : ''}`}>{i.title}</span>
         {small && <span className="mt-0.5 block text-xs text-muted">{small}</span>}
       </button>
     </div>
@@ -117,8 +117,12 @@ function MonthView({ sel, setSel, today, days, row, onAdd }: { sel: string; setS
   )
 }
 
-function AgendaView({ today, days: daysIn, row }: { today: string; days: Days; row: RowProps }) {
-  const [[from, to], setRange] = useState(() => [today, addDays(today, 59)])
+// focus：从别的模块回来时停在那一天（在今天以前就从那天开始列）
+function AgendaView({ today, focus, days: daysIn, row }: { today: string; focus: string | null; days: Days; row: RowProps }) {
+  const [[from, to], setRange] = useState(() => [focus && focus < today ? focus : today, addDays(focus && focus > today ? focus : today, 59)])
+  useLayoutEffect(() => {
+    if (focus) document.getElementById(`day-${focus}`)?.scrollIntoView({ block: 'start' })
+  }, []) // 只在打开时卷一次
   const byDay = daysIn(from, to)
   const days = [...byDay.keys()]
   // 「周四 · 11月26日」，不是今年的加上年份
@@ -128,7 +132,7 @@ function AgendaView({ today, days: daysIn, row }: { today: string; days: Days; r
       <button className="mt-4 px-1 text-sm text-lav-deep" onClick={() => setRange([addDays(from, -60), to])}>↑ 看以前的</button>
       {days.length ? (
         days.map((d) => (
-          <section key={d} className="mt-4">
+          <section key={d} id={`day-${d}`} className="mt-4 scroll-mt-4">
             <p className="px-1 text-sm text-muted">{d === today ? <><b className="font-semibold text-ink">今天</b> · {dayText(d)}</> : heading(d)}</p>
             <DayList items={byDay.get(d)!} row={row} />
           </section>
@@ -228,24 +232,37 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
     }
   }
 
-  if (!events || !tasks || !bills || !txs || !savings || !goals || !entries || !wellDays || !habits || !logs || !collections || !items) {
-    return <p className="pt-24 text-center text-muted">载入中…</p>
-  }
-  const data: CalData = { today, events, tasks, bills, txs, savings, goals, entries, days: wellDays, habits, logs, folders: collections.folders, items }
-  const days: Days = (from, to) => calendarDays(data, from, to, hidden)
+  // 同一份资料、同一段日期只算一次（打开面板、点来源这些不用重算）
+  const days = useMemo<Days | null>(() => {
+    if (!events) return null
+    // 其他模块还没读到就先当没有，事件先显示，读到了再补上
+    const data: CalData = {
+      today, events, tasks: tasks ?? [], bills: bills ?? [], txs: txs ?? [], savings: savings ?? [], goals: goals ?? [], entries: entries ?? [],
+      days: wellDays ?? {}, habits: habits ?? [], logs: logs ?? {}, folders: collections?.folders ?? [], items: items ?? [],
+    }
+    const cache = new Map<string, Map<string, CalItem[]>>()
+    return (from, to) => {
+      const key = from + to
+      if (!cache.has(key)) cache.set(key, calendarDays(data, from, to, hidden))
+      return cache.get(key)!
+    }
+  }, [today, events, tasks, bills, txs, savings, goals, entries, wellDays, habits, logs, collections, items, hidden])
+
+  if (!events || !days) return <p className="pt-24 text-center text-muted">载入中…</p>
   const byId = new Map(events.map((e) => [e.id, e]))
-  const taskById = new Map(tasks.map((t) => [t.id, t]))
+  const taskById = new Map((tasks ?? []).map((t) => [t.id, t]))
   const row: RowProps = {
     // 小字：事件跨日的写第几天、重复的写怎么重复；其他来源用算好的
     sub: (i) => (i.source !== 'event' ? i.sub : i.days > 1 ? `第 ${i.dayN} 天 · 共 ${i.days} 天` : repeatText(byId.get(i.id)!)),
     onOpen: (i) => {
-      if (i.go) return onJump(i.go.page, i.go.target, sel)
+      // 回来时停在点的那一天（日程里点的可能不是选中的那天）
+      if (i.go) return onJump(i.go.page, i.go.target, i.date)
       const event = byId.get(i.id)
       if (event) setEditing({ event, occurrence: event.repeat === 'none' ? null : i.occurrence })
     },
     onTick: (i) => {
       const t = taskById.get(i.id)
-      if (t) (t.status === 'done' ? reopenTask(t) : completeTask(t))
+      if (t) (t.status === 'done' ? reopenTask(t, t.nextId ? taskById.get(t.nextId) : undefined) : completeTask(t))
     },
   }
   const add = (d: string, hour?: number) => setEditing({ event: blankEvent(d, today, nowTime(), hour), occurrence: null })
@@ -282,7 +299,7 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
 
       {view === 'month' && <MonthView sel={sel} setSel={setSel} today={today} days={days} row={row} onAdd={add} />}
       {/* 过了午夜从新的今天开始列 */}
-      {view === 'agenda' && <AgendaView key={today} today={today} days={days} row={row} />}
+      {view === 'agenda' && <AgendaView key={today} today={today} focus={target?.date ?? null} days={days} row={row} />}
       {view === 'day' && <DayView sel={sel} setSel={setSel} today={today} days={days} row={row} onAdd={add} />}
 
       {editing && <EventSheet key={editing.event.id || 'new'} event={editing.event} occurrence={editing.occurrence} onClose={() => setEditing(null)} />}

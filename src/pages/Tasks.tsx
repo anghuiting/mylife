@@ -33,9 +33,9 @@ function QuickAdd({ onAdd }: { onAdd: (title: string) => void }) {
   )
 }
 
-type RowProps = { t: Task; today: string; cats: Category[]; goalIds: Set<string>; showDate?: boolean; onOpen: (t: Task) => void; onMove?: (t: Task) => void }
+type RowProps = { t: Task; today: string; cats: Category[]; goalIds: Set<string>; nextOf: (t: Task) => Task | undefined; showDate?: boolean; onOpen: (t: Task) => void; onMove?: (t: Task) => void }
 
-function Row({ t, today, cats, goalIds, showDate, onOpen, onMove }: RowProps) {
+function Row({ t, today, cats, goalIds, nextOf, showDate, onOpen, onMove }: RowProps) {
   const closed = t.status !== 'open'
   const cat = cats.find((c) => c.name === t.category)
   const inGoal = !!t.goalId && goalIds.has(t.goalId) // 回收站里的目标读不到，不算
@@ -43,7 +43,7 @@ function Row({ t, today, cats, goalIds, showDate, onOpen, onMove }: RowProps) {
     <li className="flex items-center gap-3 py-3">
       <button
         aria-label={closed ? '标为未完成' : '完成'}
-        onClick={() => (closed ? reopenTask(t) : completeTask(t))}
+        onClick={() => (closed ? reopenTask(t, nextOf(t)) : completeTask(t))}
         className={`grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs ${closed ? 'border-lav bg-lav text-white' : 'border-lav'}`}
       >
         {closed && '✓'}
@@ -88,7 +88,8 @@ export default function Tasks({ target }: { target?: Target | null }) {
 
   if (!tasks) return <p className="pt-24 text-center text-muted">载入中…</p>
   const b = buckets(tasks, today)
-  const rowProps = { today, cats, goalIds: new Set((goals ?? []).map((g) => g.id)), onOpen: setEditing }
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  const rowProps = { today, cats, goalIds: new Set((goals ?? []).map((g) => g.id)), nextOf: (t: Task) => (t.nextId ? byId.get(t.nextId) : undefined), onOpen: setEditing }
   const counts: Partial<Record<View, number>> = { today: b.overdue.length + b.today.length, upcoming: b.upcoming.length, inbox: b.inbox.length, someday: b.someday.length }
 
   function quickAdd(title: string) {

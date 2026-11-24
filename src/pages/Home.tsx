@@ -17,8 +17,6 @@ import type { Module } from '../types'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
-export type { Module }
-
 export const MODULES: { id: Module; emoji: string; name: string }[] = [
   { id: 'goals', emoji: '🎯', name: '目标' },
   { id: 'tasks', emoji: '✅', name: '任务' },

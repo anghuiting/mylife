@@ -143,10 +143,10 @@ export default function App() {
       const release = jumpBack.current
       jumpBack.current = null
       release?.()
+      scrollTo(0, 0) // 先卷回顶端；日程视图画好后自己卷到那一天
       setJumped(false)
       setTarget({ date: sel })
       setPage('calendar')
-      scrollTo(0, 0)
     })
     setJumped(true)
     setTarget(t)
