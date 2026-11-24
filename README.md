@@ -193,6 +193,13 @@ users/{uid}/meals/{YYYY-MM}               餐单每月一份：meals.{id} = { da
 users/{uid}/grocery/{id}                  买菜清单一张一份：name, emoji, items.{id} = { name, amounts: [{ qty, unit }]
                       （单位不一样分开，不换算）, category, note, price（分）, checked, from（哪几道菜）, order }
 
+users/{uid}/food/{YYYY-MM}                饮食纪录每月一份：foods.{id} = { date, slot, name, emoji, qty（几份）, serving（一份是多少）,
+                      kcal（这一笔，存下来）, ref（meal: / recipe: / mine: 来源，内置的是 null）}；删除留 deleted 记号
+users/{uid}/foods/{id}                    我的食物（内置表没有的）：name, emoji, kcal（一份）, serving
+  减肥目标在 meta/wellness 的 diet：sex, birthYear, height, activity, targetWeight, pace, kcal（自己填的，null 用建议的）,
+  addExercise, startWeight, startDate；建议目标用 Mifflin-St Jeor × 活动量 − 每周目标，最少 1,200（src/lib/diet.ts）
+  内置约 170 种常见食物在 src/lib/foods.ts（大概数字）
+
 users/{uid}/items/{id}                    收藏的每一项一份（感想可以很长）
   folderId, title, status, values: { 栏位 id: 值 }, photos（和日记共用 journalPhotos / journalThumbs）,
   link, tags, note, rating（1–5 星）, review（感想）, notes: [{ id, date, text }], doneAt
