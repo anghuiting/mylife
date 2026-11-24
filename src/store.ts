@@ -1,15 +1,17 @@
-import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, getDocs, getDocsFromServer, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
+import { collection, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { auth, db } from './firebase'
+import { chunk, SCHEMA_VERSION, type Backup, type Data, type Write } from './lib/backup'
 import { todayISO } from './lib/dates'
 import { collectionsLoaded, DEFAULT_COLLECTIONS } from './lib/collections'
 import { DEFAULT_FINANCE, loadedSettings } from './lib/finance'
 import { DEFAULT_WELLNESS, shouldWriteDefaults, wellnessLoaded } from './lib/wellness'
 import { groupLogs, newStart } from './lib/habits'
+import { thumbOf } from './lib/photo'
 import { nextAfter } from './lib/tasks'
 import type { Bill, Category, CollectionsSettings, DayLog, Entry, FinanceSettings, Goal, Habit, Item, Logs, SopRun, Task, Tx, WellDay, WellnessSettings } from './types'
 
-// 数据结构见 README：tasks、habits、habitLogs、finance / journal（每月一份）、bills、savings、journalPhotos / journalThumbs、meta/settings、meta/finance
+// 数据结构见 README：tasks、habits、habitLogs、finance / journal（每月一份）、bills、savings、journalPhotos / journalThumbs、meta/settings、meta/finance、meta/system（资料版本）
 const uid = () => auth.currentUser!.uid
 const tasksCol = () => collection(db, 'users', uid(), 'tasks')
 const settingsDoc = () => doc(db, 'users', uid(), 'meta', 'settings')
@@ -27,6 +29,7 @@ const wellnessDoc = () => doc(db, 'users', uid(), 'meta', 'wellness')
 const sopRunsCol = () => collection(db, 'users', uid(), 'sopRuns')
 const itemsCol = () => collection(db, 'users', uid(), 'items')
 const collectionsDoc = () => doc(db, 'users', uid(), 'meta', 'collections')
+const systemDoc = () => doc(db, 'users', uid(), 'meta', 'system')
 
 // 写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步
 const fail = (e: Error) => alert('保存失败：' + e.message)
@@ -88,33 +91,28 @@ export function reopenTask(t: Task) {
   updateTask(t.id, { status: 'open', closedAt: null, nextId: null })
 }
 
-export async function exportData() {
-  const [tasks, settings, habits, habitLogs, finance, financeSettings, bills, savings, journal, wellness, wellnessSettings, sopRuns] = await Promise.all([
-    getDocs(tasksCol()), getDoc(settingsDoc()), getDocs(habitsCol()), getDocs(habitLogsCol()),
-    getDocs(financeCol()), getDoc(financeDoc()), getDocs(billsCol()), getDocs(savingsCol()), getDocs(journalCol()),
-    getDocs(wellnessCol()), getDoc(wellnessDoc()), getDocs(sopRunsCol()),
-  ])
-  const [items, collectionsSettings] = await Promise.all([getDocs(itemsCol()), getDoc(collectionsDoc())])
-  const all = (s: typeof tasks) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
-  const data = {
-    exportedAt: new Date().toISOString(),
-    tasks: all(tasks),
-    habits: all(habits),
-    habitLogs: all(habitLogs),
-    finance: all(finance),
-    bills: all(bills),
-    savings: all(savings),
-    journal: all(journal),
-    wellness: all(wellness),
-    sopRuns: all(sopRuns),
-    items: all(items),
-    collectionsSettings: collectionsSettings.data() ?? null,
-    settings: settings.data() ?? null,
-    financeSettings: financeSettings.data() ?? null,
-    wellnessSettings: wellnessSettings.data() ?? null,
-  }
-  download(data, `mylife-${todayISO()}.json`)
+// 读出全部资料（照片另外导出）；恢复前要从服务器读，没网就失败
+export async function fetchAll(fromServer = false): Promise<Data> {
+  const many = fromServer ? getDocsFromServer : getDocs
+  const one = fromServer ? getDocFromServer : getDoc
+  const all = async (col: CollectionReference) => (await many(col)).docs.map((d) => ({ ...d.data(), id: d.id }))
+  const data = async (ref: DocumentReference) => (await one(ref)).data() ?? null
+  const [tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items] = await Promise.all(
+    [tasksCol, habitsCol, habitLogsCol, financeCol, billsCol, savingsCol, journalCol, wellnessCol, sopRunsCol, itemsCol].map((c) => all(c())),
+  )
+  const [settings, financeSettings, wellnessSettings, collectionsSettings] = await Promise.all(
+    [settingsDoc, financeDoc, wellnessDoc, collectionsDoc].map((d) => data(d())),
+  )
+  return { tasks, habits, habitLogs, finance, bills, savings, journal, wellness, sopRuns, items, settings, financeSettings, wellnessSettings, collectionsSettings }
 }
+
+export const backupFile = (data: Data): Backup => ({ app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data })
+
+export async function exportData() {
+  download(backupFile(await fetchAll()), `mylife-${todayISO()}.json`)
+}
+
+export const downloadBackup = (data: Data, name: string) => download(backupFile(data), name)
 
 function download(data: unknown, name: string) {
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), name)
@@ -363,6 +361,56 @@ export async function exportJournalPhotos() {
   } catch (e) {
     fail(e as Error)
   }
+}
+
+// 恢复：分批写入，每批等服务器确认后再写下一批；中途失败可以再跑一次（都按 id 写，不会重复）
+export async function restore(writes: Write[], onProgress: (done: number) => void) {
+  let done = 0
+  for (const part of chunk(writes, (w) => JSON.stringify(w.data).length)) {
+    const batch = writeBatch(db)
+    for (const w of part) {
+      const ref = doc(db, 'users', uid(), ...(w.path as [string, ...string[]]))
+      if (w.fields) batch.set(ref, w.data, { mergeFields: w.fields.map((f) => (typeof f === 'string' ? f : new FieldPath(...f))) })
+      else batch.set(ref, w.data)
+    }
+    await batch.commit()
+    onProgress((done += part.length))
+  }
+}
+
+// 照片：大图写回去，小图从大图重新做
+export async function restorePhotos(photos: Record<string, string>, onProgress: (done: number) => void) {
+  let done = 0
+  for (const part of chunk(Object.entries(photos), ([, full]) => full.length, 10)) {
+    const batch = writeBatch(db)
+    for (const [id, full] of part) {
+      const thumb = await thumbOf(full)
+      thumbCache.set(id, thumb)
+      batch.set(doc(photosCol(), id), { data: full })
+      batch.set(doc(thumbsCol(), id), { data: thumb })
+    }
+    await batch.commit()
+    onProgress((done += part.length))
+  }
+}
+
+// 资料版本：服务器确认还没有时写入；资料比 App 新（旧版 App 开在别的设备上）返回 true
+export function useNewerData() {
+  const [newer, setNewer] = useState(false)
+  useEffect(
+    () =>
+      onSnapshot(
+        systemDoc(),
+        { includeMetadataChanges: true },
+        (d) => {
+          if (shouldWriteDefaults({ exists: d.exists(), fromCache: d.metadata.fromCache })) setDoc(systemDoc(), { schemaVersion: SCHEMA_VERSION }).catch(fail)
+          setNewer((d.data()?.schemaVersion ?? 0) > SCHEMA_VERSION)
+        },
+        fail,
+      ),
+    [],
+  )
+  return newer
 }
 
 // ---------- 身心健康 ----------

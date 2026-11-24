@@ -14,18 +14,22 @@ export function chooseStep(sizes: number[], target: number, limit: number) {
   return sizes.length && sizes[sizes.length - 1] <= limit ? sizes.length - 1 : null
 }
 
+const THUMB = 320
+
+function drawScaled(c: HTMLCanvasElement, img: ImageBitmap, maxSide: number) {
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+  c.width = Math.round(img.width * scale)
+  c.height = Math.round(img.height * scale)
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#fff' // 透明的 PNG 转 JPEG 时不会变黑
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.drawImage(img, 0, 0, c.width, c.height)
+}
+
 export async function compressImage(file: File) {
   const img = await createImageBitmap(file)
   const c = document.createElement('canvas') // 只用一个 canvas，iPhone 对 canvas 内存有限制
-  const ctx = c.getContext('2d')!
-  const draw = (maxSide: number) => {
-    const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
-    c.width = Math.round(img.width * scale)
-    c.height = Math.round(img.height * scale)
-    ctx.fillStyle = '#fff' // 透明的 PNG 转 JPEG 时不会变黑
-    ctx.fillRect(0, 0, c.width, c.height)
-    ctx.drawImage(img, 0, 0, c.width, c.height)
-  }
+  const draw = (maxSide: number) => drawScaled(c, img, maxSide)
   try {
     const urls: string[] = []
     let side = 0
@@ -36,9 +40,22 @@ export async function compressImage(file: File) {
     }
     const i = chooseStep(urls.map(bytesOf), TARGET, LIMIT)
     if (i === null) throw new Error('照片太大')
-    draw(320)
+    draw(THUMB)
     const thumb = c.toDataURL('image/jpeg', 0.7)
     return { full: urls[i], thumb, bytes: bytesOf(urls[i]) }
+  } finally {
+    img.close()
+    c.width = c.height = 0
+  }
+}
+
+// 从大图重新做小图（恢复照片备份时用，备份里只有大图）
+export async function thumbOf(full: string) {
+  const img = await createImageBitmap(await (await fetch(full)).blob())
+  const c = document.createElement('canvas')
+  try {
+    drawScaled(c, img, THUMB)
+    return c.toDataURL('image/jpeg', 0.7)
   } finally {
     img.close()
     c.width = c.height = 0
