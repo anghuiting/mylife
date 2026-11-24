@@ -1,67 +1,69 @@
 import type { ReactNode } from 'react'
-import { calendarDays, monthDay, type CalData, type Source } from '../lib/calendar'
-import { dateLabel } from '../lib/dates'
+import type { CalItem } from '../lib/calendar'
+import { monthDay } from '../lib/calendar'
+import { addDays, weekday } from '../lib/dates'
 import { formatMoney } from '../lib/finance'
-import { progressOf, type Links } from '../lib/goals'
-import { bodyToday, brief, habitsToday, lookBack, monthStats, nextDays, todaySpend, todayTasks, topGoals, type Stat } from '../lib/overview'
-import { orNull } from '../lib/text'
+import { brief, type DayGroup, type Stat, type TodayTask } from '../lib/overview'
 import type { Entry, Goal, Module, Target } from '../types'
-import { card, Section } from '../ui'
+import { card, label, Section } from '../ui'
 
-// 首页总览的几块：只看不改，每一行都点得进去；没有资料的那块不出现
+// 首页总览的几块：只看不改，每一行都点得进去；没有资料（或还没读到）的那块、那行不出现。
+// 数字都在 Home 里算好（读到新资料才重算），这里只负责画
 export type Go = (m: Module, target?: Target) => void
 
-// 今天那张卡片里，日历只放事件、记账、目标、收藏（任务、习惯、身心另外一行）
-const TODAY_HIDDEN = new Set<Source>(['task', 'journal', 'health', 'habit'])
-
 const more = 'text-muted'
-const pill = (text: string) => <span className="ml-1.5 rounded-full bg-lav-soft px-1.5 py-px text-[11px] text-lav-deep">{text}</span>
 
-// 一行：左边小标（同一类的第一行才写），中间内容，右边 ›
-function Line({ k, onClick, children }: { k?: string; onClick: () => void; children: ReactNode }) {
+// 一行：左边小标（同一类的第一行才写），中间内容，小标签（例如「过期」）放在外面，标题太长也看得到
+function Line({ k, tag, onClick, children }: { k?: string; tag?: string; onClick: () => void; children: ReactNode }) {
   return (
     <li>
       <button className="flex w-full items-center gap-3 py-2.5 text-left text-sm" onClick={onClick}>
         <span className="w-8 shrink-0 text-[11px] tracking-wider text-muted">{k}</span>
         <span className="min-w-0 flex-1 truncate">{children}</span>
+        {tag && <span className="shrink-0 rounded-full bg-lav-soft px-1.5 py-px text-[11px] text-lav-deep">{tag}</span>}
         <span className="shrink-0 text-muted">›</span>
       </button>
     </li>
   )
 }
 
-export function TodayCard({ data, go }: { data: CalData; go: Go }) {
-  const { today } = data
-  const tasks = orNull(() => todayTasks(data.tasks, today))
-  const cal = orNull(() => calendarDays(data, today, today, TODAY_HIDDEN).get(today) ?? [])
-  const habits = orNull(() => habitsToday(data.habits, data.logs, today))
-  const spend = orNull(() => todaySpend(data.txs, today))
-  const body = orNull(() => bodyToday(data.days, data.entries, today))
+export type TodayData = {
+  today: string
+  tasks: { list: TodayTask[]; more: number } | null
+  cal: { items: CalItem[]; more: number } | null
+  habits: { done: number; total: number; left: string[] } | null
+  spend: number | null
+  body: string | null
+}
+
+export function TodayCard({ d, go }: { d: TodayData; go: Go }) {
   const lines: ReactNode[] = []
-  tasks?.list.forEach(({ task, tag }, n) =>
-    lines.push(<Line key={'t' + task.id} k={n ? '' : '任务'} onClick={() => go('tasks', { id: task.id })}>{task.title}{tag && pill(tag)}</Line>),
+  d.tasks?.list.forEach(({ task, tag }, n) =>
+    lines.push(<Line key={'t' + task.id} k={n ? '' : '任务'} tag={tag} onClick={() => go('tasks', { id: task.id })}>{task.title}</Line>),
   )
-  if (tasks?.more) lines.push(<Line key="tmore" onClick={() => go('tasks')}><span className={more}>还有 {tasks.more} 件</span></Line>)
-  cal?.slice(0, 4).forEach((i, n) =>
-    lines.push(<Line key={i.key} k={n ? '' : '日历'} onClick={() => (i.go ? go(i.go.page, i.go.target) : go('calendar', { date: today }))}>{brief(i)}</Line>),
+  if (d.tasks?.more) lines.push(<Line key="tmore" onClick={() => go('tasks')}><span className={more}>还有 {d.tasks.more} 件</span></Line>)
+  d.cal?.items.forEach((i, n) =>
+    lines.push(<Line key={i.key} k={n ? '' : '日历'} onClick={() => (i.go ? go(i.go.page, i.go.target) : go('calendar', { date: d.today }))}>{brief(i)}</Line>),
   )
-  if (cal && cal.length > 4) lines.push(<Line key="cmore" onClick={() => go('calendar', { date: today })}><span className={more}>还有 {cal.length - 4} 件</span></Line>)
-  if (habits) lines.push(<Line key="h" k="习惯" onClick={() => go('habits')}>{habits.done}/{habits.total} · {habits.left.length ? <>还没做 <span className="tracking-widest">{habits.left.join('')}</span></> : '都做完了'}</Line>)
-  if (spend) lines.push(<Line key="s" k="支出" onClick={() => go('finance')}>今天 {formatMoney(spend)}</Line>)
-  if (body) lines.push(<Line key="b" k="身心" onClick={() => go('wellness')}>{body}</Line>)
+  if (d.cal?.more) lines.push(<Line key="cmore" onClick={() => go('calendar', { date: d.today })}><span className={more}>还有 {d.cal.more} 件</span></Line>)
+  if (d.habits) {
+    const { done, total, left } = d.habits
+    lines.push(<Line key="h" k="习惯" onClick={() => go('habits')}>{done}/{total} · {left.length ? <>还没做 <span className="tracking-widest">{left.join('')}</span></> : '都做完了'}</Line>)
+  }
+  if (d.spend) lines.push(<Line key="s" k="支出" onClick={() => go('finance')}>今天 {formatMoney(d.spend)}</Line>)
+  if (d.body) lines.push(<Line key="b" k="身心" onClick={() => go('wellness')}>{d.body}</Line>)
   if (!lines.length) return null
   return <Section title="TODAY · 今天">{lines}</Section>
 }
 
-export function NextDays({ data, go }: { data: CalData; go: Go }) {
-  const days = orNull(() => nextDays(data, data.today))
+export function NextDays({ days, today, go }: { days: DayGroup[] | null; today: string; go: Go }) {
   if (!days?.length) return null
   return (
     <Section title="接下来 7 天" right={<button className="tracking-normal text-lav-deep" onClick={() => go('calendar')}>日历 ›</button>}>
       {days.map((d) => (
         <li key={d.date}>
           <button className="flex w-full gap-3 py-2.5 text-left text-sm" onClick={() => go('calendar', { date: d.date })}>
-            <span className="w-14 shrink-0 text-xs leading-5 text-muted">{dateLabel(d.date, data.today)}<br />{monthDay(d.date)}</span>
+            <span className="w-14 shrink-0 text-xs leading-5 text-muted">{d.date === addDays(today, 1) ? '明天' : weekday(d.date)}<br />{monthDay(d.date)}</span>
             <span className="grid min-w-0 flex-1 gap-0.5 leading-5">
               {d.items.map((i) => <span key={i.key} className="truncate">{brief(i)}</span>)}
               {d.more > 0 && <span className={more}>还有 {d.more} 件</span>}
@@ -73,8 +75,7 @@ export function NextDays({ data, go }: { data: CalData; go: Go }) {
   )
 }
 
-export function MyGoals({ goals, links, go }: { goals: Goal[]; links: Links; go: Go }) {
-  const list = orNull(() => topGoals(goals).map((g) => ({ g, pct: Math.round(progressOf(g, links) * 100) })))
+export function MyGoals({ list, go }: { list: { g: Goal; pct: number }[] | null; go: Go }) {
   if (!list?.length) return null
   return (
     <Section title="我的目标" right={<button className="tracking-normal text-lav-deep" onClick={() => go('goals')}>全部 ›</button>}>
@@ -99,7 +100,7 @@ export function ThisMonth({ stats, month, go }: { stats: Stat[] | null; month: s
   if (!stats?.length) return null
   return (
     <section className="mt-6">
-      <h2 className="mb-2 px-1 text-xs tracking-[0.25em] text-muted">本月 · {Number(month.slice(5))}月</h2>
+      <h2 className={label + ' mb-2 px-1'}>本月 · {Number(month.slice(5))}月</h2>
       <div className="grid grid-cols-2 gap-3">
         {stats.map((s) => (
           <button key={s.key} className={card + ' px-4 py-3 text-left active:opacity-80'} onClick={() => go(s.page)}>
@@ -113,8 +114,7 @@ export function ThisMonth({ stats, month, go }: { stats: Stat[] | null; month: s
   )
 }
 
-export function LookBack({ entries, today, go }: { entries: Entry[]; today: string; go: Go }) {
-  const list = orNull(() => lookBack(entries, today))
+export function LookBack({ list, go }: { list: { entry: Entry; year: string; title: string }[] | null; go: Go }) {
   if (!list?.length) return null
   return (
     <Section title="那年今天">

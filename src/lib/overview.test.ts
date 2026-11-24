@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CalEvent, Entry, Goal, Habit, Task, Tx, WellDay } from '../types'
 import type { CalData } from './calendar'
-import { bodyToday, brief, habitsToday, lookBack, monthStats, nextDays, todaySpend, todayTasks, topGoals } from './overview'
+import { bodyToday, brief, habitsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from './overview'
 
 const today = '2026-11-24'
 const task = (p: Partial<Task>): Task => ({ id: 't', title: 'x', notes: '', date: today, someday: false, repeat: 'none', category: null, important: false, status: 'open', closedAt: null, createdAt: 1, ...p })
@@ -99,5 +99,37 @@ describe('brief', () => {
   it('events with time and days; other sources with their small text', () => {
     const items = nextDays(data({ events: [ev({ id: 'a', title: '牙医', emoji: '🦷', start: '2026-11-25', end: '2026-11-25', time: '10:00', endTime: '11:00' }), ev({ id: 'b', title: '旅行', emoji: '🏖️', start: '2026-11-26', end: '2026-11-28' })], tasks: [task({ title: '交房租', date: '2026-11-25', important: true })] }), today)
     expect(items.flatMap((g) => g.items.map(brief))).toEqual(['✅ 交房租 · 重要', '10:00 🦷 牙医', '🏖️ 旅行 · 3 天'])
+  })
+})
+
+describe('todayCalendar', () => {
+  it('only today, no tasks; multi-day says which day; up to 4', () => {
+    const d = data({
+      events: [
+        ev({ id: 'trip', title: '旅行', start: '2026-11-23', end: '2026-11-25' }),
+        ev({ id: 'a', title: '牙医', time: '10:00', endTime: '11:00' }),
+        ev({ id: 'z', title: '明天的', start: '2026-11-25', end: '2026-11-25' }),
+      ],
+      tasks: [task({ title: '交报告' })],
+    })
+    const r = todayCalendar(d, today)
+    expect(r.items.map(brief)).toEqual(['📅 旅行 · 第 2 天', '10:00 📅 牙医'])
+    expect(r.more).toBe(0)
+    const many = todayCalendar(data({ events: ['a', 'b', 'c', 'd', 'e'].map((id) => ev({ id, title: id })) }), today)
+    expect([many.items.length, many.more]).toEqual([4, 1])
+  })
+})
+
+describe('monthStats edge cases', () => {
+  it('no 0% cells, no 0% budget note, nothing for data not loaded yet', () => {
+    expect(monthStats({ today, budget: null, habits: [habit({})], logs: {} })).toEqual([])
+    expect(monthStats({ today, budget: 100000, txs: [tx({ amount: 400 })] })[0].sub).toBe('')
+    expect(monthStats({ today, budget: null, habits: [habit({})] })).toEqual([])
+  })
+})
+
+describe('lookBack titles', () => {
+  it('gratitude entries use their first line', () => {
+    expect(lookBack([entry({ date: '2025-11-24', type: 'gratitude', items: ['', '家人健康', ''] })], today)[0].title).toBe('家人健康')
   })
 })

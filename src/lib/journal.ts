@@ -13,6 +13,10 @@ export const MOODS = [
 
 export const TYPES: [JournalType, string][] = [['diary', '日记'], ['note', '随手记'], ['gratitude', '感恩'], ['reflection', '反思']]
 
+// 一篇的标题：没写标题用内文第一行，再没有用感恩的第一行，最后用类型名称（日历、首页用）
+export const entryTitle = (e: Entry) =>
+  e.title.trim() || e.body.trim().split('\n')[0] || e.items.find((s) => s.trim())?.trim() || TYPES.find(([t]) => t === e.type)?.[1] || '日记'
+
 export const hasContent = (e: Entry) => [e.title, e.body, ...e.items].some((s) => s.trim())
 
 // 写日记时有没有改过（改过才在关掉时问「确定不要了吗」）

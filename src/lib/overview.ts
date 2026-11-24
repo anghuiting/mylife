@@ -5,7 +5,7 @@ import { addDays, toISO } from './dates'
 import { budgetUse, formatMoney, monthSummary } from './finance'
 import { dueOf } from './goals'
 import { rate, todayList } from './habits'
-import { MOODS, onThisDay } from './journal'
+import { entryTitle, MOODS, onThisDay } from './journal'
 import { buckets } from './tasks'
 import { dayMood, formatDuration, sleepMinutes } from './wellness'
 
@@ -50,12 +50,20 @@ export function brief(i: CalItem) {
   return `${i.from ? `${i.from} ` : ''}${i.emoji} ${i.title}${days}`
 }
 
+// 今天那张卡片里的日历：只放事件、记账、目标、收藏（任务、习惯、身心另外一行）；最多 4 个
+const TODAY_HIDDEN = new Set<Source>(['task', 'journal', 'health', 'habit'])
+
+export function todayCalendar(d: CalData, today: string): { items: CalItem[]; more: number } {
+  const all = calendarDays(d, today, today, TODAY_HIDDEN).get(today) ?? []
+  return { items: all.slice(0, 4), more: Math.max(all.length - 4, 0) }
+}
+
 // ---------- 接下来 7 天 ----------
 
 export type DayGroup = { date: string; items: CalItem[]; more: number }
 
 // 明天起 7 天：日历上的事（日记、健康、习惯都是过去的事，不放）；跨日事件只放第一天；每天最多 4 项
-export const NOT_AHEAD = new Set<Source>(['journal', 'health', 'habit'])
+const NOT_AHEAD = new Set<Source>(['journal', 'health', 'habit'])
 
 export function nextDays(d: CalData, today: string): DayGroup[] {
   const out: DayGroup[] = []
@@ -78,22 +86,27 @@ export function topGoals(goals: Goal[]): Goal[] {
 
 export type Stat = { key: 'spend' | 'income' | 'tasks' | 'habits' | 'journal' | 'exercise'; label: string; value: string; sub: string; page: Module }
 
-type MonthInput = { today: string; txs: Tx[]; budget: number | null; tasks: Task[]; habits: Habit[]; logs: Record<string, Logs>; entries: Entry[]; days: Record<string, WellDay> }
+// 还没读到（null / undefined）的资料，那几格就不放，不会先显示一个错的数字
+type MonthInput = { today: string; budget: number | null; txs?: Tx[] | null; tasks?: Task[] | null; habits?: Habit[] | null; logs?: Record<string, Logs> | null; entries?: Entry[] | null; days?: Record<string, WellDay> | null }
 
-// 是 0 或算不出来的格子不放
+// 是 0 或算不出来的格子不放（「0%」也不放）
 export function monthStats({ today, txs, budget, tasks, habits, logs, entries, days }: MonthInput): Stat[] {
   const month = today.slice(0, 7)
   const out: Stat[] = []
-  const { spend, income } = monthSummary(txs, month)
-  if (spend > 0) out.push({ key: 'spend', label: '支出', value: formatMoney(spend), sub: budget ? `预算用了 ${budgetUse(spend, budget).pct}%` : '', page: 'finance' })
-  if (income > 0) out.push({ key: 'income', label: '收入', value: formatMoney(income), sub: '', page: 'finance' })
-  const done = tasks.filter((t) => t.status === 'done' && t.closedAt && toISO(new Date(t.closedAt)).startsWith(month)).length
+  if (txs) {
+    const { spend, income } = monthSummary(txs, month)
+    const used = budget ? budgetUse(spend, budget).pct : 0
+    if (spend > 0) out.push({ key: 'spend', label: '支出', value: formatMoney(spend), sub: used ? `预算用了 ${used}%` : '', page: 'finance' })
+    if (income > 0) out.push({ key: 'income', label: '收入', value: formatMoney(income), sub: '', page: 'finance' })
+  }
+  const done = tasks?.filter((t) => t.status === 'done' && t.closedAt && toISO(new Date(t.closedAt)).startsWith(month)).length
   if (done) out.push({ key: 'tasks', label: '完成任务', value: `${done} 件`, sub: '', page: 'tasks' })
-  const rates = habits.map((h) => rate(h, logs[h.id] ?? {}, `${month}-01`, today, today)).filter((r): r is number => r !== null)
-  if (rates.length) out.push({ key: 'habits', label: '习惯完成率', value: `${Math.round((rates.reduce((s, r) => s + r, 0) / rates.length) * 100)}%`, sub: '', page: 'habits' })
-  const written = entries.filter((e) => e.date.startsWith(month)).length
+  const rates = habits && logs ? habits.map((h) => rate(h, logs[h.id] ?? {}, `${month}-01`, today, today)).filter((r): r is number => r !== null) : []
+  const avg = rates.length ? Math.round((rates.reduce((s, r) => s + r, 0) / rates.length) * 100) : 0
+  if (avg) out.push({ key: 'habits', label: '习惯完成率', value: `${avg}%`, sub: '', page: 'habits' })
+  const written = entries?.filter((e) => e.date.startsWith(month)).length
   if (written) out.push({ key: 'journal', label: '日记', value: `${written} 篇`, sub: '', page: 'journal' })
-  const moves = Object.entries(days).filter(([d]) => d.startsWith(month)).flatMap(([, x]) => x.exercise)
+  const moves = Object.entries(days ?? {}).filter(([d]) => d.startsWith(month)).flatMap(([, x]) => x.exercise)
   if (moves.length) out.push({ key: 'exercise', label: '运动', value: `${moves.length} 次`, sub: `共 ${formatDuration(moves.reduce((s, x) => s + x.minutes, 0))}`, page: 'wellness' })
   return out
 }
@@ -103,5 +116,5 @@ export function monthStats({ today, txs, budget, tasks, habits, logs, entries, d
 export function lookBack(entries: Entry[], today: string) {
   return onThisDay(entries, today)
     .slice(0, 3)
-    .map(({ entry }) => ({ entry, year: entry.date.slice(0, 4), title: entry.title.trim() || entry.body.trim().split('\n')[0] || '（没有标题）' }))
+    .map(({ entry }) => ({ entry, year: entry.date.slice(0, 4), title: entryTitle(entry) }))
 }

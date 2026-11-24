@@ -1,21 +1,21 @@
 import { signOut } from 'firebase/auth'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { auth } from '../firebase'
 import { homeCollectionText } from '../lib/collections'
 import { homeCalendarText } from '../lib/calendar'
 import { fromISO, weekday } from '../lib/dates'
-import { homeGoalText } from '../lib/goals'
+import { homeGoalText, progressOf } from '../lib/goals'
 import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
 import { MOODS, onThisDay, photoBytes } from '../lib/journal'
 import { buckets } from '../lib/tasks'
-import { monthStats } from '../lib/overview'
+import { bodyToday, habitsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
 import { orNull, safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
-import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go } from './Overview'
+import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
@@ -55,13 +55,30 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
 
-  // 总览用的资料：还没读到的先当没有（那块不出现），读到了再补上
-  const data = {
-    today, events: events ?? [], tasks: tasks ?? [], bills: bills ?? [], txs: txs ?? [], savings: savings ?? [], goals: goals ?? [], entries: entries ?? [],
-    days: days ?? {}, habits: habits ?? [], logs: logs ?? {}, folders: collections?.folders ?? [], items: items ?? [],
-  }
-  const links = { tasks: data.tasks, habits: data.habits, logs: data.logs, savings: data.savings, today }
-  const stats = orNull(() => monthStats({ ...data, budget: finance?.budget.total ?? null }))
+  // 总览：每一块只在它要用的资料都读到以后才算（不然会先显示错的数字，例如还没读到打卡就写「0/2」）；
+  // 读到新资料或换日子才重算，不会每分钟、每次有一份资料更新就全部重算
+  const ahead = useMemo(() => {
+    if (!events || !tasks || !bills || !txs || !savings || !goals || !collections || !items) return null
+    const d = { today, events, tasks, bills, txs, savings, goals, entries: [], days: {}, habits: [], logs: {}, folders: collections.folders, items }
+    return { cal: orNull(() => todayCalendar(d, today)), days: orNull(() => nextDays(d, today)) }
+  }, [today, events, tasks, bills, txs, savings, goals, collections, items])
+  const todayData = useMemo<TodayData>(() => ({
+    today,
+    tasks: tasks ? orNull(() => todayTasks(tasks, today)) : null,
+    cal: ahead?.cal ?? null,
+    habits: habits && logs ? orNull(() => habitsToday(habits, logs, today)) : null,
+    spend: txs ? orNull(() => todaySpend(txs, today)) : null,
+    body: days && entries ? orNull(() => bodyToday(days, entries, today)) : null,
+  }), [today, tasks, ahead, habits, logs, txs, days, entries])
+  const goalList = useMemo(() => {
+    if (!goals || !tasks || !habits || !logs || !savings) return null
+    return orNull(() => topGoals(goals).map((g) => ({ g, pct: Math.round(progressOf(g, { tasks, habits, logs, savings, today }) * 100) })))
+  }, [goals, tasks, habits, logs, savings, today])
+  const stats = useMemo(
+    () => orNull(() => monthStats({ today, budget: finance?.budget.total ?? null, txs, tasks, habits, logs, entries, days })),
+    [today, finance, txs, tasks, habits, logs, entries, days],
+  )
+  const otd = useMemo(() => (entries ? orNull(() => lookBack(entries, today)) : null), [entries, today])
 
   // 每一格各自算，某一格的数据坏了只显示「—」，不会让整个首页出错
   const text: Record<Module, string> = {
@@ -104,7 +121,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
         <SyncBadge />
       </header>
 
-      <TodayCard data={data} go={go} />
+      <TodayCard d={todayData} go={go} />
 
       <h2 className={label + ' mt-6 mb-2 px-1'}>模块</h2>
       <div className="grid grid-cols-2 gap-3">
@@ -118,10 +135,10 @@ export default function Home({ go, email }: { go: Go; email: string }) {
         ))}
       </div>
 
-      <NextDays data={data} go={go} />
-      <MyGoals goals={data.goals} links={links} go={go} />
+      <NextDays days={ahead?.days ?? null} today={today} go={go} />
+      <MyGoals list={goalList} go={go} />
       <ThisMonth stats={stats} month={today.slice(0, 7)} go={go} />
-      <LookBack entries={data.entries} today={today} go={go} />
+      <LookBack list={otd} go={go} />
 
       <div className="mt-10 space-y-3 px-1 text-sm">
         <button className="block text-lav-deep" onClick={exportData}>导出数据（备份成文件）</button>

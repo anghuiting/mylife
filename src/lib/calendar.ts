@@ -3,7 +3,7 @@ import { addDays, clock, dateLabel, daysBetween, minutesOf, mondayOf, toISO, wee
 import { formatMoney, nextDue, paidTx } from './finance'
 import { dueOf, isOpen } from './goals'
 import { todayList } from './habits'
-import { MOODS, TYPES } from './journal'
+import { entryTitle, MOODS } from './journal'
 import { changes, type FieldWrite } from './sync'
 import { step } from './tasks'
 import { formatDuration, moodsByDate, sleepMinutes } from './wellness'
@@ -166,8 +166,7 @@ function sourceItems(d: CalData, from: string, to: string, hidden: Set<Source>):
   }
   if (shown('journal')) for (const e of d.entries) {
     if (!inRange(e.date, from, to)) continue
-    const title = e.title.trim() || e.body.trim().split('\n')[0] || TYPES.find(([t]) => t === e.type)?.[1] || '日记'
-    add('journal', { id: e.id, date: e.date, title, emoji: e.mood ? MOODS[e.mood - 1].emoji : '📖', go: { page: 'journal', target: { id: e.id } } })
+    add('journal', { id: e.id, date: e.date, title: entryTitle(e), emoji: e.mood ? MOODS[e.mood - 1].emoji : '📖', go: { page: 'journal', target: { id: e.id } } })
   }
   // 健康和习惯：不放未来
   const last = to < d.today ? to : d.today
