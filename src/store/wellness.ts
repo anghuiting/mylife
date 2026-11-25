@@ -1,14 +1,19 @@
 import { deleteDoc, deleteField, doc, FieldPath, getDocs, onSnapshot, query, setDoc, where } from 'firebase/firestore'
 import { DEFAULT_WELLNESS, shouldWriteDefaults, wellnessLoaded } from '../lib/wellness'
 import type { SopRun, WellDay, WellnessSettings } from '../types'
-import { col, fail, meta, shared, track, useShared } from './core'
+import { col, fail, meta, reportRaw, shared, track, useShared } from './core'
 
 const wellnessCol = () => col('wellness')
 const wellnessDoc = () => meta('wellness')
 const sopRunsCol = () => col('sopRuns')
 
 // 每个月一份：users/{uid}/wellness/{YYYY-MM}，days 里一天一项
-const daysSrc = shared<Record<string, WellDay>>((set, err) => onSnapshot(wellnessCol(), (s) => set(Object.assign({}, ...s.docs.map((d) => d.data().days ?? {}))), err))
+const daysSrc = shared<Record<string, WellDay>>((set, err) =>
+  onSnapshot(wellnessCol(), (s) => {
+    reportRaw('wellness', s.docs)
+    set(Object.assign({}, ...s.docs.map((d) => d.data().days ?? {})))
+  }, err),
+)
 export const useWellDays = () => useShared(daysSrc)
 
 // 写某一天：整天替换
@@ -23,6 +28,7 @@ const settingsSrc = shared<WellnessSettings>((set, err) =>
     wellnessDoc(),
     { includeMetadataChanges: true },
     (d) => {
+      reportRaw('meta/wellness', [d])
       const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
       if (shouldWriteDefaults(snap)) track(() => setDoc(wellnessDoc(), DEFAULT_WELLNESS))
       const loaded = wellnessLoaded({ ...snap, data: d.data() as Partial<WellnessSettings> | undefined })
@@ -40,6 +46,7 @@ const runsSrc = shared<Record<string, Record<string, SopRun>>>((set, err) =>
   onSnapshot(
     sopRunsCol(),
     (s) => {
+      reportRaw('sopRuns', s.docs)
       const out: Record<string, Record<string, SopRun>> = {}
       for (const d of s.docs) {
         const { sopId, runs: r } = d.data() as { sopId: string; runs?: Record<string, SopRun> }

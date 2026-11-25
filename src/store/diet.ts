@@ -1,12 +1,13 @@
 import { doc, onSnapshot } from 'firebase/firestore'
 import { liveEntries } from '../lib/sync'
 import type { FoodEntry, MyFood } from '../types'
-import { col, deleteInMonth, docsSource, reportMonthTrash, saveDoc, saveInMonth, shared, softDelete, useShared } from './core'
+import { col, deleteInMonth, docsSource, reportMonthTrash, reportRaw, saveDoc, saveInMonth, shared, softDelete, useShared } from './core'
 
 // 饮食纪录每个月一份：users/{uid}/food/{YYYY-MM}，foods 里一笔一项；deleted 里有记号的是删掉的
 const foodCol = () => col('food')
 const foodSrc = shared<FoodEntry[]>((set, err) =>
   onSnapshot(foodCol(), (s) => {
+    reportRaw('food', s.docs)
     reportMonthTrash('food', s.docs, 'foods')
     set(s.docs.flatMap((d) => liveEntries<Omit<FoodEntry, 'id'>>(d.data(), 'foods')))
   }, err),

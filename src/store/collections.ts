@@ -5,7 +5,7 @@ import { live } from '../lib/sync'
 import { shouldWriteDefaults } from '../lib/wellness'
 import type { TrashRaw } from '../lib/trash'
 import type { CollectionsSettings, Folder, Item } from '../types'
-import { binned, col, meta, reportTrash, saveDoc, shared, softDelete, track, useShared } from './core'
+import { binned, col, meta, reportRaw, reportTrash, saveDoc, shared, softDelete, track, useShared } from './core'
 
 const itemsCol = () => col('items')
 const collectionsDoc = () => meta('collections')
@@ -16,6 +16,7 @@ const settingsSrc = shared<CollectionsSettings>((set, err) =>
     collectionsDoc(),
     { includeMetadataChanges: true },
     (d) => {
+      reportRaw('meta/collections', [d])
       const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
       if (shouldWriteDefaults(snap)) track(() => setDoc(collectionsDoc(), DEFAULT_COLLECTIONS))
       const loaded = collectionsLoaded({ ...snap, data: d.data() as Partial<CollectionsSettings> | undefined })
@@ -34,6 +35,7 @@ export const saveCollections = (p: Partial<CollectionsSettings>) => track(() => 
 // 每一项一份（感想可以很长）：users/{uid}/items/{id}；deletedAt 的不显示
 const itemsSrc = shared<Item[]>((set, err) =>
   onSnapshot(itemsCol(), (s) => {
+    reportRaw('items', s.docs)
     const all = s.docs.map((d) => ({ ...(d.data() as Item), id: d.id }))
     reportTrash('item', binned(all))
     set(live(all))

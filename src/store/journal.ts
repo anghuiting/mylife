@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { todayISO } from '../lib/dates'
 import { liveEntries } from '../lib/sync'
 import type { Entry } from '../types'
-import { col, deleteInMonth, downloadBlob, fail, reportMonthTrash, saveInMonth, shared, track, useShared } from './core'
+import { col, deleteInMonth, downloadBlob, fail, reportMonthTrash, reportRaw, saveInMonth, shared, track, useShared } from './core'
 
 const journalCol = () => col('journal')
 export const photosCol = () => col('journalPhotos')
@@ -12,6 +12,7 @@ export const thumbsCol = () => col('journalThumbs')
 // 每个月一份：users/{uid}/journal/{YYYY-MM}，entries 里一篇一项；deleted 里有记号的是删掉的
 const entriesSrc = shared<Entry[]>((set, err) =>
   onSnapshot(journalCol(), (s) => {
+    reportRaw('journal', s.docs)
     reportMonthTrash('entry', s.docs, 'entries')
     set(s.docs.flatMap((d) => liveEntries<Omit<Entry, 'id'>>(d.data(), 'entries')))
   }, err),

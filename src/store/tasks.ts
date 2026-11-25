@@ -4,7 +4,7 @@ import { archiveIndex, archivePlan, mergeTasks, toArchive, unarchivePlan, type A
 import { todayISO } from '../lib/dates'
 import { nextAfter } from '../lib/tasks'
 import type { Category, Task } from '../types'
-import { binned, clean, col, meta, reportTrash, setDocWrites, shared, softDelete, track, useShared } from './core'
+import { binned, clean, col, meta, reportRaw, reportTrash, setDocWrites, shared, softDelete, track, useShared } from './core'
 
 const tasksCol = () => col('tasks')
 const archiveCol = () => col('taskArchive')
@@ -31,11 +31,13 @@ const tasksSrc = shared<Task[]>((set, err) => {
   }
   stops.push(
     onSnapshot(tasksCol(), (s) => {
+      reportRaw('tasks', s.docs)
       docs = s.docs.map((d) => ({ ...(d.data() as Task), id: d.id }))
       reportTrash('task', binned(docs))
       publish()
     }, broken),
     onSnapshot(archiveCol(), (s) => {
+      reportRaw('taskArchive', s.docs)
       archive = s.docs.map((d) => ({ month: d.id, data: d.data() }))
       publish()
     }, broken),
@@ -134,7 +136,12 @@ export const DEFAULT_HABIT_CATEGORIES: Category[] = [
   { name: '学习', color: '#93aecb' },
 ]
 
-const settingsSrc = shared<Record<string, unknown>>((set, err) => onSnapshot(settingsDoc(), (s) => set(s.data() ?? {}), err))
+const settingsSrc = shared<Record<string, unknown>>((set, err) =>
+  onSnapshot(settingsDoc(), (s) => {
+    reportRaw('meta/settings', [s])
+    set(s.data() ?? {})
+  }, err),
+)
 
 // 还没有清单时给默认分类（同一个常数，addCategory 认得出来）
 export const useCategories = () => (useShared(settingsSrc)?.categories as Category[] | undefined) ?? DEFAULT_CATEGORIES

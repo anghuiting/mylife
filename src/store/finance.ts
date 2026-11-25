@@ -3,7 +3,7 @@ import { budgetChange, DEFAULT_FINANCE, loadedSettings } from '../lib/finance'
 import { liveEntries } from '../lib/sync'
 import { shouldWriteDefaults } from '../lib/wellness'
 import type { Bill, Budget, FinanceSettings, SavingGoal, Tx } from '../types'
-import { col, deleteInMonth, docsSource, meta, reportMonthTrash, saveDoc, saveInMonth, shared, softDelete, track, useShared, writeFields } from './core'
+import { col, deleteInMonth, docsSource, meta, reportMonthTrash, reportRaw, saveDoc, saveInMonth, shared, softDelete, track, useShared, writeFields } from './core'
 
 const financeCol = () => col('finance')
 const financeDoc = () => meta('finance')
@@ -16,6 +16,7 @@ const settingsSrc = shared<FinanceSettings>((set, err) =>
     financeDoc(),
     { includeMetadataChanges: true },
     (d) => {
+      reportRaw('meta/finance', [d])
       const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
       // 服务器确认还没建过：存一次默认值，以后没网打开也能从本机读到
       if (shouldWriteDefaults(snap)) track(() => setDoc(financeDoc(), DEFAULT_FINANCE))
@@ -36,6 +37,7 @@ export const saveBudget = (s: FinanceSettings, next: Budget, month: string) => w
 // 每个月的账存成一份：users/{uid}/finance/{YYYY-MM}，txs 里一笔一项；deleted 里有记号的是删掉的
 const txsSrc = shared<Tx[]>((set, err) =>
   onSnapshot(financeCol(), (s) => {
+    reportRaw('finance', s.docs)
     reportMonthTrash('tx', s.docs, 'txs')
     set(s.docs.flatMap((d) => liveEntries<Omit<Tx, 'id'>>(d.data(), 'txs')))
   }, err),

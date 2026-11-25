@@ -7,7 +7,7 @@ import { todayISO } from '../lib/dates'
 import { DEFAULT_FINANCE } from '../lib/finance'
 import { thumbOf } from '../lib/photo'
 import { DEFAULT_WELLNESS } from '../lib/wellness'
-import { col, download, fail, meta, noteError, shared, track, uid, useShared } from './core'
+import { col, download, fail, meta, noteError, reportRaw, shared, track, uid, useShared, writeFields } from './core'
 import { photosCol, rememberThumb, thumbsCol } from './journal'
 import { archiveOld, DEFAULT_CATEGORIES, DEFAULT_HABIT_CATEGORIES } from './tasks'
 
@@ -34,6 +34,7 @@ export const backupFile = (data: Data): Backup => ({ app: 'mylife', schemaVersio
 export async function exportData() {
   try {
     download(backupFile(await fetchAll()), `mylife-${todayISO()}.json`)
+    noteBackup()
     return true
   } catch (e) {
     fail(e as Error)
@@ -41,7 +42,13 @@ export async function exportData() {
   }
 }
 
-export const downloadBackup = (data: Data, name: string) => download(backupFile(data), name)
+export function downloadBackup(data: Data, name: string) {
+  download(backupFile(data), name)
+  noteBackup()
+}
+
+// 上次下载备份的时间记在 meta/system（哪台设备下载都算），资料健康用来提醒
+export const noteBackup = () => writeFields(systemDoc(), [{ path: ['lastBackup'], value: Date.now() }])
 
 // 设置的默认值：恢复时和默认值一样的「现在才有的项」不保留（见 lib/backup 的 mergeSettings）
 export const SETTINGS_DEFAULTS = {
@@ -129,11 +136,21 @@ export function useNewerData() {
 // 本机缓存说「还没」不算数（可能是旧的），等服务器确认；还不知道时是 null，不问也不归档
 const startedSrc = shared<boolean | null>((set, err) =>
   onSnapshot(systemDoc(), { includeMetadataChanges: true }, (d) => {
+    reportRaw('meta/system', [d])
     const started = d.data()?.archiveStarted === true
     set(started ? true : d.metadata.fromCache ? null : false)
   }, err),
 )
 export const useArchiveStarted = () => useShared(startedSrc) ?? null
+
+// 资料健康要的：上次下载备份的时间、按过「不是重复」的那几组
+const systemSrc = shared<{ lastBackup: number | null; ignored: Set<string> }>((set, err) =>
+  onSnapshot(systemDoc(), (d) => {
+    const x = d.data() ?? {}
+    set({ lastBackup: typeof x.lastBackup === 'number' ? x.lastBackup : null, ignored: new Set(Object.keys(x.healthIgnore ?? {})) })
+  }, err),
+)
+export const useSystemInfo = () => useShared(systemSrc)
 
 // 按了就马上归档一次（不用等明天的检查）；没网或出错只记在同步状态面板
 // 备份没下载成功就不开始（会再问）

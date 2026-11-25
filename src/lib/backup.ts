@@ -5,7 +5,7 @@ import { sameValue } from './wellness'
 
 // 2：删除改成留记号（每条一份的 deletedAt；每月一份的 deleted.{id}），旧版 App 不认得，所以升版本
 // 3：完成很久的任务搬进 taskArchive，旧版 App 看不到也导出不了，所以升版本
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 type Doc = Record<string, unknown>
 export type Rec = Doc & { id: string }
@@ -31,6 +31,7 @@ export type Backup = Data & { app: 'mylife'; schemaVersion: number; exportedAt: 
 const UPGRADES: Record<number, (b: Backup) => Backup> = {
   1: (b) => b, // 版本 1 没有删除记号，不用转换
   2: (b) => b, // 版本 2 没有归档，不用转换
+  3: (b) => b, // 版本 3 没有以前的习惯安排、以前的预算、回顾的反思，都是新加的栏位，不用转换
 }
 
 // 服务器确认的资料版本比 App 旧（或还没有）时，升到 App 的版本

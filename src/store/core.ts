@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { auth, db } from '../firebase'
 import { createShared, type Shared } from '../lib/shared'
 import { deletedEntries, editFields, live, monthSave, nest, type DocWrite, type FieldWrite } from '../lib/sync'
+import type { Raw, RawDoc } from '../lib/health'
 import type { TrashKind, TrashRaw } from '../lib/trash'
 
 // 资料结构见 README；规则见 docs/2026-11-24-write-rules-design.md
@@ -103,12 +104,30 @@ const subscribeTrash = (l: () => void) => {
 }
 export const useTrashRaw = () => useSyncExternalStore(subscribeTrash, () => trash)
 
+// ---------- 原样的文档（资料健康用）----------
+// 监听读到的每一份文档原样留一份（不另外开监听）：资料健康用来估大小、找残缺的资料。
+// name 是集合 id（tasks、finance…），单份的是 meta/finance 这种
+let raw: Raw = {}
+const rawListeners = new Set<() => void>()
+export function reportRaw(name: string, docs: RawDoc[]) {
+  raw = { ...raw, [name]: docs }
+  rawListeners.forEach((l) => l())
+}
+const subscribeRaw = (l: () => void) => {
+  rawListeners.add(l)
+  return () => {
+    rawListeners.delete(l)
+  }
+}
+export const useRawDocs = () => useSyncExternalStore(subscribeRaw, () => raw)
+
 // App 的登录状态变了时调用：登入后检查上次没上传的修改；登出时关掉全部监听、清空资料
 export function authChanged(loggedIn: boolean) {
   if (loggedIn) checkBacklog()
   else {
     for (const s of sources) s.reset()
     trash = {}
+    raw = {}
     setSync({ backlog: false, errors: [] })
   }
 }
@@ -182,6 +201,7 @@ export const reportMonthTrash = (kind: TrashKind, docs: { id: string; data: () =
 export function docsSource<T extends { id: string; createdAt: number }>(c: () => CollectionReference, kind?: TrashKind): Shared<T[]> {
   return shared<T[]>((set, err) =>
     onSnapshot(c(), (s) => {
+      reportRaw(c().id, s.docs)
       const all = s.docs.map((d) => ({ ...d.data(), id: d.id }) as unknown as T)
       if (kind) reportTrash(kind, binned(all))
       set(live(all).sort((a, b) => a.createdAt - b.createdAt))

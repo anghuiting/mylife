@@ -93,11 +93,16 @@ describe('parseBackupFile', () => {
     expect(r.kind === 'data' && r.backup.schemaVersion).toBe(SCHEMA_VERSION)
   })
 
-  it('版本 2 的备份升到 3（归档不用转换）', () => {
-    expect(SCHEMA_VERSION).toBe(3)
+  it('版本 2 的备份升到现在的版本（归档不用转换）', () => {
     const r = parseBackupFile(JSON.stringify({ ...sample(), schemaVersion: 2 }))
-    expect(r.kind === 'data' && r.backup.schemaVersion).toBe(3)
+    expect(r.kind === 'data' && r.backup.schemaVersion).toBe(SCHEMA_VERSION)
     expect(r.kind === 'data' && r.backup.taskArchive).toEqual([])
+  })
+
+  it('版本 3 的备份升到 4，资料不变（以前的习惯安排、预算、回顾都是新加的栏位）', () => {
+    expect(SCHEMA_VERSION).toBe(4)
+    const r = parseBackupFile(JSON.stringify({ ...sample(), schemaVersion: 3 }))
+    expect(r.kind === 'data' && r.backup).toEqual({ ...sample(), schemaVersion: 4 })
   })
 
   it('较新 App 的备份不让导入', () => {
