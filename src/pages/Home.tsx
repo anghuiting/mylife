@@ -1,6 +1,4 @@
-import { signOut } from 'firebase/auth'
 import { useMemo, useState } from 'react'
-import { auth } from '../firebase'
 import { homeCollectionText } from '../lib/collections'
 import { homeCalendarText } from '../lib/calendar'
 import { fromISO, weekday } from '../lib/dates'
@@ -15,16 +13,13 @@ import { bodyToday, habitsToday, mealsToday, lookBack, monthStats, nextDays, tod
 import { hasNext, homeReviewText, periodLabel, review, startPeriod } from '../lib/review'
 import { orNull, safely } from '../lib/text'
 import { toArchive } from '../lib/archive'
-import { shown } from '../lib/trash'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMaintenance, useTrash, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useHomeOrder, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
+import { startArchive, useArchiveStarted, useMaintenance, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useHomeOrder, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
 import { wideTiles } from '../lib/modules'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, Reviews, ThisMonth, TodayCard, type Go, type ReviewRow, type TodayData } from './Overview'
-import RestoreSheet from './RestoreSheet'
 import SearchSheet, { lastSearch } from './SearchSheet'
-import TrashSheet from './TrashSheet'
 import { SyncBadge } from './SyncSheet'
 
 
@@ -34,7 +29,7 @@ const greeting = () => {
 }
 
 // 首页（总览）：今天 → 模块格子 → 接下来 7 天 → 我的目标 → 本月 → 回顾 → 那年今天；只看不改，每一行都点得进去
-export default function Home({ go, email }: { go: Go; email: string }) {
+export default function Home({ go }: { go: Go }) {
   const today = useToday()
   const now = useNow()
   const tasks = useTasks()
@@ -54,15 +49,10 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const bills = useBills()
   const savings = useSavingGoals()
   const finance = useFinanceSettings()
-  const [exporting, setExporting] = useState(false)
-  const [restoring, setRestoring] = useState(false)
-  const [binOpen, setBinOpen] = useState(false)
   const [starting, setStarting] = useState(false)
-  const trash = useTrash()
   const order = useHomeOrder()
   const wide = wideTiles(order.length)
   const health = useHealth()
-  const binned = trash ? shown(trash.rows).length : null
   // 每天一次：归档完成很久的任务、清掉回收站里满 30 天的（见 store/maintenance）
   useMaintenance()
   // 第一次归档前先问（要有该归档的任务才问）
@@ -187,19 +177,11 @@ export default function Home({ go, email }: { go: Go; email: string }) {
       <Reviews rows={reviewRows} go={go} />
       <LookBack list={otd} go={go} />
 
-      <div className="mt-10 space-y-3 px-1 text-sm">
-        <button className="block text-lav-deep" onClick={exportData}>导出数据（备份成文件）</button>
-        <button className="block text-lav-deep disabled:opacity-50" disabled={exporting} onClick={() => { setExporting(true); exportJournalPhotos().finally(() => setExporting(false)) }}>
-          {exporting ? '导出中…' : '导出照片（日记和收藏，单独一个文件）'}
-        </button>
-        <button className="block text-lav-deep" onClick={() => setRestoring(true)}>从备份恢复</button>
-        <button className="block text-lav-deep" onClick={() => setBinOpen(true)}>🗑️ 回收站{binned ? ` · ${binned} 项` : ''}</button>
-        <button className="block text-lav-deep" onClick={() => go('health')}>🩺 资料健康{health?.issues.length ? ` · ${health.issues.length} 项建议` : ''}</button>
-        <p className="text-muted">已登录：{email}</p>
-        <button className="block text-muted" onClick={() => signOut(auth)}>退出登录</button>
+      {/* 备份、回收站、帐号都在设置里；资料健康有建议时多一行，不然看不到 */}
+      <div className="mt-10 space-y-1 px-1 text-sm">
+        {!!health?.issues.length && <button className="block py-2 text-lav-deep" onClick={() => go('health')}>🩺 资料健康 · {health.issues.length} 项建议</button>}
+        <button className="block py-2 text-lav-deep" onClick={() => go('settings')}>⚙️ 设置</button>
       </div>
-      {restoring && <RestoreSheet onClose={() => setRestoring(false)} />}
-      {binOpen && <TrashSheet onClose={() => setBinOpen(false)} />}
       {searching && <SearchSheet go={(p, t) => { setSearching(false); go(p, t) }} onClose={() => setSearching(false)} />}
     </>
   )

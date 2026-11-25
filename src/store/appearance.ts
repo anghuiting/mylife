@@ -35,10 +35,15 @@ export function applyCachedTheme() {
   applyTheme(a.theme, resolveDark(a.dark, systemDark()))
 }
 
-// 登入后用资料库的设定（还没读到时用本机记的），换上颜色并记在本机
-export function useAppearance(): Appearance {
+// 现在选的（还没读到设定时用本机记的）
+export function useAppearanceChoice(): Appearance {
   const settings = useSettings()
-  const a = settings ? read(settings) : cached()
+  return settings ? read(settings) : cached()
+}
+
+// 登入后照设定换上颜色并记在本机（App 最上层用一次）
+export function useAppearance(): Appearance {
+  const a = useAppearanceChoice()
   const sys = useSyncExternalStore(subscribeSystem, systemDark)
   const dark = resolveDark(a.dark, sys)
   useEffect(() => {

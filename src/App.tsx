@@ -14,6 +14,7 @@ import Login from './pages/Login'
 import QuickAdd from './pages/QuickAdd'
 import Recipes from './pages/Recipes'
 import Review from './pages/Review'
+import Settings from './pages/Settings'
 import Tasks from './pages/Tasks'
 import Timeline from './pages/Timeline'
 import Wellness from './pages/Wellness'
@@ -21,14 +22,14 @@ import { authChanged, useAppearance, useHomeOrder, useNewerData } from './store'
 import type { Module, Page, Target } from './types'
 import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
 
-// 从一页跳到某个模块打开某一项；按返回回到原来那页（back 是回去时要停在哪里）
-type Jump = (page: Module, target: Target, from: Page, back: Target) => void
+// 从一页跳到另一页（模块，或设置里点资料健康）打开某一项；按返回回到原来那页（back 是回去时要停在哪里）
+type Jump = (page: Exclude<Page, 'home'>, target: Target, from: Page, back: Target) => void
 
 // 左上角「‹ 原来那页」的名字
-const NAMES: Record<Exclude<Page, 'home'>, string> = { ...Object.fromEntries(MODULES.map((m) => [m.id, m.name])) as Record<Module, string>, review: '回顾', timeline: '时间线', health: '资料健康' }
+const NAMES: Record<Exclude<Page, 'home'>, string> = { ...Object.fromEntries(MODULES.map((m) => [m.id, m.name])) as Record<Module, string>, review: '回顾', timeline: '时间线', health: '资料健康', settings: '设置' }
 
 // target：跳过来时要打开的那一项（回到原来的模块时是当时停的地方，例如日历的那一天）
-const PAGES: Record<Exclude<Page, 'home'>, (target: Target | null, jump: Jump) => ReactNode> = {
+const PAGES: Record<Exclude<Page, 'home'>, (target: Target | null, jump: Jump, email: string) => ReactNode> = {
   goals: (t) => <Goals target={t} />,
   tasks: (t) => <Tasks target={t} />,
   calendar: (t, jump) => <Calendar target={t} onJump={(p, x, sel) => jump(p, x, 'calendar', { date: sel })} />,
@@ -42,6 +43,7 @@ const PAGES: Record<Exclude<Page, 'home'>, (target: Target | null, jump: Jump) =
   review: (t, jump) => <Review target={t} onJump={(p, x) => jump(p, x, 'review', {})} />,
   timeline: (t, jump) => <Timeline target={t} onJump={(p, x) => jump(p, x, 'timeline', {})} />,
   health: (_, jump) => <Health onJump={(p, x) => jump(p, x, 'health', {})} />,
+  settings: (_, jump, email) => <Settings email={email} onJump={(p, x) => jump(p, x, 'settings', {})} />,
 }
 
 // 右下角圆按钮（＋ 快速添加的右边）：点开弹出首页和各模块，直接切换
@@ -159,7 +161,7 @@ export default function App() {
   }
 
   // 从某个模块点了别的模块的东西（例如日历上的任务、买菜清单的「记到记账」）：去那里打开它；按返回回到原来的地方
-  function jump(p: Module, t: Target, from: Page, back: Target) {
+  function jump(p: Exclude<Page, 'home'>, t: Target, from: Page, back: Target) {
     const layer = { release: () => {}, from }
     layer.release = pushBack(() => {
       jumps.current = jumps.current.filter((x) => x !== layer)
@@ -190,7 +192,7 @@ export default function App() {
         )}
       >
         {page === 'home' ? (
-          <Home go={go} email={user.email ?? ''} />
+          <Home go={go} />
         ) : (
           <>
             {jumpedFrom ? (
@@ -202,7 +204,7 @@ export default function App() {
                 <span className="grid size-9 place-items-center rounded-full bg-paper text-ink shadow-soft"><HomeIcon /></span>首页
               </button>
             )}
-            {PAGES[page](target, jump)}
+            {PAGES[page](target, jump, user.email ?? '')}
           </>
         )}
       </ErrorBoundary>
