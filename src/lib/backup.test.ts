@@ -32,7 +32,7 @@ function apply(store: Map<string, Doc>, writes: Write[]) {
 
 const empty = (): Backup => ({
   app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: '2026-11-24T00:00:00.000Z',
-  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [], events: [], recipes: [], meals: [], grocery: [], food: [], foods: [],
+  tasks: [], habits: [], habitLogs: [], finance: [], bills: [], savings: [], journal: [], wellness: [], sopRuns: [], items: [], goals: [], events: [], recipes: [], meals: [], grocery: [], food: [], foods: [], taskArchive: [],
   settings: null, financeSettings: null, wellnessSettings: null, collectionsSettings: null,
 })
 
@@ -91,6 +91,13 @@ describe('parseBackupFile', () => {
   it('版本 1 的备份升到现在的版本', () => {
     const r = parseBackupFile(JSON.stringify({ ...sample(), schemaVersion: 1 }))
     expect(r.kind === 'data' && r.backup.schemaVersion).toBe(SCHEMA_VERSION)
+  })
+
+  it('版本 2 的备份升到 3（归档不用转换）', () => {
+    expect(SCHEMA_VERSION).toBe(3)
+    const r = parseBackupFile(JSON.stringify({ ...sample(), schemaVersion: 2 }))
+    expect(r.kind === 'data' && r.backup.schemaVersion).toBe(3)
+    expect(r.kind === 'data' && r.backup.taskArchive).toEqual([])
   })
 
   it('较新 App 的备份不让导入', () => {
@@ -224,6 +231,24 @@ describe('restoreWrites', () => {
   })
 })
 
+describe('restoreWrites：任务归档', () => {
+  const done = { title: '旧任务', status: 'done', closedAt: 1, createdAt: 1 }
+  it('备份里归档的任务，现在在任务清单里（有没有删都算）：写回任务清单', () => {
+    const backup = { ...empty(), taskArchive: [{ id: '2026-09', month: '2026-09', tasks: { a: done, b: done, c: done } }] }
+    const cur = { ...empty(), tasks: [{ id: 'a', ...done, status: 'open' }, { id: 'b', ...done, deletedAt: 5 }] }
+    const store = apply(new Map(), restoreWrites(backup, cur))
+    expect(store.get('tasks/a')).toEqual(done)
+    expect(store.get('tasks/b')).toEqual(done)
+    expect(Object.keys(store.get('taskArchive/2026-09')!.tasks as Doc)).toEqual(['c'])
+  })
+  it('备份里在任务清单的任务，现在已经归档：照旧写任务清单，归档不动', () => {
+    const backup = { ...empty(), tasks: [{ id: 'a', ...done }] }
+    const cur = { ...empty(), taskArchive: [{ id: '2026-09', month: '2026-09', tasks: { a: done } }] }
+    const writes = restoreWrites(backup, cur)
+    expect(writes.map((w) => w.path.join('/'))).toEqual(['tasks/a'])
+  })
+})
+
 describe('needsUpgrade', () => {
   it('服务器确认版本比较旧或还没有才升级；本机缓存的不算', () => {
     expect(needsUpgrade(undefined, false)).toBe(true)
@@ -243,6 +268,11 @@ describe('restorePreview', () => {
     expect(rows.find((r) => r.label === '日记')).toEqual({ label: '日记', total: 1, existing: 0 })
     expect(rows.find((r) => r.label === '日历事件')).toEqual({ label: '日历事件', total: 1, existing: 0 })
     expect(rows.find((r) => r.label === '固定支出')).toBeUndefined() // 备份里没有的不列
+  })
+  it('任务那一行把归档的算进去', () => {
+    const backup = { ...empty(), tasks: [{ id: 't1' }, { id: 't2' }, { id: 't3' }], taskArchive: [{ id: '2026-09', month: '2026-09', tasks: { a: {}, b: {} } }] }
+    const cur = { ...empty(), tasks: [{ id: 'a' }], taskArchive: [{ id: '2026-08', month: '2026-08', tasks: { t1: {} } }] }
+    expect(restorePreview(backup, cur).find((r) => r.label === '任务')).toEqual({ label: '任务', total: 5, existing: 2 })
   })
 })
 

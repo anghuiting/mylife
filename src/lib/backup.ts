@@ -4,7 +4,8 @@
 import { sameValue } from './wellness'
 
 // 2：删除改成留记号（每条一份的 deletedAt；每月一份的 deleted.{id}），旧版 App 不认得，所以升版本
-export const SCHEMA_VERSION = 2
+// 3：完成很久的任务搬进 taskArchive，旧版 App 看不到也导出不了，所以升版本
+export const SCHEMA_VERSION = 3
 
 type Doc = Record<string, unknown>
 export type Rec = Doc & { id: string }
@@ -12,9 +13,10 @@ export type Rec = Doc & { id: string }
 // 每条一份
 const WHOLE = ['tasks', 'habits', 'bills', 'savings', 'items', 'goals', 'events', 'recipes', 'foods'] as const
 // 每月 / 每年一份，里面一条条记录：集合 → 记录所在的栏位
-const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs', meals: 'meals', grocery: 'items', food: 'foods' } as const
+const MAPS = { finance: 'txs', journal: 'entries', wellness: 'days', habitLogs: 'days', sopRuns: 'runs', meals: 'meals', grocery: 'items', food: 'foods', taskArchive: 'tasks' } as const
 // 改日期会换到别的月份的记录（key 是记录 id）；其他的 key 是日期，不会换文档
-const MOVABLE = new Set<string>(['finance', 'journal', 'meals', 'food'])
+// 归档的任务：key 是任务 id，同一个任务可能在别的月份、或在任务清单里
+const MOVABLE = new Set<string>(['finance', 'journal', 'meals', 'food', 'taskArchive'])
 // 设置：备份里的栏位 → meta 里的文档
 const SETTINGS = { settings: 'settings', financeSettings: 'finance', wellnessSettings: 'wellness', collectionsSettings: 'collections' } as const
 
@@ -28,6 +30,7 @@ export type Backup = Data & { app: 'mylife'; schemaVersion: number; exportedAt: 
 // 以后改资料结构时，在这里加一步：把版本 n 的备份转成 n + 1
 const UPGRADES: Record<number, (b: Backup) => Backup> = {
   1: (b) => b, // 版本 1 没有删除记号，不用转换
+  2: (b) => b, // 版本 2 没有归档，不用转换
 }
 
 // 服务器确认的资料版本比 App 旧（或还没有）时，升到 App 的版本
@@ -107,6 +110,8 @@ const entriesOf = (d: Doc, field: string): Doc => (isObj(d[field]) ? d[field] : 
 export function restoreWrites(backup: Data, current: Data, defaults: Partial<Record<SettingsKey, Doc>> = {}, now = Date.now()): Write[] {
   const out: Write[] = []
   for (const col of WHOLE) for (const { id, ...data } of backup[col]) out.push({ path: [col, id], data })
+  // 备份里归档的任务，现在在任务清单里（有没有删都算）：写回任务清单（备份的版本），下次归档时会再搬
+  const inTasks = new Set(current.tasks.filter((t) => typeof t.createdAt === 'number').map((t) => t.id))
   for (const [col, field] of Object.entries(MAPS) as [keyof typeof MAPS, string][]) {
     // 备份之后改了日期、换到别的月份的记录：从那个月拿掉，不然会有两份
     const where = new Map<string, string>()
@@ -115,7 +120,11 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
     const drop = (docId: string, path: [string, string]) => remove.set(docId, [...(remove.get(docId) ?? []), path])
     const marksNow = new Map(current[col].map((r) => [r.id, entriesOf(r, 'deleted')]))
     for (const { id, ...data } of backup[col]) {
-      const entries = entriesOf(data, field)
+      let entries = entriesOf(data, field)
+      if (col === 'taskArchive') {
+        for (const [k, v] of Object.entries(entries)) if (inTasks.has(k)) out.push({ path: ['tasks', k], data: v as Doc })
+        entries = Object.fromEntries(Object.entries(entries).filter(([k]) => !inTasks.has(k)))
+      }
       const marks = entriesOf(data, 'deleted') // 删除记号也一条条写
       const fields: Write['fields'] = [
         ...Object.keys(data).filter((k) => k !== field && k !== 'deleted'),
@@ -145,6 +154,7 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
 
 export type PreviewRow = { label: string; total: number; existing: number }
 
+// 任务那一行连归档的一起算（见 restorePreview）
 const ROWS: [string, ListKey][] = [
   ['目标', 'goals'], ['日历事件', 'events'], ['任务', 'tasks'], ['习惯', 'habits'], ['习惯打卡', 'habitLogs'], ['记账流水', 'finance'], ['固定支出', 'bills'], ['存钱目标', 'savings'],
   ['日记', 'journal'], ['身心健康', 'wellness'], ['SOP 记录', 'sopRuns'], ['收藏', 'items'], ['食谱', 'recipes'], ['餐单', 'meals'], ['买菜清单', 'grocery'], ['饮食纪录', 'food'], ['我的食物', 'foods'],
@@ -159,9 +169,10 @@ function keys(data: Data, col: ListKey) {
 
 // 备份里每个模块几条，其中几条现在已经有（会被盖掉）；备份里没有的模块不列
 export function restorePreview(backup: Data, current: Data): PreviewRow[] {
+  const keysOf = (data: Data, col: ListKey) => (col === 'tasks' ? [...keys(data, 'tasks'), ...keys(data, 'taskArchive')] : keys(data, col))
   return ROWS.flatMap(([label, col]) => {
-    const have = new Set(keys(current, col))
-    const ks = keys(backup, col)
+    const have = new Set(keysOf(current, col))
+    const ks = keysOf(backup, col)
     return ks.length ? [{ label, total: ks.length, existing: ks.filter((k) => have.has(k)).length }] : []
   })
 }
