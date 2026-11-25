@@ -6,6 +6,7 @@ import Collections from './pages/Collections'
 import Finance from './pages/Finance'
 import Goals from './pages/Goals'
 import Habits from './pages/Habits'
+import Health from './pages/Health'
 import { MODULES } from './lib/modules'
 import Home from './pages/Home'
 import Journal from './pages/Journal'
@@ -40,7 +41,7 @@ const PAGES: Record<Exclude<Page, 'home'>, (target: Target | null, jump: Jump) =
   // 回顾、时间线：跳去模块再回来时 target 是 {}，页面自己记得停在哪
   review: (t, jump) => <Review target={t} onJump={(p, x) => jump(p, x, 'review', {})} />,
   timeline: (t, jump) => <Timeline target={t} onJump={(p, x) => jump(p, x, 'timeline', {})} />,
-  health: () => null,
+  health: (_, jump) => <Health onJump={(p, x) => jump(p, x, 'health', {})} />,
 }
 
 // 右下角圆按钮（＋ 快速添加的右边）：点开弹出首页和各模块，直接切换

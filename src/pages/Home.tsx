@@ -7,7 +7,7 @@ import { fromISO, weekday } from '../lib/dates'
 import { homeGoalText, progressOf } from '../lib/goals'
 import { monthSummary } from '../lib/finance'
 import { todayList } from '../lib/habits'
-import { MOODS, onThisDay, photoBytes } from '../lib/journal'
+import { MOODS, onThisDay } from '../lib/journal'
 import { buckets } from '../lib/tasks'
 import { dietToday } from '../lib/diet'
 import { homeRecipeText } from '../lib/recipes'
@@ -17,7 +17,7 @@ import { orNull, safely } from '../lib/text'
 import { toArchive } from '../lib/archive'
 import { shown } from '../lib/trash'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMaintenance, useTrash, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
+import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMaintenance, useTrash, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
 import { MODULES } from '../lib/modules'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
@@ -59,6 +59,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const [binOpen, setBinOpen] = useState(false)
   const [starting, setStarting] = useState(false)
   const trash = useTrash()
+  const health = useHealth()
   const binned = trash ? shown(trash.rows).length : null
   // 每天一次：归档完成很久的任务、清掉回收站里满 30 天的（见 store/maintenance）
   useMaintenance()
@@ -141,7 +142,6 @@ export default function Home({ go, email }: { go: Go; email: string }) {
     collections: safely(() => collections && items ? homeCollectionText(collections.folders, items) : '…'),
     recipes: safely(() => (recipes ? homeRecipeText(recipes, today) : '…')),
   }
-  const mb = entries && items && recipes ? (() => { try { return photoBytes([...entries, ...items, ...recipes]) / 1024 / 1024 } catch { return null } })() : null
   const d = fromISO(today)
 
   return (
@@ -192,7 +192,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
         </button>
         <button className="block text-lav-deep" onClick={() => setRestoring(true)}>从备份恢复</button>
         <button className="block text-lav-deep" onClick={() => setBinOpen(true)}>🗑️ 回收站{binned ? ` · ${binned} 项` : ''}</button>
-        {mb !== null && <p className="text-muted">照片约 {mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB（免费空间约 1 GB）</p>}
+        <button className="block text-lav-deep" onClick={() => go('health')}>🩺 资料健康{health?.issues.length ? ` · ${health.issues.length} 项建议` : ''}</button>
         <p className="text-muted">已登录：{email}</p>
         <button className="block text-muted" onClick={() => signOut(auth)}>退出登录</button>
       </div>

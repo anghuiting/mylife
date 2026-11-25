@@ -8,7 +8,7 @@ const time = (at: number) => {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const summary = (s: SyncState) =>
+export const summary = (s: SyncState) =>
   !s.online ? `离线${s.pending ? ` · ${s.pending} 处待上传` : ''}` : s.pending ? `${s.pending} 处待上传` : s.backlog ? '有上次没上传的修改' : '已同步'
 
 // 首页右上角：同步状态，点开看详情
@@ -27,7 +27,7 @@ export function SyncBadge() {
   )
 }
 
-function SyncSheet({ onClose }: { onClose: () => void }) {
+export function SyncSheet({ onClose }: { onClose: () => void }) {
   const s = useSyncStatus()
   const row = (k: string, v: string) => (
     <div className="flex items-baseline gap-3 py-2.5">
