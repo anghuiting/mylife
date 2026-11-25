@@ -31,6 +31,15 @@ export function liveEntries<T>(data: Doc, field: string): (T & { id: string })[]
     .map(([id, v]) => ({ ...v, id }))
 }
 
+// 每月一份的回收站：有删除记号、内容还在、有 date 的记录（只有记号的是改日期搬走或已经永久删除的），deletedAt 是记号的时间
+export function deletedEntries<T>(data: Doc, field: string): (T & { id: string; deletedAt: number })[] {
+  const deleted = (data.deleted ?? {}) as Record<string, unknown>
+  const entries = (data[field] ?? {}) as Record<string, T>
+  return Object.entries(entries)
+    .filter(([id, v]) => typeof deleted[id] === 'number' && typeof (v as { date?: unknown }).date === 'string')
+    .map(([id, v]) => ({ ...v, id, deletedAt: deleted[id] as number }))
+}
+
 // 改每条一份的：有 prev 只留改过的栏位，没有就是全部栏位（都不含 id，也不碰 deletedAt）；拿掉的栏位是 undefined
 export function editFields<T extends { id: string }>(item: T, prev?: T): Doc {
   const { id: _, ...data } = item
