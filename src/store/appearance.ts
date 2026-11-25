@@ -1,5 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { orderedModules } from '../lib/modules'
+import { DELETE } from '../lib/sync'
 import { applyTheme, resolveDark, themeOf, type DarkPref, type ThemeId } from '../lib/themes'
+import type { Module } from '../types'
 import { meta, writeFields } from './core'
 import { useSettings } from './tasks'
 
@@ -50,3 +53,7 @@ export function useAppearance(): Appearance {
 }
 
 export const saveAppearance = (p: Partial<Appearance>) => writeFields(meta('settings'), Object.entries(p).map(([k, v]) => ({ path: [k], value: v })))
+
+// 首页模块的顺序（还没读到设定时用原本的顺序）；null = 恢复原本的顺序
+export const useHomeOrder = () => orderedModules(useSettings()?.homeOrder)
+export const saveHomeOrder = (order: Module[] | null) => writeFields(meta('settings'), [{ path: ['homeOrder'], value: order ?? DELETE }])

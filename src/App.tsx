@@ -17,7 +17,7 @@ import Review from './pages/Review'
 import Tasks from './pages/Tasks'
 import Timeline from './pages/Timeline'
 import Wellness from './pages/Wellness'
-import { authChanged, useAppearance, useNewerData } from './store'
+import { authChanged, useAppearance, useHomeOrder, useNewerData } from './store'
 import type { Module, Page, Target } from './types'
 import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
 
@@ -48,6 +48,7 @@ const PAGES: Record<Exclude<Page, 'home'>, (target: Target | null, jump: Jump) =
 // 放在 z-10：弹出面板（z-20）和看大图（z-30）会盖住它，不会挡住面板里的「保存」
 function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
   const [open, setOpen] = useState(false)
+  const order = useHomeOrder() // 和首页格子同一个顺序
   const menu = useRef<HTMLDivElement>(null)
   useBack(() => setOpen(false), open)
   const pick = (p: Page) => {
@@ -75,7 +76,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
       {open && <div className="fixed inset-0 z-10 bg-scrim" onClick={() => setOpen(false)} />}
       {open && (
         <div ref={menu} role="menu" className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 grid w-60 grid-cols-3 gap-1 rounded-3xl bg-paper p-2.5 shadow-xl">
-          {[{ id: 'home' as Page, emoji: '⌂', name: '首页' }, ...MODULES].map((m) => (
+          {[{ id: 'home' as Page, emoji: '⌂', name: '首页' }, ...order].map((m) => (
             <button key={m.id} role="menuitem" aria-current={m.id === page} className={`flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] ${m.id === page ? 'bg-lav-soft text-lav-deep' : 'text-muted'}`} onClick={() => pick(m.id)}>
               <span className="grid h-8 place-items-center text-2xl leading-8">{m.id === 'home' ? <HomeIcon className="size-6 text-ink" /> : m.emoji}</span>
               {m.name}

@@ -69,6 +69,12 @@ export function applyTheme(id: ThemeId, dark: boolean) {
   const root = document.documentElement
   const p = THEMES[id][dark ? 'dark' : 'light']
   for (const t of TOKENS) root.style.setProperty(`--color-${t}`, p[t])
+  // 缤纷：首页模块格子轮流用五种颜色；其他主题没有，格子用卡片色
+  const tiles = THEMES[id].tiles?.[dark ? 'dark' : 'light']
+  for (let i = 0; i < 5; i++) {
+    if (tiles) root.style.setProperty(`--color-tile-${i}`, tiles[i])
+    else root.style.removeProperty(`--color-tile-${i}`)
+  }
   root.style.colorScheme = dark ? 'dark' : 'light'
   root.dataset.theme = id
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', p.cream)

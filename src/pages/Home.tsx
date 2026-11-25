@@ -17,8 +17,8 @@ import { orNull, safely } from '../lib/text'
 import { toArchive } from '../lib/archive'
 import { shown } from '../lib/trash'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMaintenance, useTrash, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
-import { MODULES } from '../lib/modules'
+import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMaintenance, useTrash, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useHomeOrder, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
+import { wideTiles } from '../lib/modules'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, Reviews, ThisMonth, TodayCard, type Go, type ReviewRow, type TodayData } from './Overview'
@@ -59,6 +59,8 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const [binOpen, setBinOpen] = useState(false)
   const [starting, setStarting] = useState(false)
   const trash = useTrash()
+  const order = useHomeOrder()
+  const wide = wideTiles(order.length)
   const health = useHealth()
   const binned = trash ? shown(trash.rows).length : null
   // 每天一次：归档完成很久的任务、清掉回收站里满 30 天的（见 store/maintenance）
@@ -169,9 +171,9 @@ export default function Home({ go, email }: { go: Go; email: string }) {
 
       <h2 className={label + ' mt-6 mb-2 px-1'}>模块</h2>
       <div className="grid grid-cols-2 gap-3">
-        {MODULES.map((m, i) => (
-          // 目标占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单
-          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${m.id === 'goals' || (i === MODULES.length - 1 && MODULES.length % 2 === 0) ? 'col-span-2' : ''}`} onClick={() => go(m.id)}>
+        {order.map((m, i) => (
+          // 第一格占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单。缤纷主题每格一个颜色（见 lib/themes）
+          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${wide.includes(i) ? 'col-span-2' : ''}`} style={{ background: `var(--color-tile-${i % 5}, var(--color-paper))` }} onClick={() => go(m.id)}>
             <span className="text-xl">{m.emoji}</span>
             <span className="mt-0.5 font-semibold">{m.name}</span>
             <span className="mt-auto pt-1 text-xs text-muted">{text[m.id]}</span>
