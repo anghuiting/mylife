@@ -4,7 +4,7 @@ export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections' | 'recipes'
 
 // 从日历跳到某个模块时要打开什么：那一项的 id、那一天、收藏的文件夹、要记的固定支出、记账的哪一页
-export type Target = { id?: string; date?: string; folderId?: string; billId?: string; tab?: 'savings' | 'meals' | 'grocery' | 'diet'; amount?: number; note?: string }
+export type Target = { id?: string; date?: string; folderId?: string; billId?: string; editBill?: string; tab?: 'savings' | 'meals' | 'grocery' | 'diet'; amount?: number; note?: string }
 
 export type Task = {
   id: string

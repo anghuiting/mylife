@@ -15,23 +15,13 @@ import { bodyToday, habitsToday, mealsToday, lookBack, monthStats, nextDays, tod
 import { orNull, safely } from '../lib/text'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
+import { MODULES } from '../lib/modules'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
 import RestoreSheet from './RestoreSheet'
 import { SyncBadge } from './SyncSheet'
 
-export const MODULES: { id: Module; emoji: string; name: string }[] = [
-  { id: 'goals', emoji: '🎯', name: '目标' },
-  { id: 'tasks', emoji: '✅', name: '任务' },
-  { id: 'calendar', emoji: '📅', name: '日历' },
-  { id: 'habits', emoji: '🌱', name: '习惯' },
-  { id: 'finance', emoji: '💰', name: '记账' },
-  { id: 'journal', emoji: '📖', name: '日记' },
-  { id: 'wellness', emoji: '🌿', name: '健康' },
-  { id: 'collections', emoji: '🔖', name: '收藏' },
-  { id: 'recipes', emoji: '🍳', name: '食谱' },
-]
 
 const greeting = () => {
   const h = new Date().getHours()
