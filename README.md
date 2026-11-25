@@ -6,6 +6,8 @@
 
 每一页右下角的紫色 ＋ 是快速添加：点了再点一样（任务、记一笔、日记、事件、记饮食、喝水 +1、收藏、目标），打开那个模块原本的新增面板，存好后停在原页。首页右上角 🔍 一次搜遍所有模块。删掉的东西先进首页最下面的「回收站」，30 天内可以还原，满 30 天自动永久删除（照片一起删）。完成或取消满 30 天的任务会收进归档，画面上看不出差别（第一次会先在首页问要不要下载备份）。规则详见 `docs/2026-11-25-quick-add-search-trash-design.md`。
 
+首页「回顾」：每周、每月、每年回顾（完成的任务、习惯、花费、心情、身体、这段时间的好事，每个数字都点得进去），最下面三个问题写成一篇「反思」日记；「生活时间线」把日记、完成的目标和里程碑、看完 / 去过的收藏、不重复的事件、第一次煮的菜、存够的钱排成一条。首页最下面「资料健康」：照片和最大一份资料用了多少、上次下载备份、同步，加上断掉的关联、可能记重的、不完整的资料，只给建议，修的按钮要自己按。改习惯的安排或每天目标、改预算，从改的那天（那个月）起才用新的，以前的数字不会变。规则详见 `docs/2026-11-25-review-timeline-health-design.md`（计算在 `src/lib/review.ts`、`timeline.ts`、`health.ts`）。
+
 ## 用到的东西
 
 | 部分 | 用什么 | 费用 |
@@ -93,6 +95,8 @@ users/{uid}/habits/{id}
   schedule            { type: 'daily' } | { type: 'days', days: [1,3,5] }（0=周日）| { type: 'weekly', times: 3 }
   start               'YYYY-MM-DD' 从这天开始算
   pauses              [{ from, to }]，to 为 null 表示正在暂停
+  past                以前的安排和目标 { 'YYYY-MM-DD': { schedule, target } }，key 是那套用到哪天为止；
+                      某天用第一个不早于那天的，没有就用现在的（改安排不改写过去，见 src/lib/habits.ts 的 ruleOn）
   createdAt           创建时间（毫秒）
 
 users/{uid}/habitLogs/{habitId}_{YYYY}      每个习惯每年一份
@@ -116,7 +120,8 @@ users/{uid}/finance/{YYYY-MM}             每个月的账一份
 users/{uid}/meta/finance
   accounts            [{ id, name, emoji, kind: daily | saving, opening, archived }]
   expenseCats, incomeCats   [{ name, emoji }]
-  budget              { total, byCategory: { 分类: 金额 } }
+  budget              { total, byCategory: { 分类: 金额 } }（这个月起用的）
+  pastBudgets         以前的预算 { 'YYYY-MM': budget }，key 是那套用到哪个月为止（见 src/lib/finance.ts 的 budgetFor）
   lastRates           每种外币上次用的汇率
 
 users/{uid}/bills/{id}                    固定支出
@@ -131,7 +136,8 @@ users/{uid}/journal/{YYYY-MM}             每个月的日记一份
   month
   deleted             { [id]: 删除时间 }
   entries             { [id]: { type, date, mood, title, body, items, photos,
-                        tags, place, createdAt, updatedAt } }
+                        tags, place, review?, createdAt, updatedAt } }
+                      review：回顾写的反思是哪一段（week:2026-11-16、month:2026-11、year:2026）
                       type: diary | note | gratitude | reflection
                       mood: 1 ✨ 很好 … 5 ☔️ 很差，或 null
                       items: 感恩的 3 行；photos: [{ id, bytes }]，最多 4 张
@@ -160,8 +166,11 @@ users/{uid}/meta/collections
   deletedFolders      回收站里的收藏夹（删除时从 folders 搬过来，加 deletedAt；里面的项写同一个 deletedAt）
 
 users/{uid}/meta/system
-  schemaVersion       资料版本（现在是 3：2 = 删除改成留记号，3 = 完成很久的任务搬进 taskArchive）；资料比 App 新时页面顶部提示更新
+  schemaVersion       资料版本（现在是 4：2 = 删除改成留记号，3 = 完成很久的任务搬进 taskArchive，
+                      4 = 习惯 past、预算 pastBudgets、日记 review）；资料比 App 新时页面顶部提示更新
   archiveStarted      true = 已经在首页按过「开始归档」（第一次归档前先问要不要下载备份）
+  lastBackup          上次下载备份的时间（毫秒，哪台设备下载都算；资料健康用来提醒）
+  healthIgnore        { [那一组的 key]: 时间 }：资料健康按过「不是重复」的
                       以后改结构：新栏位尽量可选、不升版本；必须改旧资料时版本 +1，
                       在 src/lib/backup.ts 的 UPGRADES 加一步（恢复旧备份用），再加启动迁移（先提示下载备份，每一步可重跑）
 
