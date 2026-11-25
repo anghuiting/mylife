@@ -209,6 +209,7 @@ export type Entry = {
   photos: JournalPhoto[]
   tags: string[]
   place: string
+  review?: string // 回顾写的反思：那一段的 key（week:2026-11-16、month:2026-11、year:2026），见 lib/review
   createdAt: number
   updatedAt: number
 }
