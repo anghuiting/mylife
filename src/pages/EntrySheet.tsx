@@ -106,7 +106,7 @@ export default function EntrySheet({ entry, entries, today, onClose, onSaved }: 
         </Field>
       ) : (
         <Field>
-          {f.type === 'reflection' && <p className="mb-2 text-sm text-muted">今天学到了什么？下次想怎么改进？</p>}
+          {f.type === 'reflection' && !f.review && <p className="mb-2 text-sm text-muted">今天学到了什么？下次想怎么改进？</p>}
           <textarea
             className={input + ' leading-relaxed'}
             rows={f.type === 'note' ? 3 : 6}

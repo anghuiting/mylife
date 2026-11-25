@@ -3,6 +3,9 @@ export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 // 模块（首页格子、切换、跳转用）
 export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections' | 'recipes'
 
+// 页面：首页、模块，和从首页进去的回顾、时间线、资料健康（不是模块，没有格子）
+export type Page = 'home' | Module | 'review' | 'timeline' | 'health'
+
 // 从日历跳到某个模块时要打开什么：那一项的 id、那一天、收藏的文件夹、要记的固定支出、记账的哪一页
 // period：从首页进回顾时先看周、月还是年；month：记账停在哪个月（'YYYY-MM'）
 export type Target = { id?: string; date?: string; folderId?: string; billId?: string; editBill?: string; tab?: 'savings' | 'meals' | 'grocery' | 'diet'; amount?: number; note?: string; period?: 'week' | 'month' | 'year'; month?: string }

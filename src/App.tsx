@@ -12,19 +12,22 @@ import Journal from './pages/Journal'
 import Login from './pages/Login'
 import QuickAdd from './pages/QuickAdd'
 import Recipes from './pages/Recipes'
+import Review from './pages/Review'
 import Tasks from './pages/Tasks'
+import Timeline from './pages/Timeline'
 import Wellness from './pages/Wellness'
 import { authChanged, useNewerData } from './store'
-import type { Module, Target } from './types'
+import type { Module, Page, Target } from './types'
 import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
 
-type Page = 'home' | Module
+// 从一页跳到某个模块打开某一项；按返回回到原来那页（back 是回去时要停在哪里）
+type Jump = (page: Module, target: Target, from: Page, back: Target) => void
 
-// 从一个模块跳到另一个模块打开某一项；按返回回到原来的模块（back 是回去时要停在哪里）
-type Jump = (page: Module, target: Target, from: Module, back: Target) => void
+// 左上角「‹ 原来那页」的名字
+const NAMES: Record<Exclude<Page, 'home'>, string> = { ...Object.fromEntries(MODULES.map((m) => [m.id, m.name])) as Record<Module, string>, review: '回顾', timeline: '时间线', health: '资料健康' }
 
 // target：跳过来时要打开的那一项（回到原来的模块时是当时停的地方，例如日历的那一天）
-const PAGES: Record<Module, (target: Target | null, jump: Jump) => ReactNode> = {
+const PAGES: Record<Exclude<Page, 'home'>, (target: Target | null, jump: Jump) => ReactNode> = {
   goals: (t) => <Goals target={t} />,
   tasks: (t) => <Tasks target={t} />,
   calendar: (t, jump) => <Calendar target={t} onJump={(p, x, sel) => jump(p, x, 'calendar', { date: sel })} />,
@@ -34,6 +37,10 @@ const PAGES: Record<Module, (target: Target | null, jump: Jump) => ReactNode> = 
   wellness: (t) => <Wellness target={t} />,
   collections: (t) => <Collections target={t} />,
   recipes: (t, jump) => <Recipes target={t} onJump={(p, x, back) => jump(p, x, 'recipes', back)} />,
+  // 回顾、时间线：跳去模块再回来时 target 是 {}，页面自己记得停在哪
+  review: (t, jump) => <Review target={t} onJump={(p, x) => jump(p, x, 'review', {})} />,
+  timeline: (t, jump) => <Timeline target={t} onJump={(p, x) => jump(p, x, 'timeline', {})} />,
+  health: () => null,
 }
 
 // 右下角圆按钮（＋ 快速添加的右边）：点开弹出首页和各模块，直接切换
@@ -97,9 +104,9 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [page, setPage] = useState<Page>('home') // 打开 App 先看到首页
   const pageBack = useRef<(() => void) | null>(null) // 在模块里时有一层历史：按返回回到首页
-  const jumps = useRef<{ release: () => void; from: Module }[]>([]) // 从一个模块跳到另一个时多一层（可以连着跳好几次）：按返回一层一层回去
+  const jumps = useRef<{ release: () => void; from: Page }[]>([]) // 从一个模块跳到另一个时多一层（可以连着跳好几次）：按返回一层一层回去
   const [target, setTarget] = useState<Target | null>(null)
-  const [jumpedFrom, setJumpedFrom] = useState<Module | null>(null) // 跳过来的：左上角写「‹ 原来的模块」
+  const [jumpedFrom, setJumpedFrom] = useState<Page | null>(null) // 跳过来的：左上角写「‹ 原来的模块」
   useEffect(
     () =>
       onAuthStateChanged(auth, (u) => {
@@ -144,7 +151,7 @@ export default function App() {
   }
 
   // 从某个模块点了别的模块的东西（例如日历上的任务、买菜清单的「记到记账」）：去那里打开它；按返回回到原来的地方
-  function jump(p: Module, t: Target, from: Module, back: Target) {
+  function jump(p: Module, t: Target, from: Page, back: Target) {
     const layer = { release: () => {}, from }
     layer.release = pushBack(() => {
       jumps.current = jumps.current.filter((x) => x !== layer)
@@ -179,7 +186,7 @@ export default function App() {
           <>
             {jumpedFrom ? (
               <button className="mt-5 -mb-6 flex items-center gap-2 text-sm text-muted" onClick={() => history.back()}>
-                <span className="grid size-9 place-items-center rounded-full bg-paper text-lg text-ink shadow-soft">‹</span>{MODULES.find((m) => m.id === jumpedFrom)?.name}
+                <span className="grid size-9 place-items-center rounded-full bg-paper text-lg text-ink shadow-soft">‹</span>{jumpedFrom !== 'home' && NAMES[jumpedFrom]}
               </button>
             ) : (
               <button className="mt-5 -mb-6 flex items-center gap-2 text-sm text-muted" onClick={() => go('home')}>

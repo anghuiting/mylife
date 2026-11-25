@@ -4,12 +4,12 @@ import { monthDay } from '../lib/calendar'
 import { addDays, weekday } from '../lib/dates'
 import { formatMoney } from '../lib/finance'
 import { brief, type DayGroup, type Stat, type TodayTask } from '../lib/overview'
-import type { Entry, Goal, Module, Target } from '../types'
+import type { Entry, Goal, Module, Page, Target } from '../types'
 import { card, label, Section } from '../ui'
 
 // 首页总览的几块：只看不改，每一行都点得进去；没有资料（或还没读到）的那块、那行不出现。
 // 数字都在 Home 里算好（读到新资料才重算），这里只负责画
-export type Go = (m: Module, target?: Target) => void
+export type Go = (m: Page, target?: Target) => void
 
 const more = 'text-muted'
 
@@ -123,6 +123,30 @@ export function LookBack({ list, go }: { list: { entry: Entry; year: string; tit
   return (
     <Section title="那年今天">
       {list.map(({ entry, year, title }) => <Line key={entry.id} k={year} onClick={() => go('journal', { id: entry.id })}>{title}</Line>)}
+    </Section>
+  )
+}
+
+export type ReviewRow = { period: 'week' | 'month'; emoji: string; title: string; sub: string }
+
+// 回顾：一周、一个月的回顾（哪一段见 lib/review 的 startPeriod），和生活时间线
+export function Reviews({ rows, go }: { rows: ReviewRow[] | null; go: Go }) {
+  const line = (key: string, emoji: string, title: string, sub: string, onClick: () => void) => (
+    <li key={key}>
+      <button className="flex w-full items-center gap-3 py-3 text-left active:opacity-70" onClick={onClick}>
+        <span className="w-6 shrink-0 text-center text-lg">{emoji}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block">{title}</span>
+          <span className="block truncate text-xs text-muted">{sub}</span>
+        </span>
+        <span className="shrink-0 text-muted">›</span>
+      </button>
+    </li>
+  )
+  return (
+    <Section title="回顾">
+      {(rows ?? []).map((r) => line(r.period, r.emoji, r.title, r.sub, () => go('review', { period: r.period })))}
+      {line('timeline', '🧭', '生活时间线', '日记、完成的目标、看完的书、去过的地方……', () => go('timeline'))}
     </Section>
   )
 }

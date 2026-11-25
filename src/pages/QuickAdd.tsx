@@ -5,7 +5,7 @@ import { nowTime } from '../lib/dates'
 import { defaultSlot } from '../lib/diet'
 import { waterHabit } from '../lib/wellness'
 import { addToDayLog, saveItem, useCategories, useCollections, useEntries, useFinanceSettings, useFoodLog, useHabitLogs, useHabits, useItems, useSavingGoals, useTasks, useWellnessSettings } from '../store'
-import type { Folder, Habit, Module, Target, Task } from '../types'
+import type { Folder, Habit, Module, Page, Target, Task } from '../types'
 import { Sheet, useBack, useToday } from '../ui'
 import { blankItem, ItemSheet } from './CollectionSheets'
 import { AddFoodSheet } from './Diet'
@@ -51,7 +51,7 @@ function ToastBar({ toast, onLook, onClose }: { toast: Toast; onLook: () => void
 }
 
 // page：现在在哪一页（首页是 'home'）；look：「去看看」去那个模块打开那一项，按返回回到这一页
-export default function QuickAdd({ page, look }: { page: 'home' | Module; look: (m: Module, t: Target) => void }) {
+export default function QuickAdd({ page, look }: { page: Page; look: (m: Module, t: Target) => void }) {
   const [open, setOpen] = useState(false)
   const [adding, setAdding] = useState<Kind | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)

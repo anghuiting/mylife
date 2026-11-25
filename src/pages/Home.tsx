@@ -12,6 +12,7 @@ import { buckets } from '../lib/tasks'
 import { dietToday } from '../lib/diet'
 import { homeRecipeText } from '../lib/recipes'
 import { bodyToday, habitsToday, mealsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
+import { hasNext, homeReviewText, periodLabel, review, startPeriod } from '../lib/review'
 import { orNull, safely } from '../lib/text'
 import { toArchive } from '../lib/archive'
 import { shown } from '../lib/trash'
@@ -20,7 +21,7 @@ import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMa
 import { MODULES } from '../lib/modules'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
-import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
+import { LookBack, MyGoals, NextDays, Reviews, ThisMonth, TodayCard, type Go, type ReviewRow, type TodayData } from './Overview'
 import RestoreSheet from './RestoreSheet'
 import SearchSheet, { lastSearch } from './SearchSheet'
 import TrashSheet from './TrashSheet'
@@ -32,7 +33,7 @@ const greeting = () => {
   return h < 12 ? '早上好' : h < 18 ? '下午好' : '晚上好'
 }
 
-// 首页（总览）：今天 → 模块格子 → 接下来 7 天 → 我的目标 → 本月 → 那年今天；只看不改，每一行都点得进去
+// 首页（总览）：今天 → 模块格子 → 接下来 7 天 → 我的目标 → 本月 → 回顾 → 那年今天；只看不改，每一行都点得进去
 export default function Home({ go, email }: { go: Go; email: string }) {
   const today = useToday()
   const now = useNow()
@@ -97,6 +98,19 @@ export default function Home({ go, email }: { go: Go; email: string }) {
     [today, finance, txs, tasks, habits, logs, entries, days],
   )
   const otd = useMemo(() => (entries ? orNull(() => lookBack(entries, today)) : null), [entries, today])
+  // 回顾那两行的小字只用任务和支出（不用算习惯那些）
+  const reviewRows = useMemo<ReviewRow[] | null>(() => {
+    if (!tasks || !txs) return null
+    return orNull(() =>
+      (['week', 'month'] as const).map((kind) => {
+        const p = startPeriod(kind, today)
+        const text = homeReviewText(review(p, { tasks, txs, habits: [], logs: {}, finance: null, entries: [], days: {}, highlights: [] }, today))
+        return kind === 'week'
+          ? { period: kind, emoji: '🗓️', title: '一周回顾', sub: `${periodLabel(p, today)} · ${text}` }
+          : { period: kind, emoji: '🌙', title: `${Number(p.from.slice(5, 7))} 月回顾`, sub: (hasNext(p, today) ? '' : '还在进行中 · ') + text }
+      }),
+    )
+  }, [today, tasks, txs])
 
   // 每一格各自算，某一格的数据坏了只显示「—」，不会让整个首页出错
   const text: Record<Module, string> = {
@@ -168,6 +182,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
       <NextDays days={ahead?.days ?? null} today={today} go={go} />
       <MyGoals list={goalList} go={go} />
       <ThisMonth stats={stats} month={today.slice(0, 7)} go={go} />
+      <Reviews rows={reviewRows} go={go} />
       <LookBack list={otd} go={go} />
 
       <div className="mt-10 space-y-3 px-1 text-sm">
