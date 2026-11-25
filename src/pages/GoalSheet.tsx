@@ -24,7 +24,7 @@ const SETTINGS = ['title', 'emoji', 'note', 'level', 'period', 'due'] as const
 const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : null)
 
 // 新目标 / 编辑目标的设定
-export default function GoalSheet({ goal, today, links, onClose }: { goal: Goal; today: string; links: Links; onClose: () => void }) {
+export default function GoalSheet({ goal, today, links, onClose, onSaved }: { goal: Goal; today: string; links: Links; onClose: () => void; onSaved?: (id: string, title: string) => void }) {
   const [f, setF] = useState(goal)
   const set = (p: Partial<Goal>) => setF({ ...f, ...p })
   const p = goal.progress.type === 'number' ? goal.progress : null
@@ -54,7 +54,7 @@ export default function GoalSheet({ goal, today, links, onClose }: { goal: Goal;
     } else {
       const now = Date.now()
       const progress = progressWrites()[0].value as GoalProgress
-      saveGoal({ ...edited, progress, createdAt: now, updatedAt: now, log: [goalLog('status', today, newId(), { status: edited.status, note: '开始' })] })
+      onSaved?.(saveGoal({ ...edited, progress, createdAt: now, updatedAt: now, log: [goalLog('status', today, newId(), { status: edited.status, note: '开始' })] }), edited.title)
     }
     onClose()
   }

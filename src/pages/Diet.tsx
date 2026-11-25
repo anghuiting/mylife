@@ -78,7 +78,8 @@ type Tab = 'recent' | 'common' | 'mine' | 'recipes'
 const TABS: [Tab, string][] = [['recent', '最近'], ['common', '常见'], ['mine', '我的'], ['recipes', '食谱']]
 
 // 加吃的：搜索或从标签里选一样，选几份、哪一餐，加进去
-function AddFoodSheet({ date, slot: start, foods, onClose }: { date: string; slot: MealSlot; foods: FoodEntry[]; onClose: () => void }) {
+// 快速添加也用这个面板：存好时 onSaved
+export function AddFoodSheet({ date, slot: start, foods, onClose, onSaved }: { date: string; slot: MealSlot; foods: FoodEntry[]; onClose: () => void; onSaved?: (id: string, title: string) => void }) {
   const mine = useMyFoods()
   const recipes = useRecipes()
   const recent = recentPicks(foods)
@@ -97,7 +98,7 @@ function AddFoodSheet({ date, slot: start, foods, onClose }: { date: string; slo
   const mineOf = (p: FoodPick) => (p.ref?.startsWith('mine:') ? mine?.find((f) => f.id === p.ref!.slice(5)) : undefined)
   function add() {
     if (!picked) return
-    saveFood({ id: '', date, slot, name: picked.name, emoji: picked.emoji, qty, serving: picked.serving, kcal: Math.round(picked.kcal * qty), ref: picked.ref, createdAt: Date.now() })
+    onSaved?.(saveFood({ id: '', date, slot, name: picked.name, emoji: picked.emoji, qty, serving: picked.serving, kcal: Math.round(picked.kcal * qty), ref: picked.ref, createdAt: Date.now() }), picked.name)
     onClose()
   }
   return (

@@ -50,7 +50,8 @@ export function TxRow({ t, settings, onOpen }: { t: Tx; settings: FinanceSetting
 }
 
 // 记一笔 / 改一笔；tx.id 为空表示新的
-export default function TxSheet({ tx, settings, today, onClose }: { tx: Tx; settings: FinanceSettings; today: string; onClose: () => void }) {
+// onSaved：新的一笔存好时告诉快速添加（id 和写在提示里的名称）
+export default function TxSheet({ tx, settings, today, onClose, onSaved }: { tx: Tx; settings: FinanceSettings; today: string; onClose: () => void; onSaved?: (id: string, title: string) => void }) {
   const [f, setF] = useState(tx)
   const [amountText, setAmountText] = useState(tx.amount ? String((tx.original ?? tx.amount) / 100) : '')
   const [rateText, setRateText] = useState(String(tx.rate ?? settings.lastRates[tx.currency] ?? ''))
@@ -95,7 +96,8 @@ export default function TxSheet({ tx, settings, today, onClose }: { tx: Tx; sett
   function save() {
     if (!ok) return
     const saved: Tx = { ...f, amount: myr!, original: foreign ? typed : null, rate: foreign ? rate : null, note: f.note.trim(), createdAt: f.createdAt || Date.now() }
-    saveTx(saved, tx.id ? tx : undefined)
+    const id = saveTx(saved, tx.id ? tx : undefined)
+    if (!tx.id) onSaved?.(id, saved.note || saved.category || formatMoney(saved.amount))
     const lastRates = nextLastRates(tx, saved, settings.lastRates)
     if (lastRates) saveFinanceSettings({ lastRates })
     onClose()

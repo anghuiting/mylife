@@ -12,7 +12,7 @@ const REPEATS: [Repeat, string][] = [['none', '不重复'], ['daily', '每天'],
 const half = input + ' min-w-0 px-2!'
 
 // 新增或编辑事件；event.id 是空的就是新的。occurrence 是点进来的那一次（「只删这一次」用）
-export default function EventSheet({ event, occurrence, onClose }: { event: CalEvent; occurrence: string | null; onClose: () => void }) {
+export default function EventSheet({ event, occurrence, onClose, onSaved }: { event: CalEvent; occurrence: string | null; onClose: () => void; onSaved?: (id: string, title: string) => void }) {
   const today = useToday()
   const [f, setF] = useState(event)
   const [deleting, setDeleting] = useState(false)
@@ -27,7 +27,7 @@ export default function EventSheet({ event, occurrence, onClose }: { event: CalE
   function save() {
     if (!ok) return
     if (event.id) updateEvent(event, edited)
-    else saveEvent({ ...edited, createdAt: Date.now() })
+    else onSaved?.(saveEvent({ ...edited, createdAt: Date.now() }), edited.title)
     onClose()
   }
 

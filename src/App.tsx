@@ -10,6 +10,7 @@ import { MODULES } from './lib/modules'
 import Home from './pages/Home'
 import Journal from './pages/Journal'
 import Login from './pages/Login'
+import QuickAdd from './pages/QuickAdd'
 import Recipes from './pages/Recipes'
 import Tasks from './pages/Tasks'
 import Wellness from './pages/Wellness'
@@ -35,7 +36,7 @@ const PAGES: Record<Module, (target: Target | null, jump: Jump) => ReactNode> = 
   recipes: (t, jump) => <Recipes target={t} onJump={(p, x, back) => jump(p, x, 'recipes', back)} />,
 }
 
-// 右下角圆按钮：点开弹出首页和各模块，直接切换
+// 右下角圆按钮（＋ 快速添加的右边）：点开弹出首页和各模块，直接切换
 // 放在 z-10：弹出面板（z-20）和看大图（z-30）会盖住它，不会挡住面板里的「保存」
 function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
   const [open, setOpen] = useState(false)
@@ -77,7 +78,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
       <button
         aria-label={open ? '关闭' : '切换模块'}
         aria-expanded={open}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-lav-deep text-2xl text-white shadow-lg active:opacity-80"
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-paper text-2xl text-lav-deep shadow-lg active:opacity-80"
         onClick={() => setOpen(!open)}
       >
         {open ? '×' : '⋯'}
@@ -190,6 +191,8 @@ export default function App() {
         )}
       </ErrorBoundary>
       {page !== 'home' && <Switcher page={page} go={go} />}
+      {/* 「去看看」：在首页时和首页点一行一样；在模块里时和日历跳转一样，按返回回到原来那页 */}
+      <QuickAdd page={page} look={(m, t) => (page === 'home' ? go(m, t) : jump(m, t, page, {}))} />
     </div>
   )
 }

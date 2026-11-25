@@ -18,7 +18,7 @@ export function blankEntry(today: string): Entry {
 
 
 // 写日记 / 改日记；取消时什么都不写，新加的照片也不会存
-export default function EntrySheet({ entry, entries, today, onClose }: { entry: Entry; entries: Entry[]; today: string; onClose: () => void }) {
+export default function EntrySheet({ entry, entries, today, onClose, onSaved }: { entry: Entry; entries: Entry[]; today: string; onClose: () => void; onSaved?: (id: string, title: string) => void }) {
   const [initial] = useState<Entry>(() => ({ ...entry, items: entry.items.length === 3 ? entry.items : ['', '', ''] }))
   const [f, setF] = useState(initial)
   const [pending, setPending] = useState<Pending[]>([])
@@ -74,7 +74,8 @@ export default function EntrySheet({ entry, entries, today, onClose }: { entry: 
     for (const p of pending) savePhoto(p.id, p.full, p.thumb)
     deletePhotos(removed)
     const now = Date.now()
-    saveEntry({ ...clean, tags: withPendingTag(f.tags, tagText, known), photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))], createdAt: f.createdAt || now, updatedAt: now }, entry.id ? entry : undefined)
+    const id = saveEntry({ ...clean, tags: withPendingTag(f.tags, tagText, known), photos: [...f.photos, ...pending.map(({ id, bytes }) => ({ id, bytes }))], createdAt: f.createdAt || now, updatedAt: now }, entry.id ? entry : undefined)
+    if (!entry.id) onSaved?.(id, clean.title || clean.body.split('\n')[0] || clean.items.find(Boolean) || '日记')
     onClose()
   }
 

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { addDays, dateLabel } from '../lib/dates'
 import { changes } from '../lib/sync'
-import { addCategory, deleteTask, updateTask } from '../store'
+import { addCategory, addTask, deleteTask, updateTask } from '../store'
 import type { Category, Repeat, Task } from '../types'
 import { btn, chip, input, Sheet } from '../ui'
 import { GoalChips, usePickableGoals } from './GoalPicker'
@@ -33,7 +33,8 @@ export function DatePick({ value, on, today, onPick }: { value: string | null; o
   )
 }
 
-export default function TaskSheet({ task, cats, today, onClose }: { task: Task; cats: Category[]; today: string; onClose: () => void }) {
+// task.id 是空的 = 新的（快速添加用），存好时 onSaved
+export default function TaskSheet({ task, cats, today, onClose, onSaved }: { task: Task; cats: Category[]; today: string; onClose: () => void; onSaved?: (id: string, title: string) => void }) {
   const [f, setF] = useState(task)
   const goals = usePickableGoals(task.goalId)
   const set = (p: Partial<Task>) => setF({ ...f, ...p })
@@ -42,8 +43,10 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
 
   function save() {
     if (!f.title.trim()) return
+    const next = { ...f, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' }
+    if (!task.id) onSaved?.(addTask({ ...next, createdAt: Date.now() }), next.title)
     // 只送改过的栏位：另一台设备同时改了别的栏位不会被盖掉
-    updateTask(task, changes(task, { ...f, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' }))
+    else updateTask(task, changes(task, next))
     onClose()
   }
 
@@ -59,6 +62,7 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
       <input
         className="w-full bg-transparent font-serif text-2xl outline-none"
         value={f.title}
+        autoFocus={!task.id}
         onChange={(e) => set({ title: e.target.value })}
         placeholder="任务名称"
       />
@@ -112,10 +116,10 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
 
       <div className="mt-5 flex items-center justify-between">
         <div className="flex gap-4 text-sm text-muted">
-          {task.status === 'open' && (
+          {task.id && task.status === 'open' && (
             <button onClick={() => { updateTask(task, { status: 'cancelled', closedAt: Date.now() }); onClose() }}>取消任务</button>
           )}
-          <button onClick={() => { if (confirm('删除这个任务？删除后找不回来。')) { deleteTask(task); onClose() } }}>删除</button>
+          {task.id && <button onClick={() => { if (confirm('删除这个任务？删除后找不回来。')) { deleteTask(task); onClose() } }}>删除</button>}
         </div>
         <button className={btn} onClick={save}>保存</button>
       </div>
