@@ -20,6 +20,7 @@ export type Task = {
   nextId?: string | null // 重复任务完成时生成的下一次，撤销完成时用来删掉它
   goalId?: string | null // 属于哪个目标（最多一个）；旧资料没有
   createdAt: number
+  archived?: boolean // 在归档里（taskArchive）；只在记忆里，不存
 }
 
 // 日历事件：users/{uid}/events/{id}；日期和「几点」都是当地的，不换算时区
