@@ -211,3 +211,35 @@ users/{uid}/taskArchive/{YYYY-MM}         按完成（或取消）的月份，�
 - 交易每批的大小（不超过 Firestore 的 500 个写入）。
 - 回收站资料怎么从现有的监听留下来（只要不多开监听）。
 - 首页的检查（归档、自动清回收站）写成一个小 hook，和首页其他东西一样出错也不影响首页。
+
+## 实际做法补充
+
+- **快速添加**（`pages/QuickAdd.tsx`）：
+  - 在 `App` 里每一页都放。模块里的 ⋯ 改成米白底紫字，让 ＋ 比较显眼（和预览一样）。
+  - 各面板（任务、记账、日记、事件、目标、加吃的）多了可选的 `onSaved(id, 名称)`。任务面板的 `task.id` 是空的就是新增：存好用 `addTask`，不显示「取消任务」「删除」。
+  - 收藏项新增时用 `applyDoneAt`，和收藏页的规则一样。
+  - 喝水 +1 的「撤销」是同一天 −1。
+- **搜索**（`lib/search.ts`、`pages/SearchSheet.tsx`）：
+  - 比对到的那一段是前后各 12 个字。
+  - 平常的小字很短（24 字以内）又有那个字的照旧，所以记账还看得到分类，例如「餐饮 · 鸡饭加蛋」。
+  - 搜的字、展开了哪几组留在 `lastSearch`。点一条去看、再回到首页时重开一次（不管是按返回还是按「⌂ 首页」）。
+  - 模块顺序搬到 `lib/modules.ts`，首页、切换菜单、搜索共用。
+  - 新加的打开方式：
+    - 习惯 `{ id }`；
+    - 日历 `{ date, id }` 打开那个事件（整个系列）；
+    - 记账 `{ editBill }`、`{ tab: 'savings', id }`；
+    - 食谱 `{ tab: 'grocery', id }`。
+- **回收站**（`lib/trash.ts`、`store/trash.ts`、`pages/TrashSheet.tsx`）：
+  - 各监听把删掉的报到 `core` 的 `reportTrash`。`useTrash()` 打开全部要用的监听，都读到了才有资料。
+  - 收藏夹已经不在的项在资料里标 `hidden`：不列出来，满 30 天照样清掉；「清空回收站」也会清掉它们。
+  - 「还原」用一批写入，没网也能做。「永久删除」一批最多 100 项，在交易里再确认。习惯的打卡记录从开始那年删到今年。
+  - 和备份的 `restore` 同名，所以函数叫 `restoreFromTrash` / `purgeTrash`。
+- **归档**（`lib/archive.ts`、`store/tasks.ts`）：
+  - 任务的来源同时听 `tasks` 和 `taskArchive`，两边都读到才合成一份。
+  - `updateTask`、`deleteTask`、`completeTask`、`reopenTask` 都改成传整个任务。
+  - 归档的索引是「id → 在哪几个月份」，几个月份都有时一起整理。
+  - 第一次归档的卡片要有该归档的任务才出现，按了马上归档一次。
+  - 升版本时写 `meta/system` 改成合并写入，免得以后升版本把 `archiveStarted` 盖掉。
+- **每天的整理**（`store/maintenance.ts`）：
+  - 首页读到任务和回收站、连着网、今天还没做过（本机 `mylife-maintenance`）时，先归档、再清满 30 天的。
+  - 每次打开 App 最多试一次，出错只记在同步状态面板。
