@@ -56,26 +56,34 @@ const PER_RECORD = ['tasks', 'events', 'goals', 'recipes', 'items', 'habits', 'b
 const PER_MONTH: [string, string, 'date' | 'createdAt'][] = [['finance', 'txs', 'date'], ['journal', 'entries', 'date'], ['food', 'foods', 'date'], ['meals', 'meals', 'date'], ['taskArchive', 'tasks', 'createdAt']]
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-export function incomplete(raw: Raw): Broken[] {
-  const out: Broken[] = []
-  for (const name of PER_RECORD) {
-    for (const d of raw[name] ?? []) {
-      const x = d.data()
-      if (x && typeof x.createdAt !== 'number') out.push({ name, id: d.id })
+// 同一批文档（那一类没有新资料）不重看，和 docSizes 一样
+const checked = new WeakMap<RawDoc[], Broken[]>()
+function brokenIn(name: string, docs: RawDoc[]): Broken[] {
+  let out = checked.get(docs)
+  if (out) return out
+  out = []
+  const month = PER_MONTH.find(([n]) => n === name)
+  for (const d of docs) {
+    const x = d.data()
+    if (!x) continue
+    if (!month) {
+      if (typeof x.createdAt !== 'number') out.push({ name, id: d.id })
+      continue
+    }
+    const [, field, key] = month
+    const entries = x[field]
+    if (!isObj(entries)) continue
+    for (const [entry, v] of Object.entries(entries)) {
+      const ok = isObj(v) && (key === 'date' ? typeof v.date === 'string' : typeof v.createdAt === 'number')
+      if (!ok) out.push({ name, id: d.id, field, entry })
     }
   }
-  for (const [name, field, key] of PER_MONTH) {
-    for (const d of raw[name] ?? []) {
-      const entries = d.data()?.[field]
-      if (!isObj(entries)) continue
-      for (const [entry, v] of Object.entries(entries)) {
-        const ok = isObj(v) && (key === 'date' ? typeof v.date === 'string' : typeof v.createdAt === 'number')
-        if (!ok) out.push({ name, id: d.id, field, entry })
-      }
-    }
-  }
+  checked.set(docs, out)
   return out
 }
+
+export const incomplete = (raw: Raw): Broken[] =>
+  [...PER_RECORD, ...PER_MONTH.map(([n]) => n)].flatMap((name) => (raw[name] ? brokenIn(name, raw[name]) : []))
 
 // ---------- 断掉的关联 ----------
 

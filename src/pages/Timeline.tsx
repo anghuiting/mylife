@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { orNull } from '../lib/text'
 import { byMonth, timeline, TL_KINDS, type TLKind } from '../lib/timeline'
 import { useCollections, useEntries, useEvents, useGoals, useItems, useRecipes, useSavingGoals } from '../store'
@@ -11,17 +11,18 @@ const PAGE = 40
 // 每一类的小圆点颜色（和文字一起出现，不只靠颜色分）
 const DOT: Record<TLKind, string> = { journal: 'bg-lav', goal: 'bg-lav-deep', collection: 'bg-[#7c9a86]', event: 'bg-[#a0688a]', recipe: 'bg-[#d39b72]', saving: 'bg-[#3a9d6e]' }
 
-// 跳去模块再按返回：回到原来选的那一类、放了几条（记在页面外）
-let lastTimeline: { kind: TLKind | null; shown: number } | null = null
+// 跳去模块再按返回：回到原来选的那一类、放了几条、卷到哪（记在页面外）
+let lastTimeline: { kind: TLKind | null; shown: number; y: number } | null = null
 
 export default function Timeline({ target, onJump }: { target: Target | null; onJump: (m: Module, t: Target) => void }) {
   const today = useToday()
-  const back = target ? lastTimeline : null // 从首页进来是 null：从头看
+  const [back] = useState(() => (target ? lastTimeline : null)) // 从首页进来是 null：从头看
   const [kind, setKind] = useState<TLKind | null>(back?.kind ?? null)
   const [shown, setShown] = useState(back?.shown ?? PAGE)
-  useEffect(() => {
-    lastTimeline = { kind, shown }
-  }, [kind, shown])
+  const go = (m: Module, t: Target) => {
+    lastTimeline = { kind, shown, y: scrollY }
+    onJump(m, t)
+  }
 
   const entries = useEntries()
   const goals = useGoals()
@@ -35,6 +36,13 @@ export default function Timeline({ target, onJump }: { target: Target | null; on
     [entries, goals, collections, items, events, recipes, savings, today],
   )
   const list = all?.filter((x) => !kind || x.kind === kind) ?? []
+  // 回来时资料读到了再卷回原来的地方（只卷一次）
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (!all || scrolled.current) return
+    scrolled.current = true
+    if (back?.y) scrollTo(0, back.y)
+  }, [all, back])
   const pick = (k: TLKind | null) => {
     setKind(k)
     setShown(PAGE)
@@ -65,7 +73,7 @@ export default function Timeline({ target, onJump }: { target: Target | null; on
                 {g.items.map((x) => (
                   <li key={x.key} className="relative">
                     <span className={`absolute top-3.5 -left-[7px] size-3 rounded-full ring-4 ring-cream ${DOT[x.kind]}`} />
-                    <button className="flex w-full items-start gap-3 py-2 pl-4 text-left active:opacity-60" onClick={() => onJump(x.go.page, x.go.target)}>
+                    <button className="flex w-full items-start gap-3 py-2 pl-4 text-left active:opacity-60" onClick={() => go(x.go.page, x.go.target)}>
                       <span className="w-9 shrink-0 pt-0.5 text-xs text-muted tabular-nums">{Number(x.date.slice(8))} 日</span>
                       <span className="min-w-0 flex-1">
                         <span className="block">{x.emoji} {x.title}</span>

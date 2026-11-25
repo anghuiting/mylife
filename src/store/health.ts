@@ -24,7 +24,8 @@ import { useTrash } from './trash'
 
 export type Health = { photoBytes: number; largest: { label: string; bytes: number } | null; lastBackup: number | null; issues: Issue[]; checked: string[] }
 
-// 每一项都读到了才算（不然还没读到就会说「都没问题」）；每一项检查各自出错只少那一项
+// 每一项都读到了才算（不然还没读到就会说「都没问题」）；每一项检查各自出错只少那一项。
+// 分开算：只重算资料有变的那几项（首页也用，不会每次有一份资料更新就全部重算）
 export function useHealth(): Health | null {
   const tasks = useTasks()
   const habits = useHabits()
@@ -40,32 +41,44 @@ export function useHealth(): Health | null {
   const events = useEvents()
   const foods = useFoodLog()
   const system = useSystemInfo()
-  const sync = useSyncStatus()
+  const errors = useSyncStatus().errors.length
   const raw = useRawDocs()
-  return useMemo(() => {
-    if (!tasks || !habits || !savings || !goals || !trash || !items || !collections || !meals || !recipes || !txs || !entries || !events || !foods || !system) return null
+
+  const links = useMemo(() => {
+    if (!tasks || !habits || !savings || !goals || !trash || !items || !collections || !meals || !recipes) return null
     const binned = (kind: string) => new Set(trash.rows.filter((r) => r.kind === kind).map((r) => r.id))
-    const biggest = orNull(() => {
-      const top = docSizes(raw)[0]
-      return top ? { label: docLabel(top.name, top.id, raw[top.name].find((d) => d.id === top.id)?.data(), habits), bytes: top.bytes } : null
-    })
-    const checks = {
+    return {
       goals: orNull(() => goalOrphans({ tasks, habits, savings, goals: goals.map((g) => g.id), binnedGoals: binned('goal') })),
       folders: orNull(() => folderOrphans(items, collections.folders, collections.deletedFolders ?? [])),
       recipes: orNull(() => recipeOrphans(meals, recipes.map((r) => r.id), binned('recipe'))),
-      dups: orNull(() => duplicates({ txs, tasks, entries, events, foods }, system.ignored)),
-      incomplete: orNull(() => incomplete(raw)),
     }
+  }, [tasks, habits, savings, goals, trash, items, collections, meals, recipes])
+  const dups = useMemo(
+    () => (txs && tasks && entries && events && foods && system ? orNull(() => duplicates({ txs, tasks, entries, events, foods }, system.ignored)) : undefined),
+    [txs, tasks, entries, events, foods, system],
+  )
+  // 大小、残缺：按每一类文档记着，只重看有新资料的那一类（见 lib/health）
+  const docs = useMemo(() => ({
+    largest: orNull(() => {
+      const top = docSizes(raw)[0]
+      return top ? { label: docLabel(top.name, top.id, raw[top.name].find((d) => d.id === top.id)?.data(), habits ?? []), bytes: top.bytes } : null
+    }),
+    incomplete: orNull(() => incomplete(raw)),
+  }), [raw, habits])
+  const photos = useMemo(() => (entries && items && recipes ? (orNull(() => photoBytes([...entries, ...items, ...recipes])) ?? 0) : null), [entries, items, recipes])
+
+  return useMemo(() => {
+    if (!links || dups === undefined || photos === null || !system) return null
+    const checks = { ...links, dups, incomplete: docs.incomplete }
     const names: [keyof typeof checks, string][] = [['goals', '目标的关联'], ['folders', '收藏的收藏夹'], ['recipes', '餐单的食谱'], ['dups', '记重的资料'], ['incomplete', '不完整的资料']]
-    const photos = orNull(() => photoBytes([...entries, ...items, ...recipes])) ?? 0
     const issues = orNull(() =>
       healthIssues({
-        photoBytes: photos, largest: biggest, lastBackup: system.lastBackup, now: Date.now(), syncErrors: sync.errors.length,
+        photoBytes: photos, largest: docs.largest, lastBackup: system.lastBackup, now: Date.now(), syncErrors: errors,
         goals: checks.goals ?? [], folders: checks.folders ?? [], recipes: checks.recipes ?? [], dups: checks.dups ?? [], incomplete: checks.incomplete ?? [],
       }),
     ) ?? []
-    return { photoBytes: photos, largest: biggest, lastBackup: system.lastBackup, issues, checked: names.filter(([k]) => checks[k]?.length === 0).map(([, n]) => n) }
-  }, [tasks, habits, savings, goals, trash, items, collections, meals, recipes, txs, entries, events, foods, system, sync, raw])
+    return { photoBytes: photos, largest: docs.largest, lastBackup: system.lastBackup, issues, checked: names.filter(([k]) => checks[k]?.length === 0).map(([, n]) => n) }
+  }, [links, dups, docs, photos, system, errors])
 }
 
 // 关联的目标永久删除了：把它们的目标清掉
@@ -90,15 +103,19 @@ export function moveToFolder(items: Item[], folder: Folder) {
   }
 }
 
-// 不完整的资料一批删掉：每条一份的删整份，每月一份的只删那一条（删除记号留着）
+// 不完整的资料删掉：每条一份的删整份，每月一份的只删那一条（删除记号留着）。
+// 一批最多 500 个写入（超过会整批失败），所以每 400 条一批
+const PER_BATCH = 400
 export function cleanIncomplete(refs: Broken[]) {
-  const batch = writeBatch(db)
-  for (const r of refs) {
-    const ref = doc(col(r.name), r.id)
-    if (r.field && r.entry) batch.set(ref, { [r.field]: { [r.entry]: deleteField() } }, { mergeFields: [new FieldPath(r.field, r.entry)] })
-    else batch.delete(ref)
+  for (let i = 0; i < refs.length; i += PER_BATCH) {
+    const batch = writeBatch(db)
+    for (const r of refs.slice(i, i + PER_BATCH)) {
+      const ref = doc(col(r.name), r.id)
+      if (r.field && r.entry) batch.set(ref, { [r.field]: { [r.entry]: deleteField() } }, { mergeFields: [new FieldPath(r.field, r.entry)] })
+      else batch.delete(ref)
+    }
+    track(() => batch.commit())
   }
-  track(() => batch.commit())
 }
 
 // 「不是重复」：记在 meta/system，每台设备都不再提这一组

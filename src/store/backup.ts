@@ -145,7 +145,8 @@ export const useArchiveStarted = () => useShared(startedSrc) ?? null
 
 // 资料健康要的：上次下载备份的时间、按过「不是重复」的那几组
 const systemSrc = shared<{ lastBackup: number | null; ignored: Set<string> }>((set, err) =>
-  onSnapshot(systemDoc(), (d) => {
+  onSnapshot(systemDoc(), { includeMetadataChanges: true }, (d) => {
+    if (!d.exists() && d.metadata.fromCache) return // 这台设备还没有这份：等服务器回答，不先说「没备份过」
     const x = d.data() ?? {}
     set({ lastBackup: typeof x.lastBackup === 'number' ? x.lastBackup : null, ignored: new Set(Object.keys(x.healthIgnore ?? {})) })
   }, err),

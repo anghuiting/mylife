@@ -62,7 +62,8 @@ export const reviewBody = () => QUESTIONS.map((q) => `${q}：\n`).join('\n')
 export const reviewEntry = (entries: Entry[], p: Period) =>
   entries.filter((e) => e.review === p.key).sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null
 
-export type HabitLine = { habit: Habit; text: string; done: boolean }
+// weekly：这一段是按「每周几次」算的那一周（周回顾达标时打 ✓），看那一周的安排，不是现在的
+export type HabitLine = { habit: Habit; text: string; done: boolean; weekly: boolean }
 
 export type ReviewData = { tasks: Task[]; habits: Habit[]; logs: Record<string, Logs>; txs: Tx[]; finance: FinanceSettings | null; entries: Entry[]; days: Record<string, WellDay>; highlights: TLItem[] }
 
@@ -83,16 +84,16 @@ function habitLine(h: Habit, logs: Logs, p: Period, today: string): HabitLine | 
   const t = tally(h, logs, p.from, p.to, today)
   if (p.kind === 'week' && t.last) {
     const { count, times } = t.last
-    return { habit: h, text: count >= times ? `${count} 次` : `${count}/${times} 次`, done: count >= times }
+    return { habit: h, text: count >= times ? `${count} 次` : `${count}/${times} 次`, done: count >= times, weekly: true }
   }
   const days = t.days.due > 0
   const weeks = t.weeks.counted > 0
   if (days && weeks) {
     const r = rate(h, logs, p.from, p.to, today) ?? 0
-    return { habit: h, text: `${Math.round(r * 100)}%`, done: r === 1 }
+    return { habit: h, text: `${Math.round(r * 100)}%`, done: r === 1, weekly: false }
   }
-  if (days) return { habit: h, text: `${t.days.done}/${t.days.due} 天`, done: t.days.done === t.days.due }
-  if (weeks) return { habit: h, text: `${t.weeks.achieved}/${t.weeks.counted} 周`, done: t.weeks.achieved === t.weeks.counted }
+  if (days) return { habit: h, text: `${t.days.done}/${t.days.due} 天`, done: t.days.done === t.days.due, weekly: false }
+  if (weeks) return { habit: h, text: `${t.weeks.achieved}/${t.weeks.counted} 周`, done: t.weeks.achieved === t.weeks.counted, weekly: false }
   return null
 }
 

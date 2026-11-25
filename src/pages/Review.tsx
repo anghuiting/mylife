@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { formatMoney } from '../lib/finance'
 import { MOODS } from '../lib/journal'
 import { hasNext, isEmpty, periodLabel, QUESTIONS, review, reviewBody, reviewDate, reviewEntry, reviewTitle, shiftPeriod, startPeriod, type Kind, type Period } from '../lib/review'
@@ -14,8 +14,8 @@ import EntrySheet, { blankEntry } from './EntrySheet'
 const KINDS: [Kind, string][] = [['week', '周'], ['month', '月'], ['year', '年']]
 const WEEK = ['一', '二', '三', '四', '五', '六', '日']
 
-// 跳去模块再按返回：回到同一段（记在页面外，和搜索一样）
-let lastReview: Period | null = null
+// 跳去模块再按返回：回到同一段、任务清单照样展开、卷到原来的地方（记在页面外，和搜索一样）
+let lastReview: { period: Period; tasksOpen: boolean; y: number } | null = null
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -40,13 +40,17 @@ function Row({ onClick, right, children }: { onClick?: () => void; right?: React
 export default function Review({ target, onJump }: { target: Target | null; onJump: (m: Module, t: Target) => void }) {
   const today = useToday()
   // 从首页进来：看那一种的默认一段；从模块返回（target 是 {}）：回到原来那一段
-  const [p, setP] = useState<Period>(() => (lastReview = (target && !target.period && lastReview) || startPeriod(target?.period ?? 'week', today)))
+  const [back] = useState(() => (target && !target.period ? lastReview : null))
+  const [p, setP] = useState<Period>(() => back?.period ?? startPeriod(target?.period ?? 'week', today))
+  const [tasksOpen, setTasksOpen] = useState(back?.tasksOpen ?? false)
   const choose = (x: Period) => {
-    lastReview = x
     setP(x)
     setTasksOpen(false)
   }
-  const [tasksOpen, setTasksOpen] = useState(false)
+  const go = (m: Module, t: Target) => {
+    lastReview = { period: p, tasksOpen, y: scrollY }
+    onJump(m, t)
+  }
   const [writing, setWriting] = useState<Entry | null>(null)
 
   const tasks = useTasks()
@@ -71,6 +75,13 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
     () => (tasks && habits && logs && txs && finance && entries && days && highlights ? orNull(() => review(p, { tasks, habits, logs, txs, finance, entries, days, highlights }, today)) : null),
     [p, tasks, habits, logs, txs, finance, entries, days, highlights, today],
   )
+  // 回来时资料读到了再卷回原来的地方（只卷一次）
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (!r || scrolled.current) return
+    scrolled.current = true
+    if (back?.y) scrollTo(0, back.y)
+  }, [r, back])
   const mine = entries ? reviewEntry(entries, p) : null
   const month = reviewDate(p, today).slice(0, 7) // 点花费去记账：停在这一段最后一个月（还没过完就是这个月）
   const catEmoji = (name: string) => finance?.expenseCats.find((c) => c.name === name)?.emoji ?? '📦'
@@ -110,7 +121,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
                   </button>
                 )}
                 {r.spend > 0 && (
-                  <button className="text-left active:opacity-60" onClick={() => onJump('finance', { month })}>
+                  <button className="text-left active:opacity-60" onClick={() => go('finance', { month })}>
                     <span className="block font-serif text-3xl tabular-nums">{formatMoney(r.spend)}</span>
                     <span className="text-xs text-muted">支出 ›</span>
                   </button>
@@ -119,21 +130,21 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
             )}
             {tasksOpen && (
               <ul className="mt-2 rounded-2xl bg-cream/70 px-3 py-1">
-                {r.tasks.map((t) => <li key={t.id}><Row onClick={() => onJump('tasks', { id: t.id })}>✓ {t.title}</Row></li>)}
+                {r.tasks.map((t) => <li key={t.id}><Row onClick={() => go('tasks', { id: t.id })}>✓ {t.title}</Row></li>)}
               </ul>
             )}
 
             {r.habits.length > 0 && (
               <Block title="习惯">
-                {r.habits.map(({ habit, text, done }) => (
-                  <Row key={habit.id} right={text + (done && p.kind === 'week' && habit.schedule.type === 'weekly' ? ' ✓' : '')} onClick={() => onJump('habits', { id: habit.id })}>{habit.emoji} {habit.name}</Row>
+                {r.habits.map(({ habit, text, done, weekly }) => (
+                  <Row key={habit.id} right={text + (done && weekly ? ' ✓' : '')} onClick={() => go('habits', { id: habit.id })}>{habit.emoji} {habit.name}</Row>
                 ))}
               </Block>
             )}
 
             {r.top.length > 0 && (
               <Block title="花最多">
-                {r.top.map((c) => <Row key={c.category} right={formatMoney(c.spent)} onClick={() => onJump('finance', { month })}>{catEmoji(c.category)} {c.category}</Row>)}
+                {r.top.map((c) => <Row key={c.category} right={formatMoney(c.spent)} onClick={() => go('finance', { month })}>{catEmoji(c.category)} {c.category}</Row>)}
                 {r.budgetPct !== null && <p className="py-1 text-xs text-muted">预算用了 {r.budgetPct}%</p>}
               </Block>
             )}
@@ -141,7 +152,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
             {(r.journal.count > 0 || r.journal.moods.length > 0) && (
               <Block title={r.journal.count ? `心情 · 写了 ${r.journal.count} 篇日记` : '心情'}>
                 {r.journal.week ? (
-                  <button className="grid w-full grid-cols-7 py-1 active:opacity-60" onClick={() => onJump('journal', {})}>
+                  <button className="grid w-full grid-cols-7 py-1 active:opacity-60" onClick={() => go('journal', {})}>
                     {r.journal.week.map((m, i) => (
                       <span key={i} className="flex flex-col items-center gap-0.5">
                         <span className="grid h-7 place-items-center text-lg">{m ? MOODS[m - 1].emoji : <span className="text-sm text-muted/40">·</span>}</span>
@@ -150,7 +161,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
                     ))}
                   </button>
                 ) : (
-                  <Row onClick={() => onJump('journal', {})}>
+                  <Row onClick={() => go('journal', {})}>
                     {r.journal.moods.map(({ mood, days }) => `${MOODS[mood - 1].emoji} ${days} 天`).join('　') || '没有记心情'}
                   </Row>
                 )}
@@ -159,10 +170,10 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
 
             {(r.body.times > 0 || r.body.sleep !== null || r.body.weight) && (
               <Block title="身体">
-                {r.body.times > 0 && <Row right={formatDuration(r.body.minutes)} onClick={() => onJump('wellness', {})}>运动 {r.body.times} 次</Row>}
-                {r.body.sleep !== null && <Row right={formatDuration(r.body.sleep)} onClick={() => onJump('wellness', {})}>平均睡</Row>}
+                {r.body.times > 0 && <Row right={formatDuration(r.body.minutes)} onClick={() => go('wellness', {})}>运动 {r.body.times} 次</Row>}
+                {r.body.sleep !== null && <Row right={formatDuration(r.body.sleep)} onClick={() => go('wellness', {})}>平均睡</Row>}
                 {r.body.weight && (
-                  <Row right={`${r.body.weight.from} → ${r.body.weight.to} kg`} onClick={() => onJump('wellness', {})}>
+                  <Row right={`${r.body.weight.from} → ${r.body.weight.to} kg`} onClick={() => go('wellness', {})}>
                     体重 {r.body.weight.to - r.body.weight.from > 0 ? '+' : ''}{(r.body.weight.to - r.body.weight.from).toFixed(1)} kg
                   </Row>
                 )}
@@ -171,7 +182,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
 
             {r.highlights.length > 0 && (
               <Block title={p.kind === 'week' ? '这周的好事' : p.kind === 'month' ? '这个月的好事' : '这一年的好事'}>
-                {r.highlights.map((x) => <Row key={x.key} right={x.sub || undefined} onClick={() => onJump(x.go.page, x.go.target)}>{x.emoji} {x.title}</Row>)}
+                {r.highlights.map((x) => <Row key={x.key} right={x.sub || undefined} onClick={() => go(x.go.page, x.go.target)}>{x.emoji} {x.title}</Row>)}
               </Block>
             )}
           </>

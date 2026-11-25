@@ -91,6 +91,11 @@ describe('回顾的数字', () => {
     }
     const week = review(lastWeek, data({ habits: [daily, weekly, later], logs }), today)
     expect(week.habits.map((x) => [x.habit.id, x.text, x.done])).toEqual([['d', '6/7 天', false], ['w', '3 次', true]])
+    // ✓ 看那一周的安排：上周还是每天、这周才改成每周几次的，上周按天写，不算「每周达标」
+    const changed = habit({ id: 'c', schedule: { type: 'weekly', times: 3 }, past: { '2026-11-22': { schedule: { type: 'daily' }, target: 1 } } })
+    const daysDone = done('2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22')
+    expect(review(lastWeek, data({ habits: [changed], logs: { c: daysDone } }), today).habits.map((x) => [x.text, x.done, x.weekly])).toEqual([['7/7 天', true, false]])
+    expect(week.habits.map((x) => x.weekly)).toEqual([false, true])
     // 做得比目标多：写做了几次，不写「4/3」
     const more = review(lastWeek, data({ habits: [weekly], logs: { w: { ...logs.w, ...done('2026-11-19') } } }), today)
     expect(more.habits[0].text).toBe('4 次')

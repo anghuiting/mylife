@@ -63,6 +63,19 @@ describe('不完整的资料', () => {
   })
 })
 
+describe('不完整的资料（同一批不重算）', () => {
+  it('同一批文档只看一次，换了的那一类才重看', () => {
+    let calls = 0
+    const tasks = [{ id: 'a', data: () => (calls++, { title: 'a' }) }]
+    const r1: Raw = { tasks }
+    expect(incomplete(r1)).toEqual([{ name: 'tasks', id: 'a' }])
+    expect(incomplete({ ...r1 })).toEqual([{ name: 'tasks', id: 'a' }])
+    expect(calls).toBe(1)
+    incomplete({ tasks: [...tasks] })
+    expect(calls).toBe(2)
+  })
+})
+
 describe('断掉的关联', () => {
   it('目标：在目标里或回收站里的不算；归档的任务不查', () => {
     const list = goalOrphans({

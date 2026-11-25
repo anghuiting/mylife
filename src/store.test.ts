@@ -22,7 +22,7 @@ vi.mock('firebase/firestore', () => ({
 }))
 
 const { deleteDoc } = (await import('firebase/firestore')) as unknown as { deleteDoc: ReturnType<typeof vi.fn> }
-const { addCategory, completeTask, deleteHabit, DEFAULT_CATEGORIES, editHabit, reopenTask, updateTask } = await import('./store')
+const { addCategory, cleanIncomplete, completeTask, deleteHabit, DEFAULT_CATEGORIES, editHabit, reopenTask, updateTask } = await import('./store')
 
 beforeEach(() => {
   globalThis.alert = vi.fn()
@@ -87,4 +87,12 @@ it('改习惯的安排：原来的安排记成用到昨天；只改名字不记'
   updateDoc.mockClear()
   editHabit(h, { name: '慢跑' }, '2026-11-25')
   expect(updateDoc).toHaveBeenCalledWith({}, { name: '慢跑' })
+})
+
+it('清理很多条不完整的资料：分几批写（一批最多 500 个，超过会整批失败）', () => {
+  const refs = Array.from({ length: 900 }, (_, i) => (i % 2 ? { name: 'tasks', id: 't' + i } : { name: 'journal', id: '2026-11', field: 'entries', entry: 'e' + i }))
+  cleanIncomplete(refs)
+  expect(batch.commit).toHaveBeenCalledTimes(3)
+  expect(batch.delete).toHaveBeenCalledTimes(450)
+  expect(batch.set).toHaveBeenCalledTimes(450)
 })

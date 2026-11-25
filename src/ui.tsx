@@ -43,6 +43,8 @@ const backStack = createBackStack({
   go: (n) => history.go(n),
 })
 if (typeof window !== 'undefined') {
+  // 卷到哪由 App 自己管（换页卷回顶端，回顾、时间线回来卷回原来的地方）；浏览器自己的会在返回后又卷一次，把它关掉
+  history.scrollRestoration = 'manual'
   backStack.start()
   addEventListener('popstate', () => backStack.pop())
 }
