@@ -4,7 +4,8 @@ export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 export type Module = 'goals' | 'tasks' | 'calendar' | 'habits' | 'finance' | 'journal' | 'wellness' | 'collections' | 'recipes'
 
 // 从日历跳到某个模块时要打开什么：那一项的 id、那一天、收藏的文件夹、要记的固定支出、记账的哪一页
-export type Target = { id?: string; date?: string; folderId?: string; billId?: string; editBill?: string; tab?: 'savings' | 'meals' | 'grocery' | 'diet'; amount?: number; note?: string }
+// period：从首页进回顾时先看周、月还是年；month：记账停在哪个月（'YYYY-MM'）
+export type Target = { id?: string; date?: string; folderId?: string; billId?: string; editBill?: string; tab?: 'savings' | 'meals' | 'grocery' | 'diet'; amount?: number; note?: string; period?: 'week' | 'month' | 'year'; month?: string }
 
 export type Task = {
   id: string
@@ -165,6 +166,7 @@ export type FinanceSettings = {
   expenseCats: FinCat[]
   incomeCats: FinCat[]
   budget: Budget
+  pastBudgets?: Record<string, Budget> // 以前的预算：key 是那套预算用到哪个月为止（含）；旧资料没有
   lastRates: Partial<Record<Currency, number>>
 }
 

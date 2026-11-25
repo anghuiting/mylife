@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Account, Bill, SavingGoal, Tx } from '../types'
+import type { Account, Bill, Budget, SavingGoal, Tx } from '../types'
 import { daysInMonth, shiftMonth } from './dates'
 import {
   accountTotals, adjustBy, balances, budgetRows, budgetUse, canRemoveMove, categorySpend, convert, savingProgress, dailySpend, formatMoney, groupByDay,
   incomeVsSpend, loadedSettings, monthSummary, nextDue, nextLastRates, parseMoney, parseSigned, rateFor, saved, setRepeatType, shownMonth, upcomingBills,
+  budgetChange, budgetFor, DEFAULT_FINANCE, monthsBack, rangeCategorySpend, rangeSummary,
 } from './finance'
 
 const T = '2026-11-23'
@@ -233,5 +234,47 @@ describe('小问题', () => {
     expect(savingProgress({ ...g, moves: [{ date: T, amount: -500, note: '' }] })).toBe(0)
     expect(savingProgress({ ...g, moves: [{ date: T, amount: 25000, note: '' }] })).toBe(1)
     expect(savingProgress({ ...g, target: 0 })).toBe(0)
+  })
+})
+
+describe('预算改了不改写以前的月份', () => {
+  const b = (total: number): Budget => ({ total, byCategory: {} })
+  const s = { ...DEFAULT_FINANCE, budget: b(300), pastBudgets: { '2026-10': b(200), '2026-09': b(100) } }
+
+  it('budgetFor：用第一个不早于那个月的旧预算，没有就用现在的', () => {
+    expect(budgetFor(s, '2026-08').total).toBe(100)
+    expect(budgetFor(s, '2026-09').total).toBe(100)
+    expect(budgetFor(s, '2026-10').total).toBe(200)
+    expect(budgetFor(s, '2026-11').total).toBe(300)
+    expect(budgetFor(DEFAULT_FINANCE, '2020-01')).toEqual(DEFAULT_FINANCE.budget)
+  })
+
+  it('budgetChange：原来的记成用到上个月；这个月已经改过、没改什么就只写预算', () => {
+    const now = { ...DEFAULT_FINANCE, budget: b(300) }
+    expect(budgetChange(now, b(400), '2026-11')).toEqual([{ path: ['budget'], value: b(400) }, { path: ['pastBudgets', '2026-10'], value: b(300) }])
+    expect(budgetChange(now, b(400), '2027-01')[1]).toEqual({ path: ['pastBudgets', '2026-12'], value: b(300) })
+    expect(budgetChange(s, b(400), '2026-11')).toEqual([{ path: ['budget'], value: b(400) }])
+    expect(budgetChange(now, b(300), '2026-11')).toEqual([{ path: ['budget'], value: b(300) }])
+  })
+
+  it('一段日子的收支和分类：算退款、不算转账；整个月和 monthSummary 一样', () => {
+    const list = [
+      tx({ amount: 1000, date: '2026-11-16', category: '餐饮' }),
+      tx({ type: 'refund', amount: 300, date: '2026-11-20', category: '餐饮' }),
+      tx({ type: 'transfer', amount: 5000, date: '2026-11-18', toAccount: 'bank' }),
+      tx({ amount: 2000, date: '2026-11-22', category: '交通' }),
+      tx({ amount: 9000, date: '2026-11-23', category: '交通' }),
+      tx({ type: 'income', amount: 4000, date: '2026-11-17' }),
+    ]
+    expect(rangeSummary(list, '2026-11-16', '2026-11-22')).toEqual({ spend: 2700, income: 4000, net: 1300 })
+    expect(rangeSummary(list, '2026-11-01', '2026-11-30')).toEqual(monthSummary(list, '2026-11'))
+    expect(rangeCategorySpend(list, '2026-11-16', '2026-11-22')).toEqual([{ category: '交通', spent: 2000 }, { category: '餐饮', spent: 700 }])
+    expect(rangeCategorySpend(list, '2026-11-01', '2026-11-30')).toEqual(categorySpend(list, '2026-11'))
+  })
+
+  it('monthsBack：往前几个月，跨年也对', () => {
+    expect(monthsBack('2026-09', '2026-11-25')).toBe(2)
+    expect(monthsBack('2025-12', '2026-01-05')).toBe(1)
+    expect(monthsBack('2026-11', '2026-11-25')).toBe(0)
   })
 })

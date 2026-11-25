@@ -1,9 +1,9 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
-import { DEFAULT_FINANCE, loadedSettings } from '../lib/finance'
+import { budgetChange, DEFAULT_FINANCE, loadedSettings } from '../lib/finance'
 import { liveEntries } from '../lib/sync'
 import { shouldWriteDefaults } from '../lib/wellness'
-import type { Bill, FinanceSettings, SavingGoal, Tx } from '../types'
-import { col, deleteInMonth, docsSource, meta, reportMonthTrash, saveDoc, saveInMonth, shared, softDelete, track, useShared } from './core'
+import type { Bill, Budget, FinanceSettings, SavingGoal, Tx } from '../types'
+import { col, deleteInMonth, docsSource, meta, reportMonthTrash, saveDoc, saveInMonth, shared, softDelete, track, useShared, writeFields } from './core'
 
 const financeCol = () => col('finance')
 const financeDoc = () => meta('finance')
@@ -29,6 +29,9 @@ export const useFinanceSettings = () => useShared(settingsSrc)
 
 // 只替换传进来的那几项（整项替换，不是合并，删掉的分类预算才不会留下来）
 export const saveFinanceSettings = (p: Partial<FinanceSettings>) => track(() => setDoc(financeDoc(), p, { mergeFields: Object.keys(p) }))
+
+// 这个月改预算：以前的月份照旧用原来的（见 lib/finance 的 budgetChange）
+export const saveBudget = (s: FinanceSettings, next: Budget, month: string) => writeFields(financeDoc(), budgetChange(s, next, month))
 
 // 每个月的账存成一份：users/{uid}/finance/{YYYY-MM}，txs 里一笔一项；deleted 里有记号的是删掉的
 const txsSrc = shared<Tx[]>((set, err) =>

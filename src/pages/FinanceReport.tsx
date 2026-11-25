@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { budgetRows, dailySpend, formatMoney, incomeVsSpend, monthSummary, parseMoney } from '../lib/finance'
-import { saveFinanceSettings } from '../store'
+import { budgetFor, budgetRows, dailySpend, formatMoney, incomeVsSpend, monthSummary, parseMoney } from '../lib/finance'
+import { saveBudget } from '../store'
 import type { FinanceSettings, Tx } from '../types'
 import { btn, card, input, label, Sheet } from '../ui'
 
@@ -11,7 +11,7 @@ const OVER = 'repeating-linear-gradient(45deg,#b4474f 0 3px,#d98a90 3px 5px)'
 
 const ringgit = (cents: number) => Math.round(cents / 100).toLocaleString('en-US')
 
-function BudgetSheet({ settings, onClose }: { settings: FinanceSettings; onClose: () => void }) {
+function BudgetSheet({ settings, month, onClose }: { settings: FinanceSettings; month: string; onClose: () => void }) {
   const show = (c: number | null | undefined) => (c ? String(c / 100) : '')
   const [total, setTotal] = useState(show(settings.budget.total))
   const [by, setBy] = useState<Record<string, string>>(() => Object.fromEntries(settings.expenseCats.map((c) => [c.name, show(settings.budget.byCategory[c.name])])))
@@ -24,7 +24,7 @@ function BudgetSheet({ settings, onClose }: { settings: FinanceSettings; onClose
       const v = parse(s)
       if (v) byCategory[name] = v
     }
-    saveFinanceSettings({ budget: { total: parse(total) || null, byCategory } })
+    saveBudget(settings, { total: parse(total) || null, byCategory }, month)
     onClose()
   }
 
@@ -38,7 +38,7 @@ function BudgetSheet({ settings, onClose }: { settings: FinanceSettings; onClose
 
   return (
     <Sheet title="每月预算" onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">每个月都用这一套；空着就是不设预算。</p>
+      <p className="mb-3 text-sm text-muted">从这个月起用这一套；以前的月份不变。空着就是不设预算。</p>
       {row('总预算', total, setTotal)}
       <p className={label + ' mt-4 mb-1'}>分类</p>
       {settings.expenseCats.map((c) => row(`${c.emoji} ${c.name}`, by[c.name] ?? '', (v) => setBy({ ...by, [c.name]: v })))}
@@ -56,7 +56,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
   const [selMonth, setSelMonth] = useState(months.length - 1)
   const [selDay, setSelDay] = useState(lastDay - 1)
   const s = monthSummary(txs, month)
-  const rows = budgetRows(txs, month, settings.budget)
+  const rows = budgetRows(txs, month, budgetFor(settings, month)) // 以前的月份用那个月的预算
   const emoji = (name: string) => settings.expenseCats.find((c) => c.name === name)?.emoji ?? '📦'
 
   const max = Math.max(1, ...rows.map((r) => Math.max(r.spent, r.budget ?? 0)))
@@ -79,7 +79,8 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
       <div className={card + ' mt-3 p-4'}>
         <div className="flex items-center justify-between">
           <p className={label}>钱花在哪 · 对比预算</p>
-          <button className="rounded-full bg-lav-soft px-3 py-1 text-xs text-lav-deep" onClick={() => setBudgeting(true)}>设预算</button>
+          {/* 预算从这个月起生效，所以只在这个月改 */}
+          {month === today.slice(0, 7) && <button className="rounded-full bg-lav-soft px-3 py-1 text-xs text-lav-deep" onClick={() => setBudgeting(true)}>设预算</button>}
         </div>
         {rows.length ? (
           <div className="mt-3 space-y-2.5">
@@ -161,7 +162,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
         <p className="mt-2 text-xs tabular-nums">{Number(month.slice(5))}月{selDay + 1}日：{formatMoney(days[selDay] ?? 0)}</p>
       </div>
 
-      {budgeting && <BudgetSheet settings={settings} onClose={() => setBudgeting(false)} />}
+      {budgeting && <BudgetSheet settings={settings} month={today.slice(0, 7)} onClose={() => setBudgeting(false)} />}
     </>
   )
 }

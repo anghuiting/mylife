@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dateLabel, fromISO, weekday } from '../lib/dates'
-import { budgetUse, formatMoney, groupByDay, monthSummary, shownMonth, upcomingBills } from '../lib/finance'
+import { budgetFor, budgetUse, formatMoney, groupByDay, monthsBack, monthSummary, shownMonth, upcomingBills } from '../lib/finance'
 import { useBills, useFinanceSettings, useTxs } from '../store'
 import type { Bill, FinanceSettings, Target, Tx } from '../types'
 import { card, chip, chipRow, label, Section, useOpenOnce, useToday } from '../ui'
@@ -31,7 +31,7 @@ const billTx = (bill: Bill, settings: FinanceSettings, today: string): Tx => ({ 
 function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: FinanceSettings; month: string; today: string; onEdit: (t: Tx) => void }) {
   const bills = useBills() ?? []
   const s = monthSummary(txs, month)
-  const total = settings.budget.total
+  const total = budgetFor(settings, month).total // 以前的月份用那个月的预算
   const use = total ? budgetUse(s.spend, total) : null
   const days = groupByDay(txs, month)
   const due = month === today.slice(0, 7) ? upcomingBills(bills, txs, today) : []
@@ -111,7 +111,7 @@ export default function Finance({ target }: { target?: Target | null }) {
   const [tab, setTab] = useState<Tab>(target?.tab === 'savings' ? 'savings' : target?.editBill ? 'accounts' : 'ledger')
   // 从搜索点进来要打开的存钱目标、固定支出：只在第一次停在那个标签时打开，换过标签就不再打开
   const [arrive, setArrive] = useState({ saving: target?.tab === 'savings' ? target.id : undefined, bill: target?.editBill })
-  const [back, setBack] = useState(0)
+  const [back, setBack] = useState(() => (target?.month ? Math.max(0, monthsBack(target.month, today)) : 0)) // 从回顾点进来停在那个月
   const [editing, setEditing] = useState<Tx | null>(null)
   // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」，日期是那次的到期日（还没到就用今天），记了才对得上那一次
   useOpenOnce(target?.id && !target.tab ? txs?.find((t) => t.id === target.id) : null, setEditing)

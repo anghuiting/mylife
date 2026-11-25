@@ -1,6 +1,8 @@
 import type { Account, Bill, Budget, Currency, FinanceSettings, SavingGoal, Tx } from '../types'
 import { addDays, daysBetween, daysInMonth, shiftMonth } from './dates'
+import type { FieldWrite } from './sync'
 import { graphemes } from './text'
+import { sameValue } from './wellness'
 
 // 规则见 docs/2026-11-23-finance-design.md；金额都是「分」的整数
 
@@ -85,12 +87,15 @@ export function loadedSettings(snap: { exists: boolean; fromCache: boolean; data
 
 const inMonth = (t: Tx, month: string) => t.date.startsWith(month)
 
+// 一个月当成一段日子：1 号到 31 号（比日期字串，小月也对）
+const monthRange = (month: string): [string, string] => [`${month}-01`, `${month}-31`]
+
 // 支出 = 支出 − 退款；转账、调整不算收入也不算支出
-export function monthSummary(txs: Tx[], month: string) {
+export function rangeSummary(txs: Tx[], from: string, to: string) {
   let spend = 0
   let income = 0
   for (const t of txs) {
-    if (!inMonth(t, month)) continue
+    if (t.date < from || t.date > to) continue
     if (t.type === 'expense') spend += t.amount
     else if (t.type === 'refund') spend -= t.amount
     else if (t.type === 'income') income += t.amount
@@ -98,25 +103,48 @@ export function monthSummary(txs: Tx[], month: string) {
   return { spend, income, net: income - spend }
 }
 
-function spentBy(txs: Tx[], month: string) {
+export const monthSummary = (txs: Tx[], month: string) => rangeSummary(txs, ...monthRange(month))
+
+function spentBy(txs: Tx[], from: string, to: string) {
   const m = new Map<string, number>()
   for (const t of txs) {
-    if (!inMonth(t, month) || !t.category || (t.type !== 'expense' && t.type !== 'refund')) continue
+    if (t.date < from || t.date > to || !t.category || (t.type !== 'expense' && t.type !== 'refund')) continue
     m.set(t.category, (m.get(t.category) ?? 0) + (t.type === 'expense' ? t.amount : -t.amount))
   }
   return m
 }
 
 // 分类花费，从多到少；退款多过花费时算 0
-export function categorySpend(txs: Tx[], month: string) {
-  return [...spentBy(txs, month)]
+export function rangeCategorySpend(txs: Tx[], from: string, to: string) {
+  return [...spentBy(txs, from, to)]
     .map(([category, v]) => ({ category, spent: Math.max(v, 0) }))
     .filter((r) => r.spent > 0)
     .sort((a, b) => b.spent - a.spent)
 }
 
+export const categorySpend = (txs: Tx[], month: string) => rangeCategorySpend(txs, ...monthRange(month))
+
+// 某个月用哪套预算：pastBudgets 里第一个不早于那个月的；没有就用现在的
+export function budgetFor(s: Pick<FinanceSettings, 'budget' | 'pastBudgets'>, month: string): Budget {
+  let key: string | null = null
+  for (const k in s.pastBudgets ?? {}) if (k >= month && (key === null || k < key)) key = k
+  return key ? s.pastBudgets![key] : s.budget
+}
+
+// 这个月改预算：原来的记成用到上个月（这个月已经改过一次就不用再记），以前的月份照旧
+export function budgetChange(s: FinanceSettings, next: Budget, month: string): FieldWrite[] {
+  const writes: FieldWrite[] = [{ path: ['budget'], value: next }]
+  const before = shiftMonth(month, -1)
+  if (!sameValue(s.budget, next) && !s.pastBudgets?.[before]) writes.push({ path: ['pastBudgets', before], value: s.budget })
+  return writes
+}
+
+// 某个月离今天的月份往前几个月（记账页从别的地方跳过来时停在那个月）
+export const monthsBack = (month: string, today: string) =>
+  (Number(today.slice(0, 4)) - Number(month.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(month.slice(5, 7))
+
 export function budgetRows(txs: Tx[], month: string, budget: Budget) {
-  const spent = spentBy(txs, month)
+  const spent = spentBy(txs, ...monthRange(month))
   const names = new Set([...spent.keys(), ...Object.keys(budget.byCategory)])
   return [...names]
     .map((category) => {
