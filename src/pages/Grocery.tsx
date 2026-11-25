@@ -185,9 +185,10 @@ function ListSheet({ list, onClose }: { list: GroceryList; onClose: () => void }
   )
 }
 
-export default function Grocery({ recipes, genWeek, onGenDone, onSpend }: { recipes: Recipe[]; genWeek: string | null; onGenDone: () => void; onSpend: (amount: number, note: string) => void }) {
+// start：从搜索点进来时停在那张清单
+export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }: { recipes: Recipe[]; start?: string; genWeek: string | null; onGenDone: () => void; onSpend: (amount: number, note: string) => void }) {
   const lists = useGroceryLists()
-  const [listId, setListId] = useState(savedList)
+  const [listId, setListId] = useState(start ?? savedList)
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<Shown | null>(null)
   const [setting, setSetting] = useState(false)

@@ -28,7 +28,7 @@ const PAGES: Record<Module, (target: Target | null, jump: Jump) => ReactNode> = 
   goals: (t) => <Goals target={t} />,
   tasks: (t) => <Tasks target={t} />,
   calendar: (t, jump) => <Calendar target={t} onJump={(p, x, sel) => jump(p, x, 'calendar', { date: sel })} />,
-  habits: () => <Habits />,
+  habits: (t) => <Habits target={t} />,
   finance: (t) => <Finance target={t} />,
   journal: (t) => <Journal target={t} />,
   wellness: (t) => <Wellness target={t} />,

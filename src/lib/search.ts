@@ -64,7 +64,7 @@ function candidates(d: SearchData, today: string): Partial<Record<Module, Cand[]
     }),
     tasks: alive(d.tasks).map((t) => {
       const closed = t.closedAt ? toISO(new Date(t.closedAt)) : null
-      const sub = t.status === 'open' ? (t.date ? day(t.date) : t.someday ? '以后再说' : '收件箱') : `${t.status === 'done' ? '已完成' : '已取消'}${closed ? ` · ${fromISO(closed).getFullYear()}年${fromISO(closed).getMonth() + 1}月${fromISO(closed).getDate()}日` : ''}`
+      const sub = t.status === 'open' ? (t.date ? day(t.date) : t.someday ? '以后再说' : '收件箱') : `${t.status === 'done' ? '已完成' : '已取消'}${closed ? ` · ${day(closed)}` : ''}`
       return { key: 'task:' + t.id, emoji: t.status === 'open' ? '○' : '✓', title: t.title, sub, fields: [t.title, t.notes], date: t.status === 'open' ? t.date : closed, open: t.status === 'open', go: { page: 'tasks', target: { id: t.id } } }
     }),
     calendar: alive(d.events).map((e) => ({

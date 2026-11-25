@@ -108,11 +108,11 @@ export default function Finance({ target }: { target?: Target | null }) {
   const settings = useFinanceSettings()
   const bills = useBills()
   const today = useToday()
-  const [tab, setTab] = useState<Tab>(target?.tab === 'savings' ? 'savings' : 'ledger')
+  const [tab, setTab] = useState<Tab>(target?.tab === 'savings' ? 'savings' : target?.editBill ? 'accounts' : 'ledger')
   const [back, setBack] = useState(0)
   const [editing, setEditing] = useState<Tx | null>(null)
   // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」，日期是那次的到期日（还没到就用今天），记了才对得上那一次
-  useOpenOnce(target?.id ? txs?.find((t) => t.id === target.id) : null, setEditing)
+  useOpenOnce(target?.id && !target.tab ? txs?.find((t) => t.id === target.id) : null, setEditing)
   const bill = target?.billId ? bills?.find((b) => b.id === target.billId) : null
   const billDate = target?.date && target.date < today ? target.date : today
   useOpenOnce(bill && settings ? billTx(bill, settings, billDate) : null, setEditing)
@@ -143,8 +143,8 @@ export default function Finance({ target }: { target?: Target | null }) {
 
       {tab === 'ledger' && <Ledger txs={txs} settings={settings} month={month} today={today} onEdit={setEditing} />}
       {tab === 'report' && <FinanceReport key={month} txs={txs} settings={settings} month={month} today={today} />}
-      {tab === 'accounts' && <Accounts txs={txs} settings={settings} today={today} onEditTx={setEditing} />}
-      {tab === 'savings' && <Savings today={today} />}
+      {tab === 'accounts' && <Accounts txs={txs} settings={settings} today={today} onEditTx={setEditing} editBill={target?.editBill} />}
+      {tab === 'savings' && <Savings today={today} start={target?.tab === 'savings' ? target.id : undefined} />}
 
       {editing && <TxSheet key={editing.id || 'new'} tx={editing} settings={settings} today={today} onClose={() => setEditing(null)} />}
     </>

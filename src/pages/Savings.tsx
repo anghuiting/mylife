@@ -121,9 +121,10 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
   )
 }
 
-export default function Savings({ today }: { today: string }) {
+// start：从搜索点进来时直接打开那个存钱目标
+export default function Savings({ today, start }: { today: string; start?: string }) {
   const goals = useSavingGoals()
-  const [open, setOpen] = useState<string | 'new' | null>(null)
+  const [open, setOpen] = useState<string | 'new' | null>(start ?? null)
   if (!goals) return null
   const opened = goals.find((g) => g.id === open) ?? null
 

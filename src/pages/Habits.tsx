@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addDays, fromISO, weekday } from '../lib/dates'
 import { buildLog, currentStreak, dayState, describe, todayList, type TodayItem } from '../lib/habits'
 import { addToDayLog, setDayLog, useHabitCategories, useHabitLogs, useHabits } from '../store'
-import type { Habit, Logs } from '../types'
+import type { Habit, Logs, Target } from '../types'
 import { card, chip, EmojiCircle, label, Section, useToday } from '../ui'
 import DaySheet from './DaySheet'
 import HabitDetail from './HabitDetail'
@@ -70,7 +70,8 @@ function TodayRow({ item, logs, today, onOpen }: { item: TodayItem; logs: Logs; 
   )
 }
 
-export default function Habits() {
+// target.id：从搜索点进来时直接打开那个习惯
+export default function Habits({ target }: { target?: Target | null }) {
   const habits = useHabits()
   const logs = useHabitLogs()
   const cats = useHabitCategories()
@@ -78,7 +79,7 @@ export default function Habits() {
   const [tab, setTab] = useState<Tab>('today')
   const [editing, setEditing] = useState<Habit | 'new' | null>(null)
   const [day, setDay] = useState<{ habit: Habit; date: string } | null>(null)
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null>(target?.id ?? null)
 
   if (!habits || !logs) return <p className="pt-24 text-center text-muted">载入中…</p>
   const opened = habits.find((h) => h.id === open)

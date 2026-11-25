@@ -20,6 +20,7 @@ import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
 import RestoreSheet from './RestoreSheet'
+import SearchSheet, { lastSearch } from './SearchSheet'
 import { SyncBadge } from './SyncSheet'
 
 
@@ -51,6 +52,12 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const finance = useFinanceSettings()
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  // 搜索：从搜索结果点进模块、再回到首页时，搜索还开着（只重开这一次）
+  const [searching, setSearching] = useState(() => {
+    const again = lastSearch.reopen
+    lastSearch.reopen = false
+    return again
+  })
 
   // 总览：每一块只在它要用的资料都读到以后才算（不然会先显示错的数字，例如还没读到打卡就写「0/2」）；
   // 读到新资料或换日子才重算，不会每分钟、每次有一份资料更新就全部重算
@@ -118,6 +125,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
           <p className={label}>{`${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)} · ${greeting()}`}</p>
           <h1 className="mt-1 font-serif text-5xl">MyLife</h1>
         </div>
+        <button aria-label="搜索" className="mt-1 grid size-9 shrink-0 place-items-center rounded-full bg-paper text-sm shadow-soft active:opacity-70" onClick={() => setSearching(true)}>🔍</button>
         <SyncBadge />
       </header>
 
@@ -151,6 +159,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
         <button className="block text-muted" onClick={() => signOut(auth)}>退出登录</button>
       </div>
       {restoring && <RestoreSheet onClose={() => setRestoring(false)} />}
+      {searching && <SearchSheet go={(p, t) => { setSearching(false); go(p, t) }} onClose={() => setSearching(false)} />}
     </>
   )
 }

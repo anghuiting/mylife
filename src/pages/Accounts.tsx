@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { accountTotals, adjustBy, balances, formatMoney, parseMoney, parseSigned, setRepeatType } from '../lib/finance'
 import { deleteBill, newId, saveBill, saveFinanceSettings, saveTx, useBills } from '../store'
 import type { Account, Bill, FinanceSettings, Tx } from '../types'
-import { btn, card, chip, EmojiInput, Field, input, label, Section, Sheet } from '../ui'
+import { btn, card, chip, EmojiInput, Field, input, label, Section, Sheet, useOpenOnce } from '../ui'
 import { blankTx, TxRow } from './TxSheet'
 
 
@@ -168,10 +168,12 @@ function BillSheet({ bill, settings, onClose }: { bill: Bill | null; settings: F
   )
 }
 
-export default function Accounts({ txs, settings, today, onEditTx }: { txs: Tx[]; settings: FinanceSettings; today: string; onEditTx: (t: Tx) => void }) {
+// editBill：从搜索点进来时打开那个固定支出
+export default function Accounts({ txs, settings, today, onEditTx, editBill }: { txs: Tx[]; settings: FinanceSettings; today: string; onEditTx: (t: Tx) => void; editBill?: string }) {
   const bills = useBills() ?? []
   const [open, setOpen] = useState<Account | 'new' | null>(null)
   const [bill, setBill] = useState<Bill | 'new' | null>(null)
+  useOpenOnce(editBill ? bills.find((b) => b.id === editBill) : null, setBill)
   const bal = balances(settings.accounts, txs)
   const tot = accountTotals(settings.accounts, bal)
   const accName = (id: string) => settings.accounts.find((a) => a.id === id)?.name ?? ''

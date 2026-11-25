@@ -3,7 +3,7 @@ import { blankEvent, calendarDays, dayText, dotCount, itemTime, layoutDay, month
 import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
 import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { CalEvent, Module, Target } from '../types'
-import { btn, card, chip, chipRow, label, useNow, useToday } from '../ui'
+import { btn, card, chip, chipRow, label, useNow, useOpenOnce, useToday } from '../ui'
 import EventSheet from './EventSheet'
 
 type View = 'month' | 'agenda' | 'day'
@@ -213,6 +213,8 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
   const [sel, setSel] = useState(target?.date ?? today) // 从别的模块按返回回来时，还是原来那一天
   const [hidden, setHidden] = useState(savedHidden)
   const [editing, setEditing] = useState<{ event: CalEvent; occurrence: string | null } | null>(null)
+  // 从搜索或快速添加的「去看看」点进来：打开那个事件（整个系列）
+  useOpenOnce(target?.id ? events?.find((e) => e.id === target.id) : null, (event) => setEditing({ event, occurrence: null }))
 
   function pick(v: View) {
     setView(v)
