@@ -41,6 +41,15 @@ export function snippet(text: string, term: string, radius = 12) {
   return (start > 0 ? '…' : '') + src.slice(start, end) + (end < src.length ? '…' : '')
 }
 
+// 标出比对到的字：[开始, 结束] 的位置，按开始排（不分大小写、全半形）
+export function markRanges(text: string, ts: string[]): [number, number][] {
+  const n = norm(text)
+  const hay = n.length === text.length ? n : text.toLowerCase()
+  const out: [number, number][] = []
+  for (const t of ts) for (let i = hay.indexOf(t); t && i >= 0; i = hay.indexOf(t, i + t.length)) out.push([i, i + t.length])
+  return out.sort((a, b) => a[0] - b[0])
+}
+
 // 一个候选：fields 是要搜的文字；sub 是平常的小字；open = 没做的任务（排最前面）
 type Cand = { key: string; emoji: string; title: string; sub: string; fields: string[]; date: string | null; open?: boolean; go: { page: Module; target: Target } }
 

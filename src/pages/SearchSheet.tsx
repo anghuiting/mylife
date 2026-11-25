@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { search, terms, type Hit } from '../lib/search'
+import { markRanges, search, terms, type Hit } from '../lib/search'
 import { useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useGroceryLists, useHabits, useItems, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { Module, Target } from '../types'
 import { card, Sheet, useToday } from '../ui'
@@ -10,18 +10,11 @@ export const lastSearch = { q: '', expanded: [] as Module[], reopen: false }
 
 const SHOWN = 5 // 每组先列几条
 
-// 比对到的字用紫色加粗（不分大小写）
+// 比对到的字用紫色加粗（不分大小写、全半形，见 lib/search 的 markRanges）
 function Mark({ text, ts }: { text: string; ts: string[] }) {
-  const lower = text.toLowerCase()
-  const marks: [number, number][] = []
-  for (const t of ts) {
-    for (let i = lower.indexOf(t); t && i >= 0; i = lower.indexOf(t, i + t.length)) marks.push([i, i + t.length])
-  }
-  if (!marks.length) return <>{text}</>
-  marks.sort((a, b) => a[0] - b[0])
   const out: ReactNode[] = []
   let at = 0
-  for (const [s, e] of marks) {
+  for (const [s, e] of markRanges(text, ts)) {
     if (s < at) continue
     out.push(<Fragment key={at}>{text.slice(at, s)}</Fragment>, <b key={'m' + s} className="font-semibold text-lav-deep">{text.slice(s, e)}</b>)
     at = e

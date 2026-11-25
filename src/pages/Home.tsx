@@ -56,6 +56,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [binOpen, setBinOpen] = useState(false)
+  const [starting, setStarting] = useState(false)
   const trash = useTrash()
   const binned = trash ? shown(trash.rows).length : null
   // 每天一次：归档完成很久的任务、清掉回收站里满 30 天的（见 store/maintenance）
@@ -144,8 +145,8 @@ export default function Home({ go, email }: { go: Go; email: string }) {
         <div className={card + ' mt-4 px-5 py-4 text-sm'}>
           <p className="leading-relaxed">App 要把完成超过 30 天的任务收进归档，画面上不会变。先下载一份备份比较安心。</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className="rounded-full bg-lav-deep px-4 py-2 text-white active:opacity-80" onClick={() => startArchive(true)}>下载备份并开始</button>
-            <button className="rounded-full border border-line px-4 py-2 text-muted active:opacity-70" onClick={() => startArchive(false)}>直接开始</button>
+            <button className="rounded-full bg-lav-deep px-4 py-2 text-white active:opacity-80 disabled:opacity-50" disabled={starting} onClick={() => { setStarting(true); startArchive(true).finally(() => setStarting(false)) }}>{starting ? '下载中…' : '下载备份并开始'}</button>
+            <button className="rounded-full border border-line px-4 py-2 text-muted active:opacity-70 disabled:opacity-50" disabled={starting} onClick={() => { setStarting(true); startArchive(false).finally(() => setStarting(false)) }}>直接开始</button>
           </div>
         </div>
       )}

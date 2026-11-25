@@ -145,9 +145,25 @@ export function restoreWrites(backup: Data, current: Data, defaults: Partial<Rec
     }
     for (const [id, r] of remove) out.push({ path: [col, id], data: {}, remove: r })
   }
+  // 备份里在任务清单的任务，现在已经归档：归档里那份拿掉并留记号（不然以后在回收站永久删除它，归档的那份会冒出来）
+  const backupTasks = new Set(backup.tasks.map((t) => t.id))
+  for (const r of current.taskArchive) {
+    const marks = entriesOf(r, 'deleted')
+    const ids = Object.keys(entriesOf(r, 'tasks')).filter((k) => backupTasks.has(k) && !marks[k])
+    if (!ids.length) continue
+    out.push({ path: ['taskArchive', r.id], data: {}, remove: ids.map((k): [string, string] => ['tasks', k]) })
+    out.push({ path: ['taskArchive', r.id], data: { deleted: Object.fromEntries(ids.map((k) => [k, now])) }, fields: ids.map((k): [string, string] => ['deleted', k]) })
+  }
   for (const [key, docId] of Object.entries(SETTINGS) as [SettingsKey, string][]) {
     const b = backup[key]
-    if (b) out.push({ path: ['meta', docId], data: mergeSettings(current[key], b, defaults[key]) })
+    if (!b) continue
+    const data = mergeSettings(current[key], b, defaults[key])
+    // 收藏夹：恢复后 folders 里有的，从回收站（deletedFolders）拿掉，不会两边都有
+    if (key === 'collectionsSettings' && Array.isArray(data.deletedFolders) && Array.isArray(data.folders)) {
+      const live = new Set((data.folders as Rec[]).map((f) => f.id))
+      data.deletedFolders = (data.deletedFolders as Rec[]).filter((f) => !live.has(f.id))
+    }
+    out.push({ path: ['meta', docId], data })
   }
   return out
 }

@@ -1,6 +1,6 @@
 import { doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
-import { collectionsLoaded, DEFAULT_COLLECTIONS } from '../lib/collections'
+import { collectionsLoaded, DEFAULT_COLLECTIONS, deleteFolderLists } from '../lib/collections'
 import { live } from '../lib/sync'
 import { shouldWriteDefaults } from '../lib/wellness'
 import type { TrashRaw } from '../lib/trash'
@@ -51,7 +51,7 @@ export const deleteItem = (item: Item) => softDelete(doc(itemsCol(), item.id))
 export function deleteFolder(s: CollectionsSettings, folder: Folder, items: Item[]) {
   const at = Date.now()
   const batch = writeBatch(db)
-  batch.set(collectionsDoc(), { folders: s.folders.filter((f) => f.id !== folder.id), deletedFolders: [...(s.deletedFolders ?? []), { ...folder, deletedAt: at }] }, { mergeFields: ['folders', 'deletedFolders'] })
+  batch.set(collectionsDoc(), deleteFolderLists(s, folder, at), { mergeFields: ['folders', 'deletedFolders'] })
   for (const i of items.filter((x) => x.folderId === folder.id)) batch.update(doc(itemsCol(), i.id), { deletedAt: at })
   track(() => batch.commit())
 }

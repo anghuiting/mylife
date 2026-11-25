@@ -61,9 +61,12 @@ export function archivePlan(t: Task, months: Map<string, string[]>, now: number)
   return out
 }
 
+// 从归档的每个月份拿掉并留记号（搬回任务清单、永久删除任务时用）
+export const dropFromArchive = (id: string, months: Map<string, string[]>, now: number, fallback?: string): DocWrite[] =>
+  (months.get(id) ?? (fallback ? [fallback] : [])).map((month) => ({ month, writes: [{ path: ['tasks', id], value: DELETE }, { path: ['deleted', id], value: now }] }))
+
 // 改归档的任务：先搬回任务清单（整份，已经套上修改；undefined 的栏位不写），归档里拿掉并留记号
 export function unarchivePlan(t: Task, patch: Partial<Task> & { deletedAt?: number }, months: Map<string, string[]>, now: number) {
   const task = Object.fromEntries(Object.entries({ ...stored(t), ...patch }).filter(([k, v]) => v !== undefined && k !== 'id' && k !== 'archived'))
-  const archive: DocWrite[] = (months.get(t.id) ?? [archiveMonth(t)]).map((month) => ({ month, writes: [{ path: ['tasks', t.id], value: DELETE }, { path: ['deleted', t.id], value: now }] }))
-  return { task, archive }
+  return { task, archive: dropFromArchive(t.id, months, now, archiveMonth(t)) }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalEvent, Entry, Folder, Goal, GroceryList, Habit, Item, Recipe, Task, Tx, WellDay } from '../types'
-import { search, snippet, terms, type SearchData } from './search'
+import { markRanges, search, snippet, terms, type SearchData } from './search'
 
 const TODAY = '2026-11-25'
 const task = (p: Partial<Task>): Task => ({ id: 't', title: '', notes: '', date: null, someday: false, repeat: 'none', category: null, important: false, status: 'open', closedAt: null, createdAt: 1, ...p })
@@ -106,5 +106,14 @@ describe('snippet', () => {
   it('前后各几个字，截掉的加「…」；换行变空格', () => {
     expect(snippet('鸡汤', '鸡')).toBe('鸡汤')
     expect(snippet('第一行\n第二行有鸡', '鸡', 3)).toBe('…二行有鸡')
+  })
+})
+
+describe('markRanges', () => {
+  it('不分大小写、全半形都标得出来，几个词都标', () => {
+    expect(markRanges('ＡＢＣ 汤', ['abc'])).toEqual([[0, 3]])
+    expect(markRanges('Roti 和 roti', ['roti'])).toEqual([[0, 4], [7, 11]])
+    expect(markRanges('鸡汤鸡饭', ['鸡', '饭'])).toEqual([[0, 1], [2, 3], [3, 4]])
+    expect(markRanges('鸡汤', [])).toEqual([])
   })
 })

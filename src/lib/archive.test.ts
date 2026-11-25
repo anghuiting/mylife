@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types'
-import { archiveIndex, archiveMonth, archivePlan, mergeTasks, toArchive, unarchivePlan, type StoredTask } from './archive'
+import { archiveIndex, archiveMonth, archivePlan, dropFromArchive, mergeTasks, toArchive, unarchivePlan, type StoredTask } from './archive'
 import { DELETE } from './sync'
 
 const DAY = 86_400_000
@@ -104,5 +104,15 @@ describe('unarchivePlan', () => {
     const plan = unarchivePlan(t, { deletedAt: NOW }, new Map(), NOW)
     expect(plan.task).toMatchObject({ deletedAt: NOW, status: 'done' })
     expect(plan.archive.map((w) => w.month)).toEqual(['2026-10'])
+  })
+})
+
+describe('dropFromArchive', () => {
+  it('从归档的每个月份拿掉并留记号（永久删除任务时用，免得归档的那份冒出来）', () => {
+    expect(dropFromArchive('a', new Map([['a', ['2026-09', '2026-10']]]), NOW)).toEqual([
+      { month: '2026-09', writes: [{ path: ['tasks', 'a'], value: DELETE }, { path: ['deleted', 'a'], value: NOW }] },
+      { month: '2026-10', writes: [{ path: ['tasks', 'a'], value: DELETE }, { path: ['deleted', 'a'], value: NOW }] },
+    ])
+    expect(dropFromArchive('x', new Map(), NOW)).toEqual([])
   })
 })

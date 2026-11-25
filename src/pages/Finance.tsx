@@ -109,6 +109,8 @@ export default function Finance({ target }: { target?: Target | null }) {
   const bills = useBills()
   const today = useToday()
   const [tab, setTab] = useState<Tab>(target?.tab === 'savings' ? 'savings' : target?.editBill ? 'accounts' : 'ledger')
+  // 从搜索点进来要打开的存钱目标、固定支出：只在第一次停在那个标签时打开，换过标签就不再打开
+  const [arrive, setArrive] = useState({ saving: target?.tab === 'savings' ? target.id : undefined, bill: target?.editBill })
   const [back, setBack] = useState(0)
   const [editing, setEditing] = useState<Tx | null>(null)
   // 从日历跳过来：已记的打开那一笔；还没记的打开「记一笔」，日期是那次的到期日（还没到就用今天），记了才对得上那一次
@@ -137,14 +139,14 @@ export default function Finance({ target }: { target?: Target | null }) {
 
       <nav className={chipRow + ' mt-1'}>
         {TABS.map(([t, name]) => (
-          <button key={t} className={chip(tab === t)} onClick={() => setTab(t)}>{name}</button>
+          <button key={t} className={chip(tab === t)} onClick={() => { setTab(t); setArrive({ saving: undefined, bill: undefined }) }}>{name}</button>
         ))}
       </nav>
 
       {tab === 'ledger' && <Ledger txs={txs} settings={settings} month={month} today={today} onEdit={setEditing} />}
       {tab === 'report' && <FinanceReport key={month} txs={txs} settings={settings} month={month} today={today} />}
-      {tab === 'accounts' && <Accounts txs={txs} settings={settings} today={today} onEditTx={setEditing} editBill={target?.editBill} />}
-      {tab === 'savings' && <Savings today={today} start={target?.tab === 'savings' ? target.id : undefined} />}
+      {tab === 'accounts' && <Accounts txs={txs} settings={settings} today={today} onEditTx={setEditing} editBill={arrive.bill} />}
+      {tab === 'savings' && <Savings today={today} start={arrive.saving} />}
 
       {editing && <TxSheet key={editing.id || 'new'} tx={editing} settings={settings} today={today} onClose={() => setEditing(null)} />}
     </>

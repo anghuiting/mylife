@@ -172,7 +172,7 @@ function Adder({ kind, onSaved, onClose, onGo }: { kind: Kind; onSaved: (k: Kind
   if (kind === 'task') return <TaskSheet task={task} cats={cats} today={today} onClose={onClose} onSaved={(id, t) => onSaved('task', { id }, t)} />
   if (kind === 'tx' && finance) return <TxSheet tx={blankTx(finance, today)} settings={finance} today={today} onClose={onClose} onSaved={(id, t) => onSaved('tx', { id }, t)} />
   if (kind === 'entry' && entries) return <EntrySheet entry={blankEntry(today)} entries={entries} today={today} onClose={onClose} onSaved={(id, t) => onSaved('entry', { id }, t)} />
-  if (kind === 'event') return <EventSheet event={event} occurrence={null} onClose={onClose} onSaved={(id, t) => onSaved('event', { date: event.start, id }, t)} />
+  if (kind === 'event') return <EventSheet event={event} occurrence={null} onClose={onClose} onSaved={(id, t, date) => onSaved('event', { date, id }, t)} />
   if (kind === 'food' && foods) return <AddFoodSheet date={today} slot={slot} foods={foods} onClose={onClose} onSaved={(_, t) => onSaved('food', { tab: 'diet', date: today }, t)} />
   if (kind === 'goal' && tasks && habits && logs && savings)
     return <GoalSheet goal={blankGoal(today)} today={today} links={{ tasks, habits, logs, savings, today }} onClose={onClose} onSaved={(id, t) => onSaved('goal', { id }, t)} />

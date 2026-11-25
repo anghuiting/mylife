@@ -30,11 +30,14 @@ export async function fetchAll(fromServer = false): Promise<Data> {
 
 export const backupFile = (data: Data): Backup => ({ app: 'mylife', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data })
 
+// 成功返回 true（出错已经提示过）
 export async function exportData() {
   try {
     download(backupFile(await fetchAll()), `mylife-${todayISO()}.json`)
+    return true
   } catch (e) {
     fail(e as Error)
+    return false
   }
 }
 
@@ -133,8 +136,9 @@ const startedSrc = shared<boolean | null>((set, err) =>
 export const useArchiveStarted = () => useShared(startedSrc) ?? null
 
 // 按了就马上归档一次（不用等明天的检查）；没网或出错只记在同步状态面板
+// 备份没下载成功就不开始（会再问）
 export async function startArchive(withBackup: boolean) {
-  if (withBackup) await exportData()
+  if (withBackup && !(await exportData())) return
   track(() => setDoc(systemDoc(), { archiveStarted: true }, { merge: true }))
   archiveOld().catch((e: Error) => noteError('整理资料', e))
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Folder, Item } from '../types'
-import { applyDoneAt, collectionsLoaded, DEFAULT_COLLECTIONS, folderStats, homeCollectionText, onlyTimeChanged, parseNumberField, parseOptions, remapItem, searchItems, setStatus, shownFilter, sortItems, subtitle } from './collections'
+import { applyDoneAt, collectionsLoaded, DEFAULT_COLLECTIONS, deleteFolderLists, folderBackLists, folderStats, homeCollectionText, onlyTimeChanged, parseNumberField, parseOptions, remapItem, searchItems, setStatus, shownFilter, sortItems, subtitle } from './collections'
 import { safely } from './text'
 import { photoBytes } from './journal'
 
@@ -165,5 +165,19 @@ describe('审查发现的问题', () => {
   it('首页某一格算错了也不会让整个首页出错', () => {
     expect(safely(() => { throw new Error('坏数据') })).toBe('—')
     expect(safely(() => '今天 3 件')).toBe('今天 3 件')
+  })
+})
+
+describe('收藏夹进回收站、还原', () => {
+  const f = (id: string, name = id) => ({ id, name, emoji: '📚', statuses: [], fields: [], layout: 'list', hidden: false, createdAt: 1 }) as Folder
+  it('删除：从 folders 搬到 deletedFolders；回收站里同一个 id 的旧记录拿掉，不会有两份', () => {
+    const out = deleteFolderLists({ folders: [f('a'), f('b', '新名字')], deletedFolders: [{ ...f('b', '旧名字'), deletedAt: 1 }] }, f('b', '新名字'), 9)
+    expect(out.folders.map((x) => x.id)).toEqual(['a'])
+    expect(out.deletedFolders).toEqual([{ ...f('b', '新名字'), deletedAt: 9 }])
+  })
+  it('还原：搬回 folders；folders 里已经有了就不再加', () => {
+    expect(folderBackLists({ folders: [f('a')], deletedFolders: [{ ...f('b'), deletedAt: 1 }] }, 'b')).toEqual({ folders: [f('a'), f('b')], deletedFolders: [] })
+    expect(folderBackLists({ folders: [f('b')], deletedFolders: [{ ...f('b'), deletedAt: 1 }] }, 'b')).toEqual({ folders: [f('b')], deletedFolders: [] })
+    expect(folderBackLists({ folders: [f('a')] }, 'b')).toBeNull()
   })
 })

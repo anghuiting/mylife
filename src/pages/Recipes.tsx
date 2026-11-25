@@ -276,8 +276,11 @@ export default function Recipes({ target, onJump }: { target?: Target | null; on
   const [editing, setEditing] = useState<Recipe | null>(null)
   const [genWeek, setGenWeek] = useState<string | null>(null) // 从餐单按「生成买菜清单」：那一周的某一天
 
+  // 从搜索点进来要停在的买菜清单：换过标签就不再用
+  const [arriveList, setArriveList] = useState(target?.tab === 'grocery' ? target.id : undefined)
   function pick(t: Tab) {
     setTab(t)
+    setArriveList(undefined)
     try {
       localStorage.setItem(TAB_KEY, t)
     } catch {
@@ -305,7 +308,7 @@ export default function Recipes({ target, onJump }: { target?: Target | null; on
       {tab === 'recipes' && <RecipeBook recipes={recipes} onView={setViewing} />}
       {tab === 'meals' && <Meals recipes={recipes} start={target?.date ?? null} onView={setViewing} onGrocery={(d) => { setGenWeek(d); pick('grocery') }} />}
       {tab === 'grocery' && (
-        <Grocery recipes={recipes} start={target?.tab === 'grocery' ? target.id : undefined} genWeek={genWeek} onGenDone={() => setGenWeek(null)} onSpend={(amount, note) => onJump('finance', { amount, note }, { tab: 'grocery' })} />
+        <Grocery recipes={recipes} start={arriveList} genWeek={genWeek} onGenDone={() => setGenWeek(null)} onSpend={(amount, note) => onJump('finance', { amount, note }, { tab: 'grocery' })} />
       )}
 
       {viewed && <RecipeView key={viewed.id} r={viewed} today={today} onEdit={() => { setEditing(viewed); setViewing(null) }} onClose={() => setViewing(null)} />}

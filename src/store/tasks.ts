@@ -63,15 +63,24 @@ function moveBack(t: Task, patch: Partial<Task> & { deletedAt?: number }) {
   track(() => batch.commit())
 }
 
+// 是不是归档的，看现在读到的那份（面板开着时可能刚被归档或搬回来），不看呼叫的一方手上那份
+const latest = (t: Task) => tasksSrc.get()?.find((x) => x.id === t.id) ?? t
+export const archiveMonths = () => months
+
 // 只传改过的栏位（见 lib/sync 的 changes）；没改什么就不写。归档的先搬回来
 export function updateTask(t: Task, p: Partial<Task>) {
   const { archived: _, ...patch } = p
   if (!Object.keys(patch).length) return
-  if (t.archived) moveBack(t, patch)
+  const cur = latest(t)
+  if (cur.archived) moveBack(cur, patch)
   else track(() => updateDoc(doc(tasksCol(), t.id), clean(patch)))
 }
 // 删除：留记号（回收站）；归档的搬回来再写 deletedAt
-export const deleteTask = (t: Task) => (t.archived ? moveBack(t, { deletedAt: Date.now() }) : softDelete(doc(tasksCol(), t.id)))
+export function deleteTask(t: Task) {
+  const cur = latest(t)
+  if (cur.archived) moveBack(cur, { deletedAt: Date.now() })
+  else softDelete(doc(tasksCol(), t.id))
+}
 
 // 完成任务；重复任务同时生成下一次，并记下它，方便撤销
 export function completeTask(t: Task) {

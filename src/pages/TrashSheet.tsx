@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ageText, shown, type TrashRow } from '../lib/trash'
-import { purgeTrash, restoreFromTrash, useTrash } from '../store'
+import { noteError, purgeTrash, restoreFromTrash, useTrash } from '../store'
 import { card, Sheet } from '../ui'
 
 // 回收站：删掉的东西放 30 天，可以还原；规则在 lib/trash 和 store/trash
@@ -19,7 +19,9 @@ export default function TrashSheet({ onClose }: { onClose: () => void }) {
       await purgeTrash(list, true, trash)
       setPicked(null)
     } catch (e) {
-      alert((e as Error).message)
+      // 原本的错误记在同步状态面板；跟人说的是要怎么办
+      noteError('永久删除', e as Error)
+      alert('永久删除没有成功：要连网，网络不稳时等一下再试。')
     } finally {
       setBusy(false)
     }

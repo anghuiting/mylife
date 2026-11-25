@@ -241,11 +241,19 @@ describe('restoreWrites：任务归档', () => {
     expect(store.get('tasks/b')).toEqual(done)
     expect(Object.keys(store.get('taskArchive/2026-09')!.tasks as Doc)).toEqual(['c'])
   })
-  it('备份里在任务清单的任务，现在已经归档：照旧写任务清单，归档不动', () => {
+  it('备份里在任务清单的任务，现在已经归档：写任务清单，归档里那份拿掉并留记号（以后永久删除也不会从归档冒出来）', () => {
     const backup = { ...empty(), tasks: [{ id: 'a', ...done }] }
-    const cur = { ...empty(), taskArchive: [{ id: '2026-09', month: '2026-09', tasks: { a: done } }] }
-    const writes = restoreWrites(backup, cur)
-    expect(writes.map((w) => w.path.join('/'))).toEqual(['tasks/a'])
+    const cur = { ...empty(), taskArchive: [{ id: '2026-09', month: '2026-09', tasks: { a: done, b: done } }] }
+    const store = apply(new Map([['taskArchive/2026-09', { month: '2026-09', tasks: { a: done, b: done } }]]), restoreWrites(backup, cur, {}, 7))
+    expect(store.get('tasks/a')).toEqual(done)
+    expect(store.get('taskArchive/2026-09')).toEqual({ month: '2026-09', tasks: { b: done }, deleted: { a: 7 } })
+  })
+  it('收藏夹：恢复后 folders 里有的，从 deletedFolders 拿掉', () => {
+    const f = { id: 'b', name: '书' }
+    const backup = { ...empty(), collectionsSettings: { folders: [f] } }
+    const cur = { ...empty(), collectionsSettings: { folders: [], deletedFolders: [{ ...f, deletedAt: 1 }, { id: 'c', name: '酒', deletedAt: 2 }] } }
+    const w = restoreWrites(backup, cur).find((x) => x.path.join('/') === 'meta/collections')!
+    expect(w.data).toEqual({ folders: [f], deletedFolders: [{ id: 'c', name: '酒', deletedAt: 2 }] })
   })
 })
 

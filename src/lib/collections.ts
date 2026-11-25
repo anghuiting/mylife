@@ -10,6 +10,19 @@ const folder = (id: string, emoji: string, name: string, statuses: string[], fie
   id, emoji, name, statuses, fields, layout, hidden: false, createdAt: i,
 })
 
+// 删收藏夹：从 folders 搬到 deletedFolders（回收站里同一个 id 的旧记录先拿掉，不会有两份）
+export function deleteFolderLists(c: CollectionsSettings, folder: Folder, at: number) {
+  return { folders: c.folders.filter((f) => f.id !== folder.id), deletedFolders: [...(c.deletedFolders ?? []).filter((f) => f.id !== folder.id), { ...folder, deletedAt: at }] }
+}
+
+// 还原收藏夹：从 deletedFolders 搬回 folders（folders 里已经有了就不再加）；回收站里没有就是 null
+export function folderBackLists(c: CollectionsSettings, id: string) {
+  const f = (c.deletedFolders ?? []).find((x) => x.id === id)
+  if (!f) return null
+  const { deletedAt: _, ...folder } = f
+  return { folders: c.folders.some((x) => x.id === id) ? c.folders : [...c.folders, folder], deletedFolders: c.deletedFolders!.filter((x) => x.id !== id) }
+}
+
 export const DEFAULT_COLLECTIONS: CollectionsSettings = {
   folders: [
     folder('travel', '✈️', '旅行', ['想去', '计划中', '去过'], [field('travel-place', '地点', 'text'), field('travel-date', '日期', 'date')], 'grid', 1),

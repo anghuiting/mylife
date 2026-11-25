@@ -104,3 +104,15 @@ export function photosToDelete(rows: TrashRow[], others: { photos?: { id: string
   const used = new Set(others.flatMap((o) => (o.photos ?? []).map((p) => p.id)))
   return [...new Set(rows.flatMap((r) => r.photos))].filter((id) => !used.has(id))
 }
+
+// 永久删除了 done 这几行以后可以删的照片：all 是回收站现在的每一行（按 key 认，不管是不是同一个物件），inUse 是没删的记录
+export function photosFreed(done: TrashRow[], all: TrashRow[], inUse: { photos?: { id: string }[] }[]) {
+  const gone = new Set(done.map((r) => r.key))
+  return photosToDelete(done, [...inUse, ...all.filter((r) => !gone.has(r.key)).map((r) => ({ photos: r.photos.map((id) => ({ id })) }))])
+}
+
+// 永久删除收藏夹（交易里读到的）：要还在回收站、而且是同一次删的（时间一样），才删它和回收站里属于它的项
+export function folderPurge(folder: { id: string; deletedAt: number } | undefined, rowDeletedAt: number, items: { id: string; folderId?: unknown; deletedAt?: unknown }[], now: number, manual: boolean) {
+  if (!folder || folder.deletedAt !== rowDeletedAt || !stillPurgeable(folder.deletedAt, now, manual)) return { ok: false, itemIds: [] as string[] }
+  return { ok: true, itemIds: items.filter((i) => i.folderId === folder.id && typeof i.deletedAt === 'number').map((i) => i.id) }
+}

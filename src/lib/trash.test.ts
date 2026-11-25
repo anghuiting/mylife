@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deletedEntries } from './sync'
-import { ageText, expired, photosToDelete, shown, stillPurgeable, trashRows, type TrashRaw } from './trash'
+import { ageText, expired, folderPurge, photosFreed, photosToDelete, shown, stillPurgeable, trashRows, type TrashRaw } from './trash'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 10, 25, 12).getTime()
@@ -119,5 +119,33 @@ describe('photosToDelete', () => {
   it('只删没有别的记录用到的照片', () => {
     const rows = trashRows({ recipe: [{ id: 'r', name: '汤', emoji: '🍲', photos: [photo('p1'), photo('p2')], deletedAt: 1 }] }, [])
     expect(photosToDelete(rows, [{ photos: [photo('p2')] }, {}])).toEqual(['p1'])
+  })
+})
+
+describe('folderPurge', () => {
+  const items = [
+    { id: 'with', folderId: 'f', deletedAt: 5 },
+    { id: 'alone', folderId: 'f', deletedAt: 3 },
+    { id: 'back', folderId: 'f' },
+    { id: 'moved', folderId: 'g', deletedAt: 5 },
+  ]
+  it('收藏夹还在回收站、时间对：删收藏夹和回收站里属于它的项（没删的、搬走的不动）', () => {
+    expect(folderPurge({ id: 'f', deletedAt: 5 }, 5, items, NOW, true)).toEqual({ ok: true, itemIds: ['with', 'alone'] })
+  })
+  it('收藏夹已经还原、或是又删了一次（时间不一样）：什么都不删', () => {
+    expect(folderPurge(undefined, 5, items, NOW, true)).toEqual({ ok: false, itemIds: [] })
+    expect(folderPurge({ id: 'f', deletedAt: 8 }, 5, items, NOW, true)).toEqual({ ok: false, itemIds: [] })
+  })
+  it('自动的要满 30 天', () => {
+    expect(folderPurge({ id: 'f', deletedAt: at(1) }, at(1), [], NOW, false).ok).toBe(false)
+  })
+})
+
+describe('photosFreed', () => {
+  it('按 key 认：删掉的那几行和现在读到的是不同的物件也认得出来', () => {
+    const raw = { recipe: [{ id: 'r', name: '汤', emoji: '🍲', photos: [photo('p1')], deletedAt: 1 }, { id: 's', name: '饭', emoji: '🍚', photos: [photo('p2')], deletedAt: 1 }] }
+    const before = trashRows(raw, [])
+    const now = trashRows(raw, []) // 监听更新后是新的物件
+    expect(photosFreed(before.filter((r) => r.id === 'r'), now, [])).toEqual(['p1'])
   })
 })
