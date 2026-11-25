@@ -119,7 +119,7 @@ export default function TaskSheet({ task, cats, today, onClose, onSaved }: { tas
           {task.id && task.status === 'open' && (
             <button onClick={() => { updateTask(task, { status: 'cancelled', closedAt: Date.now() }); onClose() }}>取消任务</button>
           )}
-          {task.id && <button onClick={() => { if (confirm('删除这个任务？删除后找不回来。')) { deleteTask(task); onClose() } }}>删除</button>}
+          {task.id && <button onClick={() => { if (confirm('删除这个任务？30 天内可以在首页「回收站」还原。')) { deleteTask(task); onClose() } }}>删除</button>}
         </div>
         <button className={btn} onClick={save}>保存</button>
       </div>

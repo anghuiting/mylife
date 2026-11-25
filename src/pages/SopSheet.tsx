@@ -40,7 +40,7 @@ export function SopSheet({ sop, settings, onClose }: { sop: Sop | null; settings
   }
 
   function remove() {
-    if (!sop || !confirm(`删除「${sop.name}」和它的打勾记录？`)) return
+    if (!sop || !confirm(`删除「${sop.name}」和它的打勾记录？（不会进回收站）`)) return
     saveWellnessSettings({ sops: settings.sops.filter((s) => s.id !== sop.id) })
     deleteSopRuns(sop.id)
     onClose()

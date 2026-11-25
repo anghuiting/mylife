@@ -178,7 +178,7 @@ function ListSheet({ list, onClose }: { list: GroceryList; onClose: () => void }
         <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="清单名称" />
       </div>
       <div className="mt-6 flex items-center gap-4">
-        <button className="text-sm text-muted" onClick={() => { if (confirm(`删除「${list.name}」整张清单？`)) { deleteGroceryList(list.id); onClose() } }}>删除整张</button>
+        <button className="text-sm text-muted" onClick={() => { if (confirm(`删除「${list.name}」整张清单？30 天内可以在首页「回收站」还原。`)) { deleteGroceryList(list.id); onClose() } }}>删除整张</button>
         <button className={btn + ' flex-1'} disabled={!name.trim()} onClick={() => { renameGroceryList(list.id, name.trim(), emoji); onClose() }}>保存</button>
       </div>
     </Sheet>
@@ -277,7 +277,7 @@ export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }:
 
       <div className="mt-5 flex gap-3">
         <button className="rounded-full border border-line px-5 py-2.5 text-sm disabled:opacity-50" disabled={!hasGot} onClick={() => {
-          if (confirm('把买了的都拿掉？')) writeGroceryItems(list.id, groups.flatMap(([, xs]) => xs).filter((x) => x.checked).map((x) => ({ id: x.id, item: null })))
+          if (confirm('把买了的都拿掉？（不会进回收站）')) writeGroceryItems(list.id, groups.flatMap(([, xs]) => xs).filter((x) => x.checked).map((x) => ({ id: x.id, item: null })))
         }}>清掉已买的</button>
         <button className={btn + ' flex-1 text-sm'} onClick={() => onSpend(total, list.name)}>记到记账{total > 0 && ` · ${formatMoney(total)}`}</button>
       </div>

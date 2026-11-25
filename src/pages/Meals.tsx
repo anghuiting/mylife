@@ -149,7 +149,7 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
       )}
 
       <div className="mt-6 flex items-center gap-4">
-        {meal.id && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这一餐？')) { deleteMeal(meal); onClose() } }}>删除</button>}
+        {meal.id && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这一餐？30 天内可以在首页「回收站」还原。')) { deleteMeal(meal); onClose() } }}>删除</button>}
         <button className={btn + ' flex-1'} disabled={!ok} onClick={() => save()}>{meal.id ? '保存' : '加进餐单'}</button>
       </div>
     </Sheet>

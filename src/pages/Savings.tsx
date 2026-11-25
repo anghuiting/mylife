@@ -47,7 +47,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
   function removeMove(i: number) {
     if (!goal) return
     if (!canRemoveMove(goal, i)) return alert('删掉这条后已存会变成负数，请先删掉后面取出的记录。')
-    if (!confirm('删除这条记录？')) return
+    if (!confirm('删除这条记录？（不会进回收站）')) return
     saveSavingGoal({ ...goal, moves: goal.moves.filter((_, j) => j !== i) }, goal)
   }
 
@@ -114,7 +114,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
       )}
 
       <div className="mt-6 flex items-center gap-4">
-        {goal && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个存钱目标和它的记录？')) { deleteSavingGoal(goal.id); onClose() } }}>删除</button>}
+        {goal && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个存钱目标和它的记录？30 天内可以在首页「回收站」还原。')) { deleteSavingGoal(goal.id); onClose() } }}>删除</button>}
         <button className={btn + ' flex-1'} disabled={!ok} onClick={save}>保存</button>
       </div>
     </Sheet>

@@ -67,7 +67,7 @@ function MyFoodSheet({ food, name: start, onSaved, onClose }: { food?: MyFood; n
       </Field>
       <p className="mt-2 text-xs text-muted">不知道的话，找包装上的营养标签，或用差不多的东西估一下。已经记过的不会跟着改。</p>
       <div className="mt-5 flex items-center gap-4">
-        {food && <button className="text-sm text-muted" onClick={() => { if (confirm(`删除「${food.name}」？已经记过的不受影响。`)) { deleteMyFood(food.id); onClose() } }}>删除</button>}
+        {food && <button className="text-sm text-muted" onClick={() => { if (confirm(`删除「${food.name}」？已经记过的不受影响，30 天内可以在首页「回收站」还原。`)) { deleteMyFood(food.id); onClose() } }}>删除</button>}
         <button className={btn + ' flex-1'} disabled={!ok} onClick={save}>{food ? '保存' : '存进「我的」'}</button>
       </div>
     </Sheet>
@@ -161,7 +161,7 @@ function FoodSheet({ f, onClose }: { f: FoodEntry; onClose: () => void }) {
       <Field name="哪一餐"><SlotChips slot={slot} onPick={setSlot} /></Field>
       <p className="mt-3 text-sm">约 <b className="font-semibold">{kcalText(per * qty)}</b> 千卡</p>
       <div className="mt-6 flex items-center gap-4">
-        <button className="text-sm text-muted" onClick={() => { if (confirm(`删除「${f.name}」这一笔？`)) { deleteFood(f); onClose() } }}>删除</button>
+        <button className="text-sm text-muted" onClick={() => { if (confirm(`删除「${f.name}」这一笔？30 天内可以在首页「回收站」还原。`)) { deleteFood(f); onClose() } }}>删除</button>
         <button className={btn + ' flex-1'} onClick={() => { saveFood({ ...f, qty, slot, kcal: Math.round(per * qty) }, f); onClose() }}>保存</button>
       </div>
     </Sheet>

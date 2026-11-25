@@ -13,14 +13,17 @@ import { dietToday } from '../lib/diet'
 import { homeRecipeText } from '../lib/recipes'
 import { bodyToday, habitsToday, mealsToday, lookBack, monthStats, nextDays, todayCalendar, todaySpend, todayTasks, topGoals } from '../lib/overview'
 import { orNull, safely } from '../lib/text'
+import { toArchive } from '../lib/archive'
+import { shown } from '../lib/trash'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
-import { exportData, exportJournalPhotos, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
+import { exportData, exportJournalPhotos, startArchive, useArchiveStarted, useMaintenance, useTrash, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
 import { MODULES } from '../lib/modules'
 import { card, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, ThisMonth, TodayCard, type Go, type TodayData } from './Overview'
 import RestoreSheet from './RestoreSheet'
 import SearchSheet, { lastSearch } from './SearchSheet'
+import TrashSheet from './TrashSheet'
 import { SyncBadge } from './SyncSheet'
 
 
@@ -52,6 +55,14 @@ export default function Home({ go, email }: { go: Go; email: string }) {
   const finance = useFinanceSettings()
   const [exporting, setExporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const [binOpen, setBinOpen] = useState(false)
+  const trash = useTrash()
+  const binned = trash ? shown(trash.rows).length : null
+  // 每天一次：归档完成很久的任务、清掉回收站里满 30 天的（见 store/maintenance）
+  useMaintenance()
+  // 第一次归档前先问（要有该归档的任务才问）
+  const archiveStarted = useArchiveStarted()
+  const askArchive = archiveStarted === false && !!tasks && orNull(() => toArchive(tasks, Date.now()).length > 0) === true
   // 搜索：从搜索结果点进模块、再回到首页时，搜索还开着（只重开这一次）
   const [searching, setSearching] = useState(() => {
     const again = lastSearch.reopen
@@ -129,6 +140,16 @@ export default function Home({ go, email }: { go: Go; email: string }) {
         <SyncBadge />
       </header>
 
+      {askArchive && (
+        <div className={card + ' mt-4 px-5 py-4 text-sm'}>
+          <p className="leading-relaxed">App 要把完成超过 30 天的任务收进归档，画面上不会变。先下载一份备份比较安心。</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="rounded-full bg-lav-deep px-4 py-2 text-white active:opacity-80" onClick={() => startArchive(true)}>下载备份并开始</button>
+            <button className="rounded-full border border-line px-4 py-2 text-muted active:opacity-70" onClick={() => startArchive(false)}>直接开始</button>
+          </div>
+        </div>
+      )}
+
       <TodayCard d={todayData} go={go} />
 
       <h2 className={label + ' mt-6 mb-2 px-1'}>模块</h2>
@@ -154,11 +175,13 @@ export default function Home({ go, email }: { go: Go; email: string }) {
           {exporting ? '导出中…' : '导出照片（日记和收藏，单独一个文件）'}
         </button>
         <button className="block text-lav-deep" onClick={() => setRestoring(true)}>从备份恢复</button>
+        <button className="block text-lav-deep" onClick={() => setBinOpen(true)}>🗑️ 回收站{binned ? ` · ${binned} 项` : ''}</button>
         {mb !== null && <p className="text-muted">照片约 {mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB（免费空间约 1 GB）</p>}
         <p className="text-muted">已登录：{email}</p>
         <button className="block text-muted" onClick={() => signOut(auth)}>退出登录</button>
       </div>
       {restoring && <RestoreSheet onClose={() => setRestoring(false)} />}
+      {binOpen && <TrashSheet onClose={() => setBinOpen(false)} />}
       {searching && <SearchSheet go={(p, t) => { setSearching(false); go(p, t) }} onClose={() => setSearching(false)} />}
     </>
   )

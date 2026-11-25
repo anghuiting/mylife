@@ -139,7 +139,7 @@ function Detail({ it, f, today, onBack, onEdit, write, onPhoto }: {
                   <div className="mt-1 flex gap-3 text-xs">
                     <button className="text-lav-deep" disabled={!editing.text.trim()} onClick={() => { change({ notes: it.notes.map((x) => (x.id === n.id ? { ...x, text: editing.text.trim() } : x)) }); setEditing(null) }}>保存</button>
                     <button className="text-muted" onClick={() => setEditing(null)}>取消</button>
-                    <button className="ml-auto text-muted" onClick={() => { if (confirm('删除这条笔记？')) { change({ notes: it.notes.filter((x) => x.id !== n.id) }); setEditing(null) } }}>删除</button>
+                    <button className="ml-auto text-muted" onClick={() => { if (confirm('删除这条笔记？（不会进回收站）')) { change({ notes: it.notes.filter((x) => x.id !== n.id) }); setEditing(null) } }}>删除</button>
                   </div>
                 </>
               ) : (
@@ -162,7 +162,7 @@ function Detail({ it, f, today, onBack, onEdit, write, onPhoto }: {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button className={chip(false)} onClick={() => { addTask({ title: it.title }); alert('已经加到任务的收件箱') }}>✅ 加到任务</button>
         <button className={chip(false)} onClick={onEdit}>编辑</button>
-        <button className="ml-auto text-sm text-muted" onClick={() => { if (confirm(`删除「${it.title}」和它的照片、笔记？`)) { deleteItem(it); onBack() } }}>删除</button>
+        <button className="ml-auto text-sm text-muted" onClick={() => { if (confirm(`删除「${it.title}」和它的照片、笔记？30 天内可以在首页「回收站」还原。`)) { deleteItem(it); onBack() } }}>删除</button>
       </div>
     </>
   )

@@ -98,7 +98,7 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
     setNewMs('')
   }
   function removeMs(id: string) {
-    if (confirm('删除这个里程碑？')) updateGoal(g, [{ path: ['milestones', id], value: DELETE }])
+    if (confirm('删除这个里程碑？（不会进回收站）')) updateGoal(g, [{ path: ['milestones', id], value: DELETE }])
   }
 
   return (
@@ -228,7 +228,7 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
       )}
 
       <div className="mt-6 flex items-center gap-4">
-        <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个目标？')) { deleteGoal(g.id); onClose() } }}>删除</button>
+        <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个目标？30 天内可以在首页「回收站」还原。')) { deleteGoal(g.id); onClose() } }}>删除</button>
         <button className={btn + ' flex-1'} onClick={onEdit}>编辑</button>
       </div>
       {linking && <LinkSheet g={g} by={linking} goals={goals} links={links} onClose={() => setLinking(null)} />}

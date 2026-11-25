@@ -87,7 +87,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
   }
 
   function remove() {
-    if (!confirm('删除这个习惯和它的所有记录？删除后找不回来。')) return
+    if (!confirm('删除这个习惯？打卡记录会一起留着，30 天内可以在首页「回收站」还原。')) return
     deleteHabit(habit.id)
     onBack()
   }

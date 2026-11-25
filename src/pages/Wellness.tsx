@@ -347,7 +347,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
           settings={settings}
           onClose={() => setExercise(null)}
           onSave={(e) => { const ex = dayOf(exerciseDate).exercise; updateDay(exerciseDate, { exercise: exercise === 'new' ? [...ex, e] : ex.map((x) => (x.id === e.id ? e : x)) }); setExercise(null) }}
-          onDelete={() => { if (exercise !== 'new' && confirm('删除这次运动？')) { updateDay(exerciseDate, { exercise: dayOf(exerciseDate).exercise.filter((x) => x.id !== exercise.id) }); setExercise(null) } }}
+          onDelete={() => { if (exercise !== 'new' && confirm('删除这次运动？（不会进回收站）')) { updateDay(exerciseDate, { exercise: dayOf(exerciseDate).exercise.filter((x) => x.id !== exercise.id) }); setExercise(null) } }}
         />
       )}
       {managing && <SopListSheet settings={settings} onClose={() => setManaging(false)} />}

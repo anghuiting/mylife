@@ -104,7 +104,7 @@ export default function TxSheet({ tx, settings, today, onClose, onSaved }: { tx:
   }
 
   function remove() {
-    if (!confirm('删除这一笔？删除后找不回来。')) return
+    if (!confirm('删除这一笔？30 天内可以在首页「回收站」还原。')) return
     deleteTx(tx)
     onClose()
   }

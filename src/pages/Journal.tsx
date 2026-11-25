@@ -69,7 +69,7 @@ function EntryView({ e, mood, onEdit, onClose, onPhoto }: { e: Entry; mood: Mood
         </p>
       )}
       <div className="mt-4 flex items-center gap-4">
-        <button className="text-sm text-muted" onClick={() => { if (confirm('删除这篇日记和它的照片？删除后找不回来。')) { deleteEntry(e); onClose() } }}>删除</button>
+        <button className="text-sm text-muted" onClick={() => { if (confirm('删除这篇日记和它的照片？30 天内可以在首页「回收站」还原。')) { deleteEntry(e); onClose() } }}>删除</button>
         <button className={btn + ' flex-1'} onClick={onEdit}>编辑</button>
       </div>
     </Sheet>

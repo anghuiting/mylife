@@ -161,7 +161,7 @@ function BillSheet({ bill, settings, onClose }: { bill: Bill | null; settings: F
         </div>
       </Field>
       <div className="mt-6 flex items-center gap-4">
-        {bill && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个固定支出？以前记过的账不受影响。')) { deleteBill(bill.id); onClose() } }}>删除</button>}
+        {bill && <button className="text-sm text-muted" onClick={() => { if (confirm('删除这个固定支出？以前记过的账不受影响，30 天内可以在首页「回收站」还原。')) { deleteBill(bill.id); onClose() } }}>删除</button>}
         <button className={btn + ' flex-1'} disabled={!ok} onClick={save}>保存</button>
       </div>
     </Sheet>

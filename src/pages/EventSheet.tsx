@@ -46,7 +46,7 @@ export default function EventSheet({ event, occurrence, onClose, onSaved }: { ev
 
   function remove() {
     if (event.repeat !== 'none') return setDeleting(true)
-    if (!confirm('删除这个事件？')) return
+    if (!confirm('删除这个事件？30 天内可以在首页「回收站」还原。')) return
     deleteEvent(event.id)
     onClose()
   }
@@ -108,6 +108,7 @@ export default function EventSheet({ event, occurrence, onClose, onSaved }: { ev
             <button className={btn} onClick={() => { skipOccurrence(event.id, occurrence); onClose() }}>只删这一次（{dayText(occurrence)}）</button>
           )}
           <button className="rounded-full border border-line px-6 py-2.5" onClick={() => { deleteEvent(event.id); onClose() }}>删掉整个系列</button>
+          <p className="text-center text-xs text-muted">「只删这一次」不会进回收站；整个系列 30 天内可以在首页「回收站」还原</p>
           <button className="py-2 text-sm text-muted" onClick={() => setDeleting(false)}>取消</button>
         </div>
       ) : (

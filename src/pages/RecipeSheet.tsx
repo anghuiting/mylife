@@ -137,7 +137,7 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
   }
 
   function remove() {
-    if (!confirm('删除这道食谱？')) return
+    if (!confirm('删除这道食谱？30 天内可以在首页「回收站」还原。')) return
     deleteRecipe(recipe.id)
     onClose()
   }
