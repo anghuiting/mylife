@@ -64,7 +64,7 @@ function ItemRow({ i, sub, onOpen, onTick }: { i: CalItem } & RowProps) {
       </button>
       {i.source === 'task' ? (
         <button aria-label={i.done ? '标为没完成' : '完成'} className="plain flex w-6 shrink-0 justify-center pt-2.5" onClick={() => onTick(i)}>
-          <span className={`grid size-5 place-items-center rounded-full border-2 border-lav text-[10px] text-white ${i.done ? 'bg-lav' : ''}`}>{i.done && '✓'}</span>
+          <span className={`grid size-5 place-items-center rounded-full border-2 border-lav-edge text-[10px] text-on-lav ${i.done ? 'bg-lav' : ''}`}>{i.done && '✓'}</span>
         </button>
       ) : (
         <button aria-hidden tabIndex={-1} className="plain flex w-6 shrink-0 justify-center py-2.5 text-lg leading-5" onClick={open}>{i.emoji}</button>
@@ -97,7 +97,7 @@ function MonthView({ sel, setSel, today, days, row, onAdd }: { sel: string; setS
         {WEEK.map((w) => <span key={w} className="py-1 text-[11px] text-muted">{w}</span>)}
         {grid.map((d) => {
           const n = Math.min(3, dotCount(byDay.get(d) ?? []))
-          const ring = d === sel ? 'bg-lav-deep text-white' : d === today ? 'text-lav-deep font-semibold ring-[1.5px] ring-inset ring-lav-deep' : ''
+          const ring = d === sel ? 'bg-btn text-on-btn' : d === today ? 'text-lav-deep font-semibold ring-[1.5px] ring-inset ring-lav-deep' : ''
           return (
             <button key={d} aria-label={dayText(d)} aria-pressed={d === sel} className={`flex h-11 flex-col items-center gap-0.5 pt-1 tabular-nums ${d.startsWith(month) ? '' : 'opacity-35'}`} onClick={() => setSel(d)}>
               <span className={`grid size-7 place-items-center rounded-full text-sm ${ring}`}>{Number(d.slice(8))}</span>

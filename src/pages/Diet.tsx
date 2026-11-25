@@ -345,7 +345,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
             {hints.filter((h) => h.meal.slot === slot).map((h) => (
               <button
                 key={h.meal.id}
-                className="mt-2 w-full rounded-2xl border border-dashed border-lav px-4 py-2.5 text-left text-sm text-lav-deep"
+                className="mt-2 w-full rounded-2xl border border-dashed border-lav-edge px-4 py-2.5 text-left text-sm text-lav-deep"
                 onClick={() => saveFood({ id: '', date, slot, name: h.recipe.name, emoji: h.recipe.emoji, qty: h.qty, serving: '1 份', kcal: h.kcal, ref: `meal:${h.meal.id}`, createdAt: Date.now() })}
               >
                 餐单上排了：{h.recipe.emoji} {h.recipe.name} · 一份约 {kcalText(h.kcal)} 千卡　点一下加进来

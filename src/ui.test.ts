@@ -28,3 +28,13 @@ it('effect 不直接回传算式：新的 Chrome 里 scrollTo 会回传 Promise�
   const bad = files('src').flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /use(Layout)?Effect\(\(\) => [^{(\s]/.test(l))
   expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
 })
+
+it('颜色都用主题的名字：不写死白色和 #颜色（换主题、深色模式才会跟着变）', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  // 看大图的画面固定是黑底白字，不跟主题
+  const ALLOW = new Set(['src/pages/Photos.tsx'])
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : d.name.endsWith('.tsx') && !d.name.includes('.test.') ? [join(dir, d.name)] : []))
+  const bad = files('src').filter((f) => !ALLOW.has(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /text-white|bg-white|#[0-9a-fA-F]{6}\b/.test(l))
+  expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
+})

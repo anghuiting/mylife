@@ -44,7 +44,7 @@ function Row({ t, today, cats, goalIds, nextOf, showDate, onOpen, onMove }: RowP
       <button
         aria-label={closed ? '标为未完成' : '完成'}
         onClick={() => (closed ? reopenTask(t, nextOf(t)) : completeTask(t))}
-        className={`grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs ${closed ? 'border-lav bg-lav text-white' : 'border-lav'}`}
+        className={`grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs ${closed ? 'border-lav-edge bg-lav text-on-lav' : 'border-lav-edge'}`}
       >
         {closed && '✓'}
       </button>

@@ -38,7 +38,7 @@ export function TxRow({ t, settings, onOpen }: { t: Tx; settings: FinanceSetting
           <span className="block truncate">{title}</span>
           <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>
         </span>
-        <span className={`shrink-0 text-right tabular-nums ${plus ? 'text-[#3a9d6e]' : t.type === 'expense' ? '' : 'text-muted'}`}>
+        <span className={`shrink-0 text-right tabular-nums ${plus ? 'text-good' : t.type === 'expense' ? '' : 'text-muted'}`}>
           {amount}
           {t.original !== null && t.currency !== 'MYR' && (
             <span className="block text-[11px] text-muted">{formatMoney(t.original, t.currency)} · 汇率 {t.rate}</span>
@@ -149,7 +149,7 @@ export default function TxSheet({ tx, settings, today, onClose, onSaved }: { tx:
         </div>
       )}
 
-      <div className="mt-3 flex items-baseline gap-2 border-b-2 border-lav px-1 pb-1">
+      <div className="mt-3 flex items-baseline gap-2 border-b-2 border-lav-edge px-1 pb-1">
         <span className="text-lg text-muted">{SYMBOL[f.currency]}</span>
         <input
           autoFocus={!tx.id}
@@ -161,11 +161,11 @@ export default function TxSheet({ tx, settings, today, onClose, onSaved }: { tx:
         />
         {foreign && myr !== null && <span className="shrink-0 tabular-nums">≈ {formatMoney(myr)}</span>}
       </div>
-      {amountText && typed === null && <p className="mt-1 text-xs text-[#b4474f]">金额格式不对，最多两位小数</p>}
+      {amountText && typed === null && <p className="mt-1 text-xs text-bad">金额格式不对，最多两位小数</p>}
       {foreign && (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
           汇率 1 {f.currency} =
-          <input className="w-20 rounded-lg border border-line bg-white/70 px-2 py-1 text-ink" inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} />
+          <input className="w-20 rounded-lg border border-line bg-field px-2 py-1 text-ink" inputMode="decimal" value={rateText} onChange={(e) => setRateText(e.target.value)} />
           RM{settings.lastRates[f.currency] && '（自动带出上次用的）'}
         </p>
       )}

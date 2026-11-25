@@ -112,7 +112,7 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
 
       <Field name="几人份 · 备注">
         <div className="flex gap-2">
-          <div className="flex shrink-0 items-center rounded-2xl border border-line bg-white/70 px-1">
+          <div className="flex shrink-0 items-center rounded-2xl border border-line bg-field px-1">
             <button aria-label="少一份" className="size-8 text-lg text-muted" onClick={() => set({ servings: Math.max(1, f.servings - 1) })}>−</button>
             <span className="w-6 text-center tabular-nums">{f.servings}</span>
             <button aria-label="多一份" className="size-8 text-lg text-muted" onClick={() => set({ servings: f.servings + 1 })}>＋</button>

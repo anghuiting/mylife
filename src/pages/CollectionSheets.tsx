@@ -125,18 +125,18 @@ export function ItemSheet({ item, folder, items, onSave, onClose }: {
           )}
         </Field>
       ))}
-      {badNumber && <p className="mt-1 text-xs text-[#b4474f]">数字格式不对（价格最多两位小数）</p>}
+      {badNumber && <p className="mt-1 text-xs text-bad">数字格式不对（价格最多两位小数）</p>}
 
       <Field name={`照片 · ${count}/${MAX_PHOTOS}`}>
         <div className="flex flex-wrap gap-2">
           {[...f.photos.map((p) => ({ id: p.id, src: undefined })), ...pending.map((p) => ({ id: p.id, src: p.thumb }))].map((p) => (
             <span key={p.id} className="relative">
               <Thumb id={p.id} src={p.src} size={70} />
-              <button aria-label="移除照片" className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-ink text-sm text-white" onClick={() => removePhoto(p.id)}>×</button>
+              <button aria-label="移除照片" className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-ink text-sm text-paper" onClick={() => removePhoto(p.id)}>×</button>
             </span>
           ))}
           {count < MAX_PHOTOS && (
-            <label className="grid size-[70px] cursor-pointer place-items-center rounded-xl border-2 border-dashed border-lav text-center text-xs text-lav-deep">
+            <label className="grid size-[70px] cursor-pointer place-items-center rounded-xl border-2 border-dashed border-lav-edge text-center text-xs text-lav-deep">
               {busy ? '处理中…' : <span>＋<br />加照片</span>}
               <input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
             </label>
@@ -241,7 +241,7 @@ export function FolderSheet({ folder, settings, items, today, onDeleted, onClose
           ))}
         </div>
         <button className="mt-2 rounded-full bg-lav-soft px-3 py-1 text-sm text-lav-deep" onClick={() => setRows([...rows, { orig: null, name: '' }])}>＋ 加一个状态</button>
-        {new Set(names).size !== names.length && <p className="mt-1 text-xs text-[#b4474f]">有两个状态名字一样</p>}
+        {new Set(names).size !== names.length && <p className="mt-1 text-xs text-bad">有两个状态名字一样</p>}
       </Field>
 
       <Field name="自己的栏位">

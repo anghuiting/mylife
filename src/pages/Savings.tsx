@@ -14,7 +14,7 @@ const pct = (g: SavingGoal) => (g.target ? Math.round((saved(g) / g.target) * 10
 function Bar({ g }: { g: SavingGoal }) {
   return (
     <span className="mt-2 block h-2 overflow-hidden rounded-full bg-line">
-      <span className="block h-full rounded-full bg-[#3a9d6e]" style={{ width: `${savingProgress(g) * 100}%` }} />
+      <span className="block h-full rounded-full bg-good" style={{ width: `${savingProgress(g) * 100}%` }} />
     </span>
   )
 }
@@ -95,7 +95,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
               <button className={chip(false)} disabled={!move} onClick={() => addMove(1)}>＋ 存入</button>
               <button className={chip(false)} disabled={!move || saved(goal) - move < 0} onClick={() => addMove(-1)}>− 取出</button>
             </div>
-            {!!move && saved(goal) - move < 0 && <p className="mt-1 text-xs text-[#b4474f]">取出的比已存的多</p>}
+            {!!move && saved(goal) - move < 0 && <p className="mt-1 text-xs text-bad">取出的比已存的多</p>}
           </Field>
           {goal.moves.length > 0 && (
             <Section title="记录">
@@ -103,7 +103,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
                 <li key={i} className="flex items-center gap-3 py-2.5 text-sm">
                   <span className="w-16 shrink-0 text-muted">{dateLabel(m.date, today)}</span>
                   <span className="min-w-0 flex-1 truncate text-muted">{m.note}</span>
-                  <span className={`shrink-0 tabular-nums ${m.amount > 0 ? 'text-[#3a9d6e]' : ''}`}>{m.amount > 0 ? '+' : ''}{formatMoney(m.amount)}</span>
+                  <span className={`shrink-0 tabular-nums ${m.amount > 0 ? 'text-good' : ''}`}>{m.amount > 0 ? '+' : ''}{formatMoney(m.amount)}</span>
                   <button aria-label="删除这条记录" className="shrink-0 px-1 text-muted" onClick={() => removeMove(i)}>×</button>
                 </li>
               ))}

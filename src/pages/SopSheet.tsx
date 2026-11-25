@@ -63,7 +63,7 @@ export function SopSheet({ sop, settings, onClose }: { sop: Sop | null; settings
         {f.freq.type === 'days' && (
           <div className="mt-3 flex gap-1.5">
             {WEEKDAYS.map(([d, n]) => (
-              <button key={d} aria-pressed={days.includes(d)} className={`grid size-9 place-items-center rounded-full text-sm ${days.includes(d) ? 'bg-lav text-white' : 'bg-paper text-muted shadow-soft'}`} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>{n}</button>
+              <button key={d} aria-pressed={days.includes(d)} className={`grid size-9 place-items-center rounded-full text-sm ${days.includes(d) ? 'bg-lav text-on-lav' : 'bg-paper text-muted shadow-soft'}`} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>{n}</button>
             ))}
           </div>
         )}

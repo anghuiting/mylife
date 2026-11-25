@@ -254,7 +254,7 @@ export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }:
             {items.map((x) => (
               <li key={x.id} className={`flex items-center gap-3 ${x.checked ? 'text-muted' : ''}`}>
                 <button aria-label={x.checked ? '还没买' : '买了'} className="py-3" onClick={() => tick(x)}>
-                  <span className={`grid size-5 place-items-center rounded-md border-2 border-lav text-[10px] text-white ${x.checked ? 'bg-lav' : ''}`}>{x.checked && '✓'}</span>
+                  <span className={`grid size-5 place-items-center rounded-md border-2 border-lav-edge text-[10px] text-on-lav ${x.checked ? 'bg-lav' : ''}`}>{x.checked && '✓'}</span>
                 </button>
                 <button className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left" onClick={() => setEditing(x)}>
                   <span className="min-w-0 flex-1">

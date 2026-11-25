@@ -11,7 +11,8 @@ import Meals from './Meals'
 import RecipeSheet from './RecipeSheet'
 
 // 没有照片时的封面底色：按 id 挑一个，同一道菜每次都一样
-const TINTS = ['#f3e3d3', '#e5ecd9', '#efe0e6', '#e2e6f1']
+// 没有封面的食谱：几种淡淡的底色轮流用（跟着主题）
+const TINTS = ['var(--color-lav-soft)', 'color-mix(in srgb,var(--color-good) 14%,var(--color-paper))', 'color-mix(in srgb,var(--color-note) 14%,var(--color-paper))', 'color-mix(in srgb,var(--color-star) 18%,var(--color-paper))']
 const tint = (id: string) => TINTS[[...id].reduce((s, c) => s + c.charCodeAt(0), 0) % TINTS.length]
 const statusName = (r: Recipe) => STATUSES.find(([s]) => s === r.status)![1]
 

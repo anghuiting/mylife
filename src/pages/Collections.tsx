@@ -17,9 +17,9 @@ function Stars({ value, onChange, size = 'text-base' }: { value: number | null; 
     <span className={`inline-flex ${size}`} aria-label={value ? `${value} 星` : '还没打分'}>
       {[1, 2, 3, 4, 5].map((n) =>
         onChange ? (
-          <button key={n} aria-label={`${n} 星`} aria-pressed={value === n} className={`px-0.5 ${value && n <= value ? 'text-[#c9a227]' : 'text-line'}`} onClick={() => onChange(value === n ? null : n)}>★</button>
+          <button key={n} aria-label={`${n} 星`} aria-pressed={value === n} className={`px-0.5 ${value && n <= value ? 'text-star' : 'text-line'}`} onClick={() => onChange(value === n ? null : n)}>★</button>
         ) : (
-          <span key={n} className={value && n <= value ? 'text-[#c9a227]' : 'text-line'}>★</span>
+          <span key={n} className={value && n <= value ? 'text-star' : 'text-line'}>★</span>
         ),
       )}
     </span>
@@ -270,7 +270,7 @@ export default function Collections({ target }: { target?: Target | null }) {
             {folder.statuses.map((s) => <button key={s} aria-pressed={active === s} className={chip(active === s)} onClick={() => setFilter(active === s ? null : s)}>{s} <span className="opacity-70">{stats.counts[s]}</span></button>)}
           </nav>
         )}
-        <button className="mt-3 w-full rounded-full bg-lav-deep py-3 text-white active:opacity-80" onClick={() => setEditItem({ ...blankItem(folder), status: active ?? folder.statuses[0] ?? null })}>＋ 加一项</button>
+        <button className="mt-3 w-full rounded-full bg-btn py-3 text-on-btn active:opacity-80" onClick={() => setEditItem({ ...blankItem(folder), status: active ?? folder.statuses[0] ?? null })}>＋ 加一项</button>
         {shown.length === 0 && <p className="mt-10 text-center font-title text-xl text-muted">还没有，加第一个吧</p>}
         {folder.layout === 'grid' ? (
           <div className="mt-3 grid grid-cols-2 gap-3">{shown.map((i) => <ItemCard key={i.id} it={i} f={folder} onOpen={() => open(i)} />)}</div>
@@ -315,7 +315,7 @@ export default function Collections({ target }: { target?: Target | null }) {
                 <span className="mt-auto pt-1 text-xs text-muted">{folderText(f, all)}</span>
               </button>
             ))}
-            <button className="flex min-h-24 items-center justify-center rounded-3xl border-2 border-dashed border-lav text-lav-deep" onClick={() => setEditFolder('new')}>＋ 新收藏夹</button>
+            <button className="flex min-h-24 items-center justify-center rounded-3xl border-2 border-dashed border-lav-edge text-lav-deep" onClick={() => setEditFolder('new')}>＋ 新收藏夹</button>
           </div>
           {hidden.length > 0 && (
             <button className="mt-5 block w-full text-center text-sm text-muted" onClick={() => setShowHidden(!showHidden)}>{showHidden ? '收起隐藏的收藏夹' : `显示隐藏的收藏夹（${hidden.length}）`}</button>

@@ -42,10 +42,10 @@ function ToastBar({ toast, onLook, onClose }: { toast: Toast; onLook: () => void
     return () => clearTimeout(id)
   }, [toast, onClose])
   return (
-    <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-lg">
+    <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-paper shadow-lg">
       <span className="min-w-0 flex-1 truncate">{toast.text}</span>
-      {toast.undo && <button className="shrink-0 text-[#cfc4ef]" onClick={() => { toast.undo!(); onClose() }}>撤销</button>}
-      {toast.look && <button className="shrink-0 text-[#cfc4ef]" onClick={() => { onLook(); onClose() }}>去看看 ›</button>}
+      {toast.undo && <button className="shrink-0 text-lav-soft" onClick={() => { toast.undo!(); onClose() }}>撤销</button>}
+      {toast.look && <button className="shrink-0 text-lav-soft" onClick={() => { onLook(); onClose() }}>去看看 ›</button>}
     </div>
   )
 }
@@ -69,7 +69,7 @@ export default function QuickAdd({ page, look }: { page: Page; look: (m: Module,
       <button
         aria-label={open ? '关闭' : '新增'}
         aria-expanded={open}
-        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-lav-deep text-3xl leading-none text-white shadow-lg active:opacity-80 ${page === 'home' ? 'right-4' : 'right-[88px]'}`}
+        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-btn text-3xl leading-none text-on-btn shadow-lg active:opacity-80 ${page === 'home' ? 'right-4' : 'right-[88px]'}`}
         onClick={() => setOpen(!open)}
       >
         {open ? '×' : '＋'}
@@ -125,7 +125,7 @@ function Menu({ onPick, onWater, onClose }: { onPick: (k: Kind) => void; onWater
   const cell = 'flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs text-ink active:bg-lav-soft disabled:opacity-40'
   return (
     <>
-      <div className="fixed inset-0 z-10 bg-ink/20" onClick={onClose} />
+      <div className="fixed inset-0 z-10 bg-scrim" onClick={onClose} />
       <div ref={menu} role="menu" aria-label="新增" className={`fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 mx-auto max-w-md rounded-3xl bg-paper p-2.5 pt-3 shadow-xl`}>
         <p className="mb-1.5 px-2 text-[11px] tracking-[0.25em] text-muted">新增</p>
         <div className="grid grid-cols-4 gap-1">
@@ -192,7 +192,7 @@ function Adder({ kind, onSaved, onClose, onGo }: { kind: Kind; onSaved: (k: Kind
         {folders.length ? (
           <div className="grid grid-cols-2 gap-2 pb-2">
             {folders.map((x) => (
-              <button key={x.id} className="flex items-center gap-2 rounded-2xl bg-white/70 px-4 py-3 text-left active:bg-lav-soft" onClick={() => setFolder(x)}>
+              <button key={x.id} className="flex items-center gap-2 rounded-2xl bg-field px-4 py-3 text-left active:bg-lav-soft" onClick={() => setFolder(x)}>
                 <span className="text-xl">{x.emoji}</span>
                 <span className="truncate">{x.name}</span>
               </button>
@@ -201,7 +201,7 @@ function Adder({ kind, onSaved, onClose, onGo }: { kind: Kind; onSaved: (k: Kind
         ) : (
           <div className="pb-2">
             <p className="text-sm text-muted">先在收藏里建一个收藏夹。</p>
-            <button className="mt-4 rounded-full bg-lav-deep px-6 py-2.5 text-white" onClick={() => onGo('collections')}>去收藏</button>
+            <button className="mt-4 rounded-full bg-btn px-6 py-2.5 text-on-btn" onClick={() => onGo('collections')}>去收藏</button>
           </div>
         )}
       </Sheet>

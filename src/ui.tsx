@@ -9,10 +9,10 @@ export { graphemes }
 
 export const card = 'rounded-3xl bg-paper shadow-soft'
 // 输入框字号至少 16px，否则 iPhone 会自动放大页面
-export const input = 'w-full rounded-2xl border border-line bg-white/70 px-4 py-2.5 text-base outline-none focus:border-lav'
-export const btn = 'rounded-full bg-lav-deep px-6 py-2.5 text-white active:opacity-80 disabled:opacity-50'
+export const input = 'w-full rounded-2xl border border-line bg-field px-4 py-2.5 text-base outline-none focus:border-lav-edge'
+export const btn = 'rounded-full bg-btn px-6 py-2.5 text-on-btn active:opacity-80 disabled:opacity-50'
 export const chip = (on: boolean) =>
-  `shrink-0 rounded-full px-4 py-1.5 text-sm ${on ? 'bg-lav text-white' : 'bg-paper text-muted shadow-soft'}`
+  `shrink-0 rounded-full px-4 py-1.5 text-sm ${on ? 'bg-lav text-on-lav' : 'bg-paper text-muted shadow-soft'}`
 export const label = 'text-xs tracking-[0.25em] text-muted'
 // 可以横向滑动的一排 chip：滑动的框会切掉 chip 的阴影，看起来后面多一块底色；
 // 所以框比 chip 大一圈（左右到屏幕边、上下 24px），下面用负边距抵掉，排版不变
@@ -80,7 +80,7 @@ export function Sheet({ title, onClose, children }: { title?: string; onClose: (
   useBack(onClose)
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-ink/20 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-scrim sm:items-center" onClick={onClose}>
       {/* 外框负责圆角；里面能滚动的那块上下、右边往内缩一点，滚动条才不会顶到圆角外面（内容的位置不变） */}
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-t-[28px] bg-paper pt-3 pb-3 sm:rounded-[28px]">
         <div className="mr-1.5 max-h-[calc(85dvh-1.5rem)] overflow-y-auto pt-2 pr-3.5 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pl-5">

@@ -183,7 +183,7 @@ export default function Accounts({ txs, settings, today, onEditTx, editBill }: {
       <button className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setOpen(a)}>
         <span className={`grid size-9 shrink-0 place-items-center rounded-full bg-lav-soft text-lg ${a.archived ? 'opacity-50' : ''}`}>{a.emoji}</span>
         <span className="min-w-0 flex-1 truncate">{a.name}</span>
-        <span className={`shrink-0 tabular-nums ${bal[a.id] < 0 ? 'text-[#b4474f]' : ''}`}>{formatMoney(bal[a.id] ?? 0)}</span>
+        <span className={`shrink-0 tabular-nums ${bal[a.id] < 0 ? 'text-bad' : ''}`}>{formatMoney(bal[a.id] ?? 0)}</span>
       </button>
     </li>
   )
@@ -195,7 +195,7 @@ export default function Accounts({ txs, settings, today, onEditTx, editBill }: {
         {([['日常可用', tot.daily], ['储蓄', tot.saving], ['总共', tot.total]] as const).map(([name, v]) => (
           <div key={name}>
             <p className={label}>{name}</p>
-            <p className={`mt-1 whitespace-nowrap font-title text-xl tabular-nums ${v < 0 ? 'text-[#b4474f]' : ''}`}>
+            <p className={`mt-1 whitespace-nowrap font-title text-xl tabular-nums ${v < 0 ? 'text-bad' : ''}`}>
               {v < 0 && '-'}RM {Math.round(Math.abs(v) / 100).toLocaleString('en-US')}
             </p>
           </div>

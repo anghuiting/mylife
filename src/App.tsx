@@ -17,7 +17,7 @@ import Review from './pages/Review'
 import Tasks from './pages/Tasks'
 import Timeline from './pages/Timeline'
 import Wellness from './pages/Wellness'
-import { authChanged, useNewerData } from './store'
+import { authChanged, useAppearance, useNewerData } from './store'
 import type { Module, Page, Target } from './types'
 import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
 
@@ -72,7 +72,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
   }, [open])
   return (
     <>
-      {open && <div className="fixed inset-0 z-10 bg-ink/20" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-10 bg-scrim" onClick={() => setOpen(false)} />}
       {open && (
         <div ref={menu} role="menu" className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 grid w-60 grid-cols-3 gap-1 rounded-3xl bg-paper p-2.5 shadow-xl">
           {[{ id: 'home' as Page, emoji: '⌂', name: '首页' }, ...MODULES].map((m) => (
@@ -93,6 +93,12 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
       </button>
     </>
   )
+}
+
+// 登入后照设定换上主题颜色和深色模式（登入前用这台设备记的，见 main.tsx）
+function Appearance() {
+  useAppearance()
+  return null
 }
 
 // 资料是新版 App 存的（这台设备还开着旧版）：提示重新打开，免得旧版把新栏位弄丢
@@ -171,6 +177,7 @@ export default function App() {
 
   return (
     <div className="mx-auto max-w-xl px-4 pb-28">
+      <Appearance />
       <NewerData />
       {/* 首页出错时也能直接进各个模块，不会整个 App 进不去 */}
       <ErrorBoundary

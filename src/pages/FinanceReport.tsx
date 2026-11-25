@@ -5,9 +5,9 @@ import type { FinanceSettings, Tx } from '../types'
 import { btn, card, input, label, Sheet } from '../ui'
 
 // 图表颜色按规范验证过（卡片底色上色弱也分得清）；超预算用斜线纹 + ⚠ 文字，不只靠颜色
-const SPEND = '#6f5fa3'
-const INCOME = '#3a9d6e'
-const OVER = 'repeating-linear-gradient(45deg,#b4474f 0 3px,#d98a90 3px 5px)'
+const SPEND = 'var(--color-lav-deep)'
+const INCOME = 'var(--color-good)'
+const OVER = 'repeating-linear-gradient(45deg,var(--color-bad) 0 3px,color-mix(in srgb,var(--color-bad) 45%,transparent) 3px 5px)'
 
 const ringgit = (cents: number) => Math.round(cents / 100).toLocaleString('en-US')
 
@@ -42,7 +42,7 @@ function BudgetSheet({ settings, month, onClose }: { settings: FinanceSettings; 
       {row('总预算', total, setTotal)}
       <p className={label + ' mt-4 mb-1'}>分类</p>
       {settings.expenseCats.map((c) => row(`${c.emoji} ${c.name}`, by[c.name] ?? '', (v) => setBy({ ...by, [c.name]: v })))}
-      {bad && <p className="mt-2 text-xs text-[#b4474f]">有金额格式不对，最多两位小数</p>}
+      {bad && <p className="mt-2 text-xs text-bad">有金额格式不对，最多两位小数</p>}
       <button className={btn + ' mt-5 w-full'} disabled={bad} onClick={save}>保存</button>
     </Sheet>
   )
@@ -68,7 +68,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
   return (
     <>
       <div className="mt-5 grid grid-cols-3 gap-2">
-        {([['支出', s.spend, ''], ['收入', s.income, 'text-[#3a9d6e]'], ['结余', s.net, '']] as const).map(([name, v, cls]) => (
+        {([['支出', s.spend, ''], ['收入', s.income, 'text-good'], ['结余', s.net, '']] as const).map(([name, v, cls]) => (
           <div key={name} className={card + ' px-3 py-3'}>
             <p className={label}>{name}</p>
             <p className={`mt-0.5 font-title text-2xl tabular-nums ${cls}`}>{ringgit(v)}</p>
@@ -96,7 +96,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
                   </span>
                   <span className="text-right tabular-nums">
                     {formatMoney(r.spent)}
-                    <span className={`block text-[10px] ${r.over ? 'text-[#b4474f]' : 'text-muted'}`}>
+                    <span className={`block text-[10px] ${r.over ? 'text-bad' : 'text-muted'}`}>
                       {r.budget === null ? '没设预算' : r.over ? `⚠ 超出 ${formatMoney(r.over)}` : `预算 ${formatMoney(r.budget)}`}
                     </span>
                   </span>
@@ -134,7 +134,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
           {months.map((x) => <span key={x.month} className="flex-1">{Number(x.month.slice(5))}月</span>)}
         </div>
         <p className="mt-2 text-xs tabular-nums">
-          {Number(m.month.slice(5))}月：收入 <span className="text-[#3a9d6e]">{formatMoney(m.income)}</span> · 支出 {formatMoney(m.spend)}
+          {Number(m.month.slice(5))}月：收入 <span className="text-good">{formatMoney(m.income)}</span> · 支出 {formatMoney(m.spend)}
         </p>
         <p className="mt-2 flex gap-3 text-[11px] text-muted">
           <span><i className="mr-1 inline-block size-2.5 rounded-sm align-[-1px]" style={{ background: INCOME }} />收入</span>

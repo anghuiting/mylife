@@ -66,7 +66,7 @@ export default function SearchSheet({ go, onClose }: { go: (p: Module, t: Target
 
   return (
     <Sheet onClose={close}>
-      <div className="flex items-center gap-2 rounded-2xl border border-line bg-white/70 px-4 py-2.5 focus-within:border-lav">
+      <div className="flex items-center gap-2 rounded-2xl border border-line bg-field px-4 py-2.5 focus-within:border-lav-edge">
         <span aria-hidden className="text-muted">🔍</span>
         <input
           autoFocus

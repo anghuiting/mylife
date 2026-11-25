@@ -43,22 +43,22 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
         <p className={label}>本月支出</p>
         <p className="mt-1 font-title text-4xl tabular-nums">{formatMoney(s.spend)}</p>
         <p className="mt-1 text-sm text-muted">
-          收入 <span className="text-[#3a9d6e]">{formatMoney(s.income)}</span> · 结余 {formatMoney(s.net)}
+          收入 <span className="text-good">{formatMoney(s.income)}</span> · 结余 {formatMoney(s.net)}
         </p>
         {total && use && (
           <>
             <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line">
-              <span className={`block h-full rounded-full ${use.over ? 'bg-[#b4474f]' : 'bg-lav'}`} style={{ width: `${use.fill * 100}%` }} />
+              <span className={`block h-full rounded-full ${use.over ? 'bg-bad' : 'bg-lav'}`} style={{ width: `${use.fill * 100}%` }} />
             </span>
             <p className="mt-1.5 text-xs text-muted">
               预算 {formatMoney(total)} · 已用 {use.pct}% ·{' '}
-              {use.over ? <span className="text-[#b4474f]">⚠ 超出 {formatMoney(use.over)}</span> : `还可以花 ${formatMoney(use.left)}`}
+              {use.over ? <span className="text-bad">⚠ 超出 {formatMoney(use.over)}</span> : `还可以花 ${formatMoney(use.left)}`}
             </p>
           </>
         )}
       </div>
 
-      <button className="mt-4 w-full rounded-full bg-lav-deep py-3 text-white active:opacity-80" onClick={() => onEdit(blankTx(settings, month === today.slice(0, 7) ? today : `${month}-01`))}>
+      <button className="mt-4 w-full rounded-full bg-btn py-3 text-on-btn active:opacity-80" onClick={() => onEdit(blankTx(settings, month === today.slice(0, 7) ? today : `${month}-01`))}>
         ＋ 记一笔
       </button>
 
@@ -68,14 +68,14 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
           <ul className="divide-y divide-white rounded-3xl bg-lav-soft px-5">
             {due.map(({ bill, due: d, days: n }) => (
               <li key={bill.id} className="flex items-center gap-3 py-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-lg">{bill.emoji}</span>
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper text-lg">{bill.emoji}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{bill.name}</span>
-                  <span className={`block truncate text-xs ${n < 0 ? 'text-[#b4474f]' : 'text-muted'}`}>{md(d)} · {n > 0 ? `${n} 天后` : n === 0 ? '今天' : `已过 ${-n} 天`}</span>
+                  <span className={`block truncate text-xs ${n < 0 ? 'text-bad' : 'text-muted'}`}>{md(d)} · {n > 0 ? `${n} 天后` : n === 0 ? '今天' : `已过 ${-n} 天`}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{formatMoney(bill.amount)}</span>
                 <button
-                  className="shrink-0 rounded-full bg-white px-3 py-1 text-xs text-lav-deep"
+                  className="shrink-0 rounded-full bg-paper px-3 py-1 text-xs text-lav-deep"
                   onClick={() => onEdit(billTx(bill, settings, today))}
                 >
                   记一笔

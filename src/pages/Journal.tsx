@@ -150,7 +150,7 @@ export default function Journal({ target }: { target?: Target | null }) {
             )}
           </div>
 
-          <button className="mt-3 w-full rounded-full bg-lav-deep py-3 text-white active:opacity-80" onClick={() => setWriting(blankEntry(today))}>✎ 写日记</button>
+          <button className="mt-3 w-full rounded-full bg-btn py-3 text-on-btn active:opacity-80" onClick={() => setWriting(blankEntry(today))}>✎ 写日记</button>
 
           {searching && <p className="mt-5 px-1 text-sm text-muted">找到 {list.length} 篇</p>}
           {list.length

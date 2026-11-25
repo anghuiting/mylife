@@ -6,7 +6,7 @@ import { average, ENERGY, formatDuration, lastDays, moodsByDate, sleepMinutes, s
 import type { Entry, Habit, Logs, SopRun, WellDay, WellnessSettings } from '../types'
 import { card, chip, label } from '../ui'
 
-const COLOR = '#6f5fa3' // 每张图只有一组数据，用同一种颜色
+const COLOR = 'var(--color-lav-deep)' // 每张图只有一组数据，用同一种颜色（跟着主题）
 const md = (s: string) => `${fromISO(s).getMonth() + 1}月${fromISO(s).getDate()}日`
 const hm = formatDuration
 

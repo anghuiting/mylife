@@ -47,7 +47,7 @@ export default function TrashSheet({ onClose }: { onClose: () => void }) {
                     <span className="w-6 shrink-0 text-center text-lg">{r.emoji}</span>
                     <span className="min-w-0">
                       <span className="block truncate">{r.title || '（没有名称）'}</span>
-                      <span className={`block truncate text-xs ${age.startsWith('还剩') || age.startsWith('马上') ? 'text-[#a0688a]' : 'text-muted'}`}>{r.note} · {age}</span>
+                      <span className={`block truncate text-xs ${age.startsWith('还剩') || age.startsWith('马上') ? 'text-note' : 'text-muted'}`}>{r.note} · {age}</span>
                     </span>
                   </button>
                   <button className="shrink-0 rounded-full bg-lav-soft px-3 py-1.5 text-sm text-lav-deep active:opacity-70" onClick={() => restore(r)}>还原</button>
@@ -71,7 +71,7 @@ export default function TrashSheet({ onClose }: { onClose: () => void }) {
         <Sheet title={picked.title || '（没有名称）'} onClose={() => setPicked(null)}>
           <p className="-mt-2 text-sm text-muted">{picked.note} · {ageText(picked.deletedAt, now)}</p>
           <div className="mt-5 flex gap-3 pb-2">
-            <button className="flex-1 rounded-full bg-lav-deep py-2.5 text-white active:opacity-80" onClick={() => restore(picked)}>还原</button>
+            <button className="flex-1 rounded-full bg-btn py-2.5 text-on-btn active:opacity-80" onClick={() => restore(picked)}>还原</button>
             <button className="flex-1 rounded-full border border-line py-2.5 text-muted disabled:opacity-50" disabled={busy} onClick={() => purge([picked], `永久删除「${picked.title}」${picked.photos.length ? '和它的照片' : ''}？删了就找不回来。`)}>
               {busy ? '删除中…' : '永久删除'}
             </button>

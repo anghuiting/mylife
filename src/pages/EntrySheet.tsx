@@ -122,11 +122,11 @@ export default function EntrySheet({ entry, entries, today, onClose, onSaved }: 
           {[...f.photos.map((p) => ({ id: p.id, src: undefined })), ...pending.map((p) => ({ id: p.id, src: p.thumb }))].map((p) => (
             <span key={p.id} className="relative">
               <Thumb id={p.id} src={p.src} size={70} />
-              <button aria-label="移除照片" className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-ink text-sm text-white" onClick={() => removePhoto(p.id)}>×</button>
+              <button aria-label="移除照片" className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-ink text-sm text-paper" onClick={() => removePhoto(p.id)}>×</button>
             </span>
           ))}
           {count < MAX_PHOTOS && (
-            <label className="grid size-[70px] cursor-pointer place-items-center rounded-xl border-2 border-dashed border-lav text-center text-xs text-lav-deep">
+            <label className="grid size-[70px] cursor-pointer place-items-center rounded-xl border-2 border-dashed border-lav-edge text-center text-xs text-lav-deep">
               {busy ? '处理中…' : <span>＋<br />加照片</span>}
               <input type="file" accept="image/*" multiple className="hidden" disabled={busy} onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
             </label>

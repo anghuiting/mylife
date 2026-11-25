@@ -144,6 +144,9 @@ const settingsSrc = shared<Record<string, unknown>>((set, err) =>
 )
 
 // 还没有清单时给默认分类（同一个常数，addCategory 认得出来）
+// 设定（分类、主题颜色、首页顺序……）：meta/settings 整份
+export const useSettings = () => useShared(settingsSrc)
+
 export const useCategories = () => (useShared(settingsSrc)?.categories as Category[] | undefined) ?? DEFAULT_CATEGORIES
 export const useHabitCategories = () => (useShared(settingsSrc)?.habitCategories as Category[] | undefined) ?? DEFAULT_HABIT_CATEGORIES
 

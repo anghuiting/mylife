@@ -7,8 +7,9 @@ import { card, EmojiCircle, label, Section } from '../ui'
 import DaySheet from './DaySheet'
 import HabitSheet from './HabitSheet'
 
-const COLORS = ['#ebe4da', '#ddd5ef', '#c4b8e4', '#a99bd0', '#6f5fa3']
-const SKIPPED = 'repeating-linear-gradient(45deg,#d8d0c4 0 1px,#f5f0ea 1px 2px)'
+// 跟着主题：没做 → 做完，一格比一格深
+const COLORS = ['var(--color-line)', 'var(--color-lav-soft)', 'var(--color-lav)', 'var(--color-lav-edge)', 'var(--color-lav-deep)']
+const SKIPPED = 'repeating-linear-gradient(45deg,var(--color-muted) 0 1px,var(--color-cream) 1px 2px)'
 const pct = (r: number | null) => (r === null ? '—' : String(Math.round(r * 100)))
 const month = (s: string) => fromISO(s).getMonth() + 1
 
@@ -156,7 +157,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
       <div className="mt-6 flex gap-3">
         <button className={action} onClick={() => setEditing(true)}>编辑</button>
         <button className={action} onClick={() => (paused ? resumeHabit(habit, today) : pauseHabit(habit, pauseFrom(habit, logs, today)))}>{paused ? '继续' : '暂停'}</button>
-        <button className={action + ' text-[#a3445a]'} onClick={remove}>删除</button>
+        <button className={action + ' text-bad'} onClick={remove}>删除</button>
       </div>
 
       {editing && <HabitSheet habit={habit} cats={cats} today={today} onClose={() => setEditing(false)} />}

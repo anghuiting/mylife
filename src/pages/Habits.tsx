@@ -57,7 +57,7 @@ function TodayRow({ item, logs, today, onOpen }: { item: TodayItem; logs: Logs; 
         <button
           aria-label={v ? '标为没做' : '完成'}
           onClick={() => setDayLog(h, today, buildLog(v ? 0 : 1, false, note))}
-          className={`grid size-7 shrink-0 place-items-center rounded-full border-2 border-lav text-sm text-white ${v ? 'bg-lav' : ''}`}
+          className={`grid size-7 shrink-0 place-items-center rounded-full border-2 border-lav-edge text-sm text-on-lav ${v ? 'bg-lav' : ''}`}
         >
           {v > 0 && '✓'}
         </button>

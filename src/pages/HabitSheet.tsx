@@ -155,7 +155,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
             {WEEKDAYS.map(([d, name]) => (
               <button
                 key={d}
-                className={`grid size-9 place-items-center rounded-full text-sm ${days.includes(d) ? 'bg-lav text-white' : 'bg-paper text-muted shadow-soft'}`}
+                className={`grid size-9 place-items-center rounded-full text-sm ${days.includes(d) ? 'bg-lav text-on-lav' : 'bg-paper text-muted shadow-soft'}`}
                 onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}
               >
                 {name}

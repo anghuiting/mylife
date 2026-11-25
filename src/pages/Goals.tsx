@@ -145,7 +145,7 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
       <ul className="mt-1">
         {ms.map((m) => (
           <li key={m.id} className="flex items-center gap-3 py-1.5 text-sm">
-            <button aria-label={m.done ? '标为没完成' : '完成'} onClick={() => toggle(m.id)} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${m.done ? 'bg-lav' : ''}`}>
+            <button aria-label={m.done ? '标为没完成' : '完成'} onClick={() => toggle(m.id)} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav-edge text-xs text-on-lav ${m.done ? 'bg-lav' : ''}`}>
               {m.done && '✓'}
             </button>
             <span className={`min-w-0 flex-1 break-words ${m.done ? 'text-muted line-through' : ''}`}>{m.text}</span>
@@ -163,7 +163,7 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
       <ul className="mt-1 text-sm">
         {x.tasks.map((t) => (
           <li key={t.id} className="flex items-center gap-3 py-1.5">
-            <button aria-label={t.status === 'done' ? '标为没完成' : '完成'} onClick={() => (t.status === 'done' ? reopenTask(t, links.tasks.find((x) => x.id === t.nextId)) : completeTask(t))} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${t.status === 'done' ? 'bg-lav' : ''}`}>
+            <button aria-label={t.status === 'done' ? '标为没完成' : '完成'} onClick={() => (t.status === 'done' ? reopenTask(t, links.tasks.find((x) => x.id === t.nextId)) : completeTask(t))} className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav-edge text-xs text-on-lav ${t.status === 'done' ? 'bg-lav' : ''}`}>
               {t.status === 'done' && '✓'}
             </button>
             <span className={`min-w-0 flex-1 break-words ${t.status === 'done' ? 'text-muted line-through' : ''}`}>{t.title}</span>
@@ -263,7 +263,7 @@ function LinkSheet({ g, by, goals, links, onClose }: { g: Goal; by: LinkBy; goal
                     <span className="block break-words">{r.name}</span>
                     {elsewhere && <span className="block text-xs text-muted">现在属于「{elsewhere.title}」，点了会改到这个目标</span>}
                   </span>
-                  <span className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav text-xs text-white ${on ? 'bg-lav' : ''}`}>{on && '✓'}</span>
+                  <span className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-lav-edge text-xs text-on-lav ${on ? 'bg-lav' : ''}`}>{on && '✓'}</span>
                 </button>
               </li>
             )

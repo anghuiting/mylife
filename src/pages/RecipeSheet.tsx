@@ -155,11 +155,11 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
           {[...f.photos.map((p) => ({ id: p.id, src: undefined })), ...pending.map((p) => ({ id: p.id, src: p.thumb }))].map((p) => (
             <span key={p.id} className="relative">
               <Thumb id={p.id} src={p.src} size={64} />
-              <button aria-label="移除照片" className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-ink text-sm text-white" onClick={() => removePhoto(p.id)}>×</button>
+              <button aria-label="移除照片" className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-ink text-sm text-paper" onClick={() => removePhoto(p.id)}>×</button>
             </span>
           ))}
           {count < MAX_PHOTOS && (
-            <label className="grid size-16 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-lav text-center text-xs text-lav-deep">
+            <label className="grid size-16 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-lav-edge text-center text-xs text-lav-deep">
               {busy ? '处理中…' : <span>＋<br />加照片</span>}
               <input type="file" accept="image/*" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = '' }} />
             </label>
@@ -189,7 +189,7 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
 
       <Field name="几人份 · 时间（分钟）">
         <div className="grid grid-cols-3 gap-2">
-          <div className="flex items-center justify-between rounded-2xl border border-line bg-white/70 px-1">
+          <div className="flex items-center justify-between rounded-2xl border border-line bg-field px-1">
             <button aria-label="少一份" className="size-8 text-lg text-muted" onClick={() => set({ servings: Math.max(1, f.servings - 1) })}>−</button>
             <span className="tabular-nums">{f.servings}</span>
             <button aria-label="多一份" className="size-8 text-lg text-muted" onClick={() => set({ servings: f.servings + 1 })}>＋</button>
@@ -208,7 +208,7 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
       <Field name="食材（数量空着就是「适量」，单位可以写「少许」）">
         <div className="grid gap-2">
           {rows.map((r) => (
-            <div key={r.id} className="rounded-2xl border border-line bg-white/50 p-1.5">
+            <div key={r.id} className="rounded-2xl border border-line bg-field p-1.5">
               <div className="flex gap-1.5">
                 <input aria-label="食材名称" className={input + ' min-w-0 flex-1 px-3!'} value={r.name} onChange={(e) => setRow(r.id, { name: e.target.value })} placeholder="名称" />
                 <input aria-label="数量" className={input + ` w-14 shrink-0 px-2! ${parseQtyText(r.qty) === 'invalid' ? 'border-lav-deep' : ''}`} inputMode="decimal" value={r.qty} onChange={(e) => setRow(r.id, { qty: e.target.value })} placeholder="数量" />

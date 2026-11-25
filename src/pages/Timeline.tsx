@@ -9,7 +9,7 @@ import { Thumb } from './Photos'
 // 生活时间线：规则在 lib/timeline；新的在上面，按月分组，先放 40 条
 const PAGE = 40
 // 每一类的小圆点颜色（和文字一起出现，不只靠颜色分）
-const DOT: Record<TLKind, string> = { journal: 'bg-lav', goal: 'bg-lav-deep', collection: 'bg-[#7c9a86]', event: 'bg-[#a0688a]', recipe: 'bg-[#d39b72]', saving: 'bg-[#3a9d6e]' }
+const DOT: Record<TLKind, string> = { journal: 'bg-lav', goal: 'bg-lav-deep', collection: 'bg-lav-edge', event: 'bg-note', recipe: 'bg-star', saving: 'bg-good' }
 
 // 跳去模块再按返回：回到原来选的那一类、放了几条、卷到哪（记在页面外）
 let lastTimeline: { kind: TLKind | null; shown: number; y: number } | null = null

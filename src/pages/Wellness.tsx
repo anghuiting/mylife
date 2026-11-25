@@ -67,7 +67,7 @@ function SopCard({ sop, run, period, onToggle, onComplete, onCancel, collapsed }
             return (
               <li key={s.id}>
                 <button aria-pressed={done} className="flex w-full items-center gap-3 py-2 text-left text-sm" onClick={() => onToggle(s.id)}>
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-full border-2 border-lav text-[10px] text-white ${done ? 'bg-lav' : ''}`}>{done && '✓'}</span>
+                  <span className={`grid size-5 shrink-0 place-items-center rounded-full border-2 border-lav-edge text-[10px] text-on-lav ${done ? 'bg-lav' : ''}`}>{done && '✓'}</span>
                   <span className={done ? 'text-muted line-through' : ''}>{s.text}</span>
                 </button>
               </li>
