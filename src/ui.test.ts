@@ -34,7 +34,10 @@ it('颜色都用主题的名字：不写死白色和 #颜色（换主题、深�
   const { join } = await import('node:path')
   // 看大图的画面固定是黑底白字，不跟主题
   const ALLOW = new Set(['src/pages/Photos.tsx'])
+  // 白、黑、Tailwind 内建的颜色（red-700 这种）、#颜色（3 位或 6 位）
+  const COLORS = 'white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d{2,3}'
+  const FIXED = new RegExp(`\\b(?:text|bg|border|divide|ring|fill|stroke|outline|from|via|to|accent|caret|decoration|shadow)-(?:${COLORS})\\b|#[0-9a-fA-F]{6}\\b|['"(\\[]#[0-9a-fA-F]{3}\\b`)
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : d.name.endsWith('.tsx') && !d.name.includes('.test.') ? [join(dir, d.name)] : []))
-  const bad = files('src').filter((f) => !ALLOW.has(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /text-white|bg-white|#[0-9a-fA-F]{6}\b/.test(l))
+  const bad = files('src').filter((f) => !ALLOW.has(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => FIXED.test(l))
   expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
 })

@@ -7,6 +7,20 @@
     <meta name="apple-mobile-web-app-title" content="MyLife" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#f5f0ea" />
+    <script>
+      // 先用上次的底色（见 src/lib/themes 的 applyTheme），程式载入前不会闪一下别的颜色
+      try {
+        var p = JSON.parse(localStorage.getItem('mylife-paint'))
+        if (p) {
+          var r = document.documentElement.style
+          r.setProperty('--color-cream', p.cream)
+          r.setProperty('--color-ink', p.ink)
+          r.colorScheme = p.scheme
+          r.background = p.cream
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', p.cream)
+        }
+      } catch (e) {}
+    </script>
     <link rel="apple-touch-icon" href="/mylife/apple-touch-icon.png" />
     <title>MyLife</title>
   </head>

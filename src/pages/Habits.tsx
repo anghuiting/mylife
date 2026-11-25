@@ -18,7 +18,7 @@ function Week({ h, logs, today }: { h: Habit; logs: Logs; today: string }) {
     <span className="flex shrink-0 gap-1">
       {Array.from({ length: 7 }, (_, i) => {
         const s = dayState(h, logs, addDays(today, i - 6), today)
-        return <span key={i} className={`size-2 rounded-full ${s === 'done' ? 'bg-lav' : s === 'partial' ? 'bg-lav/40' : 'bg-line'}`} />
+        return <span key={i} className={`size-2 rounded-full ${s === 'done' ? 'bg-lav-edge' : s === 'partial' ? 'bg-lav-edge/40' : 'bg-line'}`} />
       })}
     </span>
   )
@@ -130,7 +130,7 @@ export default function Habits({ target }: { target?: Target | null }) {
               <span className="flex-1">
                 <span className={label}>今天完成</span>
                 <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-line">
-                  <span className="block h-full rounded-full bg-lav" style={{ width: `${(t.done / t.total) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-lav-edge" style={{ width: `${(t.done / t.total) * 100}%` }} />
                 </span>
               </span>
             </div>

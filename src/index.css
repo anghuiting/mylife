@@ -7,18 +7,18 @@
   --color-paper: #faf7f3;
   --color-line: #e7e0d6;
   --color-ink: #3a3346;
-  --color-muted: #736b7d;
+  --color-muted: #6b6475;
   --color-lav: #a99bd0;
-  --color-lav-deep: #6f5fa3;
+  --color-lav-deep: #6c5ca1;
   --color-lav-soft: #ece7f6;
-  --color-lav-edge: #a99bd0;
+  --color-lav-edge: #917fc3;
   --color-btn: #6f5fa3;
   --color-on-btn: #ffffff;
   --color-on-lav: #3a3346;
   --color-good: #2e7d57;
   --color-bad: #b4474f;
   --color-star: #c9a227;
-  --color-note: #985f81;
+  --color-note: #955d7e;
   --color-field: rgb(255 255 255 / 0.7);
   --color-scrim: rgb(58 51 70 / 0.2);
   --color-shadow-d: #e2dacf;
@@ -66,10 +66,13 @@ button:is([class*='size-5'], [class*='size-6'], [class*='size-7'])::after {
   inset: -9px;
 }
 
-/* 用键盘移动时看得到停在哪里（点按时不显示） */
-:focus-visible {
-  outline: 2px solid var(--color-lav-edge);
-  outline-offset: 2px;
+/* 用键盘移动时看得到停在哪里（点按时不显示）。只给按钮、连结这些：输入框选中时本来就有框（focus:border-lav-edge），
+   而且手机上点输入框也算 focus-visible，会多一个方框。放在 base 层，元件自己写的 outline-none 还是有效 */
+@layer base {
+  :is(button, a, summary, [role='menuitem'], [tabindex]):focus-visible {
+    outline: 2px solid var(--color-lav-edge);
+    outline-offset: 2px;
+  }
 }
 
 html,

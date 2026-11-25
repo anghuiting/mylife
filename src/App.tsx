@@ -104,6 +104,12 @@ function Appearance() {
   return null
 }
 
+// 首页出错时的模块按钮（和首页格子同一个顺序）
+function ModuleButtons({ go }: { go: (p: Page) => void }) {
+  const order = useHomeOrder()
+  return <>{order.map((m) => <button key={m.id} className="rounded-full bg-paper px-4 py-2 text-sm shadow-soft" onClick={() => go(m.id)}>{m.emoji} {m.name}</button>)}</>
+}
+
 // 资料是新版 App 存的（这台设备还开着旧版）：提示重新打开，免得旧版把新栏位弄丢
 function NewerData() {
   const newer = useNewerData()
@@ -187,7 +193,7 @@ export default function App() {
         key={page}
         extra={page === 'home' && (
           <div className="mt-6 flex flex-wrap justify-center gap-2">
-            {MODULES.map((m) => <button key={m.id} className="rounded-full bg-paper px-4 py-2 text-sm shadow-soft" onClick={() => go(m.id)}>{m.emoji} {m.name}</button>)}
+            <ModuleButtons go={go} />
           </div>
         )}
       >

@@ -28,7 +28,7 @@ export default function Login() {
       <h1 className="pb-3 font-title text-5xl">MyLife</h1>
       <input className={input} type="email" placeholder="邮箱" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       <input className={input} type="password" placeholder="密码" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-      {err && <p className="text-sm text-red-700">{err}</p>}
+      {err && <p className="text-sm text-bad">{err}</p>}
       <button className={btn + ' w-full'} disabled={busy}>登录</button>
     </form>
   )

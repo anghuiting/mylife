@@ -236,8 +236,8 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
               <span className="mt-2.5 grid size-6 shrink-0 place-items-center rounded-full bg-lav-soft text-xs text-lav-deep">{n + 1}</span>
               <textarea aria-label={`第 ${n + 1} 步`} className={input + ' min-h-16 min-w-0 flex-1 px-3! text-sm'} value={s} onChange={(e) => setSteps(steps.map((x, i) => (i === n ? e.target.value : x)))} />
               <span className="flex shrink-0 flex-col">
-                {n > 0 && <button aria-label="往上移" className="size-7 text-muted" onClick={() => moveStep(n)}>↑</button>}
-                <button aria-label="删除这一步" className="size-7 text-muted" onClick={() => setSteps(steps.filter((_, i) => i !== n))}>×</button>
+                {n > 0 && <button aria-label="往上移" className="size-10 text-muted" onClick={() => moveStep(n)}>↑</button>}
+                <button aria-label="删除这一步" className="size-10 text-muted" onClick={() => setSteps(steps.filter((_, i) => i !== n))}>×</button>
               </span>
             </div>
           ))}

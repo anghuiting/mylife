@@ -6,7 +6,21 @@ const ids = Object.keys(THEMES) as ThemeId[]
 const PAIRS: [string, string, number][] = [
   ['ink', 'paper', 7], ['ink', 'cream', 7], ['muted', 'paper', 4.5], ['lav-deep', 'paper', 4.5], ['on-btn', 'btn', 4.5], ['on-lav', 'lav', 4.5],
   ['good', 'paper', 4.5], ['bad', 'paper', 4.5], ['note', 'paper', 4.5],
+  // 标签、+1 这些淡底上的字；分组标题在底色上；淡底上的小字
+  ['lav-deep', 'lav-soft', 4.5], ['muted', 'cream', 4.5], ['muted', 'lav-soft', 4.5],
+  // 不是字的：圆圈、细线、进度条要在卡片和底色上看得见（WCAG 非文字 3:1）
+  ['lav-edge', 'paper', 3], ['lav-edge', 'cream', 3],
 ]
+
+// 色相（0–360），用来检查两个颜色是不是同一种颜色
+function hue(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const d = max - Math.min(r, g, b)
+  if (!d) return 0
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return (h * 60 + 360) % 360
+}
 
 describe('主题颜色', () => {
   it('七套：紫 粉 蓝 绿 黄 杏 缤纷', () => {
@@ -23,9 +37,19 @@ describe('主题颜色', () => {
     }
   }
 
-  it('紫色浅色和现在一样（只有小字的灰色调深一点）', () => {
+  it('紫色浅色和现在一样（小字的灰色、细线、强调字调深一点点才看得清）', () => {
     const p = THEMES.lav.light
-    expect([p.cream, p.paper, p.lav, p['lav-deep'], p.muted]).toEqual(['#f5f0ea', '#faf7f3', '#a99bd0', '#6f5fa3', '#736b7d'])
+    expect([p.cream, p.paper, p.lav, p.btn]).toEqual(['#f5f0ea', '#faf7f3', '#a99bd0', '#6f5fa3'])
+  })
+
+  it('图表里收入（good）和主色分得开：绿色主题的收入不能也是绿的', () => {
+    for (const id of ids) {
+      for (const mode of ['light', 'dark'] as const) {
+        const p = THEMES[id][mode]
+        const d = Math.abs(hue(p.good) - hue(p['lav-deep']))
+        expect(Math.min(d, 360 - d), `${id} ${mode}`).toBeGreaterThan(40)
+      }
+    }
   })
 
   it('色卡的颜色原封不动当主色', () => {
@@ -50,4 +74,12 @@ describe('主题颜色', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 0)
     expect(contrast('#a99bd0', '#a99bd0')).toBe(1)
   })
+})
+
+it('index.css 的默认颜色和「紫 · 浅色」一样（还没套用主题前画出来的也对）', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync('src/index.css', 'utf8')
+  const p = THEMES.lav.light
+  const wrong = Object.entries(p).filter(([k, v]) => !css.includes(`--color-${k}: ${v};`)).map(([k]) => k)
+  expect(wrong).toEqual([])
 })

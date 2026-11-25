@@ -13,7 +13,7 @@ const names = (list: string[]) => list.slice(0, 3).join('、') + (list.length > 
 function Bar({ pct }: { pct: number }) {
   return (
     <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line">
-      <span className="block h-full rounded-full bg-lav" style={{ width: `${Math.min(Math.max(pct, 1), 100)}%` }} />
+      <span className="block h-full rounded-full bg-lav-edge" style={{ width: `${Math.min(Math.max(pct, 1), 100)}%` }} />
     </span>
   )
 }

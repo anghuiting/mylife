@@ -48,7 +48,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
         {total && use && (
           <>
             <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-line">
-              <span className={`block h-full rounded-full ${use.over ? 'bg-bad' : 'bg-lav'}`} style={{ width: `${use.fill * 100}%` }} />
+              <span className={`block h-full rounded-full ${use.over ? 'bg-bad' : 'bg-lav-edge'}`} style={{ width: `${use.fill * 100}%` }} />
             </span>
             <p className="mt-1.5 text-xs text-muted">
               预算 {formatMoney(total)} · 已用 {use.pct}% ·{' '}
@@ -65,7 +65,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
       {due.length > 0 && (
         <section className="mt-6">
           <h2 className={label + ' mb-2 px-1'}>即将要付</h2>
-          <ul className="divide-y divide-white rounded-3xl bg-lav-soft px-5">
+          <ul className="divide-y divide-paper rounded-3xl bg-lav-soft px-5">
             {due.map(({ bill, due: d, days: n }) => (
               <li key={bill.id} className="flex items-center gap-3 py-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper text-lg">{bill.emoji}</span>

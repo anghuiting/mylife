@@ -102,7 +102,7 @@ function MonthView({ sel, setSel, today, days, row, onAdd }: { sel: string; setS
             <button key={d} aria-label={dayText(d)} aria-pressed={d === sel} className={`flex h-11 flex-col items-center gap-0.5 pt-1 tabular-nums ${d.startsWith(month) ? '' : 'opacity-35'}`} onClick={() => setSel(d)}>
               <span className={`grid size-7 place-items-center rounded-full text-sm ${ring}`}>{Number(d.slice(8))}</span>
               <span className="flex h-1.5 gap-0.5">
-                {Array.from({ length: n }, (_, k) => <span key={k} className="size-1.5 rounded-full bg-lav" />)}
+                {Array.from({ length: n }, (_, k) => <span key={k} className="size-1.5 rounded-full bg-lav-edge" />)}
               </span>
             </button>
           )

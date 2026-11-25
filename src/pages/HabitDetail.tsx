@@ -8,7 +8,7 @@ import DaySheet from './DaySheet'
 import HabitSheet from './HabitSheet'
 
 // 跟着主题：没做 → 做完，一格比一格深
-const COLORS = ['var(--color-line)', 'var(--color-lav-soft)', 'var(--color-lav)', 'var(--color-lav-edge)', 'var(--color-lav-deep)']
+const COLORS = ['var(--color-line)', ...[30, 55, 80].map((p) => `color-mix(in srgb, var(--color-lav-deep) ${p}%, var(--color-line))`), 'var(--color-lav-deep)']
 const SKIPPED = 'repeating-linear-gradient(45deg,var(--color-muted) 0 1px,var(--color-cream) 1px 2px)'
 const pct = (r: number | null) => (r === null ? '—' : String(Math.round(r * 100)))
 const month = (s: string) => fromISO(s).getMonth() + 1
@@ -51,7 +51,7 @@ function Bars({ values, left, right }: { values: (number | null)[]; left: string
         {values.map((v, i) => (
           <div
             key={i}
-            className={`flex-1 rounded-t ${i === values.length - 1 ? 'bg-lav-deep' : 'bg-lav'}`}
+            className={`flex-1 rounded-t ${i === values.length - 1 ? 'bg-lav-deep' : 'bg-lav-edge'}`}
             style={{ height: v === null ? 0 : `${Math.max(v * 100, 3)}%` }}
           />
         ))}

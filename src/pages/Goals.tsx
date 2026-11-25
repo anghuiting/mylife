@@ -18,7 +18,7 @@ const tag = (text: string) => <span className="rounded-full bg-lav-soft px-2 py-
 function Bar({ g, links }: { g: Goal; links: Links }) {
   return (
     <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-lav-soft">
-      <span className={`block h-full rounded-full ${g.status === 'paused' ? 'bg-lav' : 'bg-lav-deep'}`} style={{ width: `${pct(g, links)}%` }} />
+      <span className={`block h-full rounded-full ${g.status === 'paused' ? 'bg-lav-edge' : 'bg-lav-deep'}`} style={{ width: `${pct(g, links)}%` }} />
     </span>
   )
 }
