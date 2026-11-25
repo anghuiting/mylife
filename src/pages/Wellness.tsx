@@ -277,7 +277,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
               {knownSymptoms.map((t) => (
                 <button key={t} aria-pressed={day.symptoms.includes(t)} className={chip(day.symptoms.includes(t)) + ' px-3! py-1! text-xs'} onClick={() => toggleSymptom(t)}>{t}</button>
               ))}
-              <button className={chip(false) + ' px-3! py-1! text-xs'} onClick={addSymptom}>＋</button>
+              <button aria-label="新的身体不适" className={chip(false) + ' px-3! py-1! text-xs'} onClick={addSymptom}>＋</button>
             </div>
           </Card>
 

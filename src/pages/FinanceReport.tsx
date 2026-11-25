@@ -67,11 +67,12 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
 
   return (
     <>
-      <div className="mt-5 grid grid-cols-3 gap-2">
+      {/* 金额很大、屏幕很窄时放不下三格：自动换到下一行，不会被切掉 */}
+      <div className="mt-5 flex flex-wrap gap-2">
         {([['支出', s.spend, ''], ['收入', s.income, 'text-good'], ['结余', s.net, '']] as const).map(([name, v, cls]) => (
-          <div key={name} className={card + ' px-3 py-3'}>
+          <div key={name} className={card + ' min-w-[5.5rem] flex-auto px-3 py-3'}>
             <p className={label}>{name}</p>
-            <p className={`mt-0.5 font-title text-2xl tabular-nums ${cls}`}>{ringgit(v)}</p>
+            <p className={`mt-0.5 font-title text-2xl whitespace-nowrap tabular-nums ${cls}`}>{ringgit(v)}</p>
           </div>
         ))}
       </div>
@@ -87,14 +88,14 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
             {rows.map((r) => {
               const within = r.budget === null ? r.spent : Math.min(r.spent, r.budget)
               return (
-                <div key={r.category} className="grid grid-cols-[4.5rem_1fr_5.5rem] items-center gap-2 text-sm" title={`${r.category}：已花 ${formatMoney(r.spent)}${r.budget !== null ? `，预算 ${formatMoney(r.budget)}` : ''}`}>
+                <div key={r.category} className="grid grid-cols-[4.5rem_1fr_minmax(5.5rem,auto)] items-center gap-2 text-sm" title={`${r.category}：已花 ${formatMoney(r.spent)}${r.budget !== null ? `，预算 ${formatMoney(r.budget)}` : ''}`}>
                   <span className="truncate">{emoji(r.category)} {r.category}</span>
                   <span className="relative h-3.5">
                     <span className="absolute inset-y-0 left-0 rounded-r" style={{ width: pct(within), background: SPEND, borderRadius: r.over ? 0 : undefined }} />
                     {r.over > 0 && <span className="absolute inset-y-0 rounded-r" style={{ left: `calc(${pct(within)} + 2px)`, width: `calc(${pct(r.over)} - 2px)`, background: OVER }} />}
                     {r.budget !== null && <span className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pct(r.budget) }} />}
                   </span>
-                  <span className="text-right tabular-nums">
+                  <span className="text-right whitespace-nowrap tabular-nums">
                     {formatMoney(r.spent)}
                     <span className={`block text-[10px] ${r.over ? 'text-bad' : 'text-muted'}`}>
                       {r.budget === null ? '没设预算' : r.over ? `⚠ 超出 ${formatMoney(r.over)}` : `预算 ${formatMoney(r.budget)}`}

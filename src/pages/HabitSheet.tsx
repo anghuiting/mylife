@@ -104,7 +104,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
               {c.name}
             </button>
           ))}
-          <button className={chip(false)} onClick={newCategory}>＋</button>
+          <button aria-label="新分类" className={chip(false)} onClick={newCategory}>＋</button>
         </div>
       </Field>
 

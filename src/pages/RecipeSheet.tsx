@@ -176,14 +176,14 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
       <Field name="分类">
         <div className="flex flex-wrap gap-2">
           {cats.map((c) => <button key={c} className={chip(f.category === c) + ' px-3!'} onClick={() => set({ category: f.category === c ? null : c })}>{c}</button>)}
-          <button className={chip(false) + ' px-3!'} onClick={() => pickNew('category')}>＋</button>
+          <button aria-label="新分类" className={chip(false) + ' px-3!'} onClick={() => pickNew('category')}>＋</button>
         </div>
       </Field>
 
       <Field name="标签">
         <div className="flex flex-wrap gap-2">
           {tags.map((t) => <button key={t} className={chip(f.tags.includes(t)) + ' px-3!'} onClick={() => set({ tags: f.tags.includes(t) ? f.tags.filter((x) => x !== t) : [...f.tags, t] })}>{t}</button>)}
-          <button className={chip(false) + ' px-3!'} onClick={() => pickNew('tag')}>＋</button>
+          <button aria-label="新标签" className={chip(false) + ' px-3!'} onClick={() => pickNew('tag')}>＋</button>
         </div>
       </Field>
 

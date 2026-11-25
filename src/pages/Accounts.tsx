@@ -191,9 +191,10 @@ export default function Accounts({ txs, settings, today, onEditTx, editBill }: {
 
   return (
     <>
-      <div className={card + ' mt-5 grid grid-cols-3 gap-2 px-4 py-4 text-center'}>
+      {/* 金额很大、屏幕很窄时三个放不下：自动换到下一行，不会叠在一起 */}
+      <div className={card + ' mt-5 flex flex-wrap gap-x-2 gap-y-3 px-4 py-4 text-center'}>
         {([['日常可用', tot.daily], ['储蓄', tot.saving], ['总共', tot.total]] as const).map(([name, v]) => (
-          <div key={name}>
+          <div key={name} className="min-w-[5rem] flex-auto">
             <p className={label}>{name}</p>
             <p className={`mt-1 whitespace-nowrap font-title text-xl tabular-nums ${v < 0 ? 'text-bad' : ''}`}>
               {v < 0 && '-'}RM {Math.round(Math.abs(v) / 100).toLocaleString('en-US')}
@@ -207,7 +208,7 @@ export default function Accounts({ txs, settings, today, onEditTx, editBill }: {
       {group('已归档', settings.accounts.filter((a) => a.archived))}
       <button className={card + ' mt-4 block w-full py-3 text-center text-lav-deep'} onClick={() => setOpen('new')}>＋ 新账户</button>
 
-      <Section title="固定支出" right={<button className="text-lav-deep" onClick={() => setBill('new')}>＋</button>}>
+      <Section title="固定支出" right={<button aria-label="新增固定支出" className="-m-2 p-2 text-lav-deep" onClick={() => setBill('new')}>＋</button>}>
         {bills.length ? (
           bills.map((b) => (
             <li key={b.id}>

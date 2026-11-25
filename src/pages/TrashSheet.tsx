@@ -33,7 +33,7 @@ export default function TrashSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="回收站" onClose={onClose}>
-      <p className="-mt-2 text-sm leading-relaxed text-muted">删掉的东西放在这里 30 天，之后自动永久删除（照片也一起删）。点「还原」放回原来的地方。</p>
+      <p className="-mt-2 text-sm leading-relaxed text-muted">删掉的东西放在这里 30 天，之后自动永久删除（照片也一起删）。点「还原」放回原来的地方；永久删除要连网。</p>
       {!trash ? (
         <p className="py-8 text-center text-sm text-muted">载入中…</p>
       ) : rows.length ? (

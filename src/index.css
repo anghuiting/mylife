@@ -56,6 +56,16 @@
   display: none;
 }
 
+/* 小按钮（打勾的小圆圈、加减、往上移……）看起来小，可以点的范围加大到 40px 左右（看到的大小不变） */
+button:not([class*='absolute']):is([class*='size-5'], [class*='size-6'], [class*='size-7']) {
+  position: relative;
+}
+button:is([class*='size-5'], [class*='size-6'], [class*='size-7'])::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+
 /* 用键盘移动时看得到停在哪里（点按时不显示） */
 :focus-visible {
   outline: 2px solid var(--color-lav-edge);

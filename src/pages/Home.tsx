@@ -166,7 +166,7 @@ export default function Home({ go }: { go: Go }) {
           <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${wide.includes(i) ? 'col-span-2' : ''}`} style={{ background: `var(--color-tile-${i % 5}, var(--color-paper))` }} onClick={() => go(m.id)}>
             <span className="text-xl">{m.emoji}</span>
             <span className="mt-0.5 font-semibold">{m.name}</span>
-            <span className="mt-auto pt-1 text-xs text-muted">{text[m.id]}</span>
+            <span className="mt-auto pt-1 text-xs text-ink/80">{text[m.id]}</span>
           </button>
         ))}
       </div>

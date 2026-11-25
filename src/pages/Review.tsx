@@ -113,7 +113,8 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
         ) : (
           <>
             {(r.tasks.length > 0 || r.spend > 0) && (
-              <div className="grid grid-cols-2 gap-3 pt-4">
+              // 金额很大、屏幕很窄时放不下两个：支出换到下一行
+              <div className="flex flex-wrap gap-x-6 gap-y-3 pt-4 [&>*]:flex-auto">
                 {r.tasks.length > 0 && (
                   <button className="text-left active:opacity-60" aria-expanded={tasksOpen} onClick={() => setTasksOpen(!tasksOpen)}>
                     <span className="block font-title text-3xl tabular-nums">{r.tasks.length} 件</span>
@@ -122,7 +123,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
                 )}
                 {r.spend > 0 && (
                   <button className="text-left active:opacity-60" onClick={() => go('finance', { month })}>
-                    <span className="block font-title text-3xl tabular-nums">{formatMoney(r.spend)}</span>
+                    <span className={`block font-title whitespace-nowrap tabular-nums ${formatMoney(r.spend).length > 11 ? 'text-2xl' : 'text-3xl'}`}>{formatMoney(r.spend)}</span>
                     <span className="text-xs text-muted">支出 ›</span>
                   </button>
                 )}
@@ -161,9 +162,9 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
                     ))}
                   </button>
                 ) : (
-                  <Row onClick={() => go('journal', {})}>
-                    {r.journal.moods.map(({ mood, days }) => `${MOODS[mood - 1].emoji} ${days} 天`).join('　') || '没有记心情'}
-                  </Row>
+                  <button className="flex w-full flex-wrap gap-x-4 gap-y-1 py-1.5 text-left text-sm active:opacity-60" onClick={() => go('journal', {})}>
+                    {r.journal.moods.map(({ mood, days }) => <span key={mood} className="whitespace-nowrap">{MOODS[mood - 1].emoji} {days} 天</span>)}
+                  </button>
                 )}
               </Block>
             )}
