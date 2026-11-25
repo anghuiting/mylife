@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { markRanges, search, terms, type Hit } from '../lib/search'
+import { orNull } from '../lib/text'
 import { useBills, useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useGroceryLists, useHabits, useItems, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { Module, Target } from '../types'
 import { card, Sheet, useToday } from '../ui'
@@ -47,8 +48,9 @@ export default function SearchSheet({ go, onClose }: { go: (p: Module, t: Target
   const recipes = useRecipes()
   const grocery = useGroceryLists()
   const folders = collections?.folders ?? null
+  // 资料坏了也只是搜不到，不会让首页出错
   const result = useMemo(
-    () => search(q, { goals, tasks, events, habits, txs, bills, savings, financeSettings, entries, days, folders, items, recipes, grocery }, today),
+    () => orNull(() => search(q, { goals, tasks, events, habits, txs, bills, savings, financeSettings, entries, days, folders, items, recipes, grocery }, today)) ?? { groups: [], loading: [] },
     [q, goals, tasks, events, habits, txs, bills, savings, financeSettings, entries, days, folders, items, recipes, grocery, today],
   )
   const ts = terms(q)
