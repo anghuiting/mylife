@@ -22,7 +22,7 @@ vi.mock('firebase/firestore', () => ({
 }))
 
 const { deleteDoc } = (await import('firebase/firestore')) as unknown as { deleteDoc: ReturnType<typeof vi.fn> }
-const { addCategory, completeTask, deleteHabit, DEFAULT_CATEGORIES, reopenTask, updateTask } = await import('./store')
+const { addCategory, completeTask, deleteHabit, DEFAULT_CATEGORIES, editHabit, reopenTask, updateTask } = await import('./store')
 
 beforeEach(() => {
   globalThis.alert = vi.fn()
@@ -78,4 +78,13 @@ it('撤销完成：下一次还没做才删掉，已经做完的留着', () => {
   expect(deleteDoc).not.toHaveBeenCalled()
   reopenTask(t, { ...t, id: 'b', status: 'open', nextId: null })
   expect(deleteDoc).toHaveBeenCalledTimes(1)
+})
+
+it('改习惯的安排：原来的安排记成用到昨天；只改名字不记', () => {
+  const h = { id: 'h', name: '跑步', emoji: '🏃', category: null, kind: 'check' as const, target: 1, unit: '', schedule: { type: 'daily' as const }, start: '2026-11-01', pauses: [], createdAt: 1 }
+  editHabit(h, { schedule: { type: 'weekly', times: 3 } }, '2026-11-25')
+  expect(updateDoc).toHaveBeenCalledWith({}, { schedule: { type: 'weekly', times: 3 }, 'past.2026-11-24': { schedule: { type: 'daily' }, target: 1 } })
+  updateDoc.mockClear()
+  editHabit(h, { name: '慢跑' }, '2026-11-25')
+  expect(updateDoc).toHaveBeenCalledWith({}, { name: '慢跑' })
 })

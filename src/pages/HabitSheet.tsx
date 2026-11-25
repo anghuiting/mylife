@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { switchKind } from '../lib/habits'
+import { addDays } from '../lib/dates'
+import { describe, ruleOn, switchKind } from '../lib/habits'
+import { sameValue } from '../lib/wellness'
 import { changes } from '../lib/sync'
 import { graphemes } from '../lib/text'
-import { addCategory, addHabit, updateHabit, type HabitInput } from '../store'
+import { addCategory, addHabit, editHabit, type HabitInput } from '../store'
 import type { Category, Habit, HabitKind, Schedule } from '../types'
 import { btn, chip, EmojiPicker, Field, input, label, Sheet } from '../ui'
 import { GoalChips, usePickableGoals } from './GoalPicker'
@@ -48,11 +50,16 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
     set({ category: name })
   }
 
+  const schedule: Schedule = sched === 'days' ? { type: 'days', days } : sched === 'weekly' ? { type: 'weekly', times } : { type: 'daily' }
+  // 改了安排或每天目标：以前的日子照旧按原来的算（今天才开始的习惯没有以前）
+  const yesterday = addDays(today, -1)
+  const before = habit && yesterday >= habit.start ? ruleOn(habit, yesterday) : null
+  const ruleNote = habit && before && (!sameValue(habit.schedule, schedule) || habit.target !== f.target) ? describe(before) : null
+
   function save() {
     if (!ok) return
-    const schedule: Schedule = sched === 'days' ? { type: 'days', days } : sched === 'weekly' ? { type: 'weekly', times } : { type: 'daily' }
     const data = { ...f, name: f.name.trim(), unit: f.unit.trim(), schedule }
-    if (habit) updateHabit(habit.id, changes(habit, { ...habit, ...data })) // 只送改过的栏位
+    if (habit) editHabit(habit, changes(habit, { ...habit, ...data }), today) // 只送改过的栏位
     else addHabit(data, today)
     onClose()
   }
@@ -174,6 +181,7 @@ export default function HabitSheet({ habit, cats, today, onClose }: { habit: Hab
           </div>
         )}
       </Field>
+      {ruleNote && <p className="mt-4 rounded-2xl bg-lav-soft px-4 py-3 text-sm leading-relaxed text-lav-deep">从今天起用新的安排。以前的日子照旧按「{ruleNote}」算，以前的完成率不会变。</p>}
 
       <button className={btn + ' mt-6 w-full'} disabled={!ok} onClick={save}>保存</button>
     </Sheet>

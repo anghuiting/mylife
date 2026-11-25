@@ -110,6 +110,9 @@ export type Schedule =
 
 export type Pause = { from: string; to: string | null } // [from, to) 不算；to 为 null 表示正在暂停
 
+// 改安排或每天目标以前的规则：key 是那套规则用到哪天为止（含），见 lib/habits 的 ruleOn
+export type HabitRule = { schedule: Schedule; target: number }
+
 export type Habit = {
   id: string
   name: string
@@ -122,6 +125,7 @@ export type Habit = {
   start: string // 'YYYY-MM-DD'，从这天开始算
   pauses: Pause[]
   goalId?: string | null // 属于哪个目标
+  past?: Record<string, HabitRule> // 以前的安排和目标；旧资料没有
   createdAt: number
 }
 

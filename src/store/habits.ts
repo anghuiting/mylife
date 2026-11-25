@@ -1,5 +1,5 @@
 import { deleteField, doc, FieldPath, increment, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
-import { groupLogs, newStart } from '../lib/habits'
+import { groupLogs, newStart, ruleChange } from '../lib/habits'
 import { live } from '../lib/sync'
 import type { DayLog, Habit, Logs } from '../types'
 import { binned, clean, col, reportTrash, shared, softDelete, track, useShared } from './core'
@@ -33,6 +33,15 @@ export function addHabit(p: HabitInput, today: string) {
 // 只传改过的栏位（见 lib/sync 的 changes）；没改什么就不写
 export function updateHabit(id: string, p: Partial<Habit>) {
   if (Object.keys(p).length) track(() => updateDoc(doc(habitsCol(), id), clean(p)))
+}
+
+// 在编辑面板改习惯：改了安排或每天目标，原来的记在 past（用到昨天），以前的日子照旧按原来的算
+export function editHabit(h: Habit, p: Partial<Habit>, today: string) {
+  if (!Object.keys(p).length) return
+  const rule = ruleChange(h, { ...h, ...p }, today)
+  const data = clean(p)
+  if (rule) data[`past.${rule.path[1]}`] = rule.value
+  track(() => updateDoc(doc(habitsCol(), h.id), data))
 }
 
 // 删习惯：留记号（回收站），打卡记录先留着

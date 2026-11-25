@@ -1,7 +1,7 @@
 import { describe as group, expect, it, vi } from 'vitest'
 import type { Habit, Logs } from '../types'
 import { addDays, dow, monthStart, mondayOf, watchToday } from './dates'
-import { buildLog, currentStreak, dayState, describe, firstEmoji, groupLogs, heatmap, isDue, monthlyTrend, newStart, pauseFrom, rate, streaks, summary, switchKind, todayList, weeklyTrend, weekState } from './habits'
+import { buildLog, currentStreak, dayState, describe, firstEmoji, groupLogs, heatmap, isDue, monthlyTrend, newStart, pauseFrom, rate, ruleChange, ruleOn, streaks, summary, switchKind, tally, todayList, weeklyTrend, weekState } from './habits'
 
 const T = '2026-11-23' // 周一
 const H = (p: Partial<Habit> = {}): Habit => ({
@@ -317,5 +317,76 @@ group('pauseFrom', () => {
     expect(pauseFrom(H(), { [T]: { v: 5 } }, T)).toBe(T)
     expect(pauseFrom(H(), { [T]: { v: 8 } }, T)).toBe('2026-11-24')
     expect(pauseFrom(check({ schedule: { type: 'weekly', times: 3 } }), done(T), T)).toBe('2026-11-24')
+  })
+})
+
+group('改安排不改写过去', () => {
+  const daily = { type: 'daily' } as const
+  const A = { schedule: daily, target: 4 }
+  const B = { schedule: daily, target: 6 }
+
+  it('ruleOn：用第一个不早于那天的旧规则，没有就用现在的；key 的顺序不影响', () => {
+    const h = H({ past: { '2026-11-20': B, '2026-11-10': A } })
+    expect(ruleOn(h, '2026-11-05').target).toBe(4)
+    expect(ruleOn(h, '2026-11-10').target).toBe(4)
+    expect(ruleOn(h, '2026-11-15').target).toBe(6)
+    expect(ruleOn(h, '2026-11-21').target).toBe(8)
+    expect(ruleOn(H(), '2026-11-21')).toEqual(H())
+  })
+
+  it('另一台设备时钟快，留下今天以后的 key：今天也照那条算（结果确定）', () => {
+    const h = H({ past: { '2026-11-30': B } })
+    expect(ruleOn(h, T).target).toBe(6)
+    expect(todayList([h], { h: { [T]: { v: 6 } } }, T).done).toBe(1)
+  })
+
+  it('改了每天目标：以前的天照旧按原来的目标', () => {
+    const h = H({ target: 6, past: { '2026-11-19': { schedule: daily, target: 8 } } })
+    const logs: Logs = { '2026-11-18': { v: 7 }, '2026-11-20': { v: 7 } }
+    expect(dayState(h, logs, '2026-11-18', T)).toBe('partial')
+    expect(dayState(h, logs, '2026-11-20', T)).toBe('done')
+    const cell = heatmap(h, logs, T).flat().find((c) => c.date === '2026-11-18')!
+    expect(cell.level).toBe(3)
+  })
+
+  // 11-02 开始每天打勾，11-16 起改成每周 3 次
+  const switched = check({ schedule: { type: 'weekly', times: 3 }, start: '2026-11-02', past: { '2026-11-15': { schedule: daily, target: 1 } } })
+  const logs = done('2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-16', '2026-11-17')
+
+  it('每天改成每周 3 次：以前那几周照旧按天算，这一周按周算', () => {
+    expect(rate(switched, logs, '2026-11-02', '2026-11-08', T)).toBe(1)
+    expect(rate(switched, logs, '2026-11-09', '2026-11-15', T)).toBe(0)
+    expect(isDue(switched, '2026-11-10')).toBe(true)
+    expect(isDue(switched, '2026-11-17')).toBe(false)
+    expect(weekState(switched, logs, '2026-11-16', '2026-11-18')).toEqual({ count: 2, state: 'pending' })
+  })
+
+  it('tally：这一周按周算，记下这一周做了几次', () => {
+    const t = tally(switched, logs, '2026-11-16', '2026-11-22', '2026-11-18')
+    expect(t.days.due).toBe(0)
+    expect(t.last).toEqual({ count: 2, times: 3 })
+    expect(t.weeks.counted).toBe(0)
+    const before = tally(switched, logs, '2026-11-02', '2026-11-15', '2026-11-18')
+    expect(before.days).toEqual({ done: 7, due: 14 })
+    expect(before.last).toBeNull()
+  })
+
+  it('连续：换了「按天 ↔ 每周」从换的那天算起；只改目标照算', () => {
+    const now = '2026-11-30'
+    const l = { ...logs, '2026-11-10': { v: 1 }, '2026-11-11': { v: 1 }, '2026-11-12': { v: 1 }, '2026-11-18': { v: 1 }, '2026-11-23': { v: 1 }, '2026-11-24': { v: 1 }, '2026-11-25': { v: 1 } }
+    expect(streaks(switched, l, now)).toEqual({ current: 2, longest: 2 })
+    expect(currentStreak(switched, l, now)).toBe(2)
+    const target = H({ target: 6, start: '2026-11-20', past: { '2026-11-21': { schedule: daily, target: 8 } } })
+    const t: Logs = { '2026-11-20': { v: 8 }, '2026-11-21': { v: 8 }, '2026-11-22': { v: 6 } }
+    expect(currentStreak(target, t, '2026-11-22')).toBe(3)
+  })
+
+  it('ruleChange：安排或目标有变才写，今天已经写过、今天才开始的不写', () => {
+    const h = H({ start: '2026-11-01' })
+    expect(ruleChange(h, { schedule: daily, target: 8 }, T)).toBeNull()
+    expect(ruleChange(h, { schedule: { type: 'weekly', times: 3 }, target: 8 }, T)).toEqual({ path: ['past', '2026-11-22'], value: { schedule: daily, target: 8 } })
+    expect(ruleChange(h, { schedule: daily, target: 6 }, T)).toEqual({ path: ['past', '2026-11-22'], value: { schedule: daily, target: 8 } })
+    expect(ruleChange(H({ past: { '2026-11-22': A } }), { schedule: daily, target: 6 }, T)).toBeNull()
+    expect(ruleChange(H({ start: T }), { schedule: daily, target: 6 }, T)).toBeNull()
   })
 })
