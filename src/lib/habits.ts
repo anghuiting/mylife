@@ -6,22 +6,25 @@ import { sameValue } from './wellness'
 
 // 规则见 docs/2026-11-23-habits-design.md；改安排不改写过去见 docs/2026-11-25-review-timeline-health-design.md
 
-// 某一天用哪套规则（安排和每天目标）：past 里第一个不早于那天的；没有就用现在的
-export function ruleOn(h: Habit, d: string): Habit {
+// 某一天用哪套规则（安排和每天目标）：past 里第一个不早于那天的；没有就用现在的。
+// 今天和以后一律用现在的：另一台设备的时钟快（例如在别的时区改的），past 可能有今天的 key
+export function ruleOn(h: Habit, d: string, today?: string): Habit {
+  if (today && d >= today) return h
   let key: string | null = null
   for (const k in h.past ?? {}) if (k >= d && (key === null || k < key)) key = k
   return key ? { ...h, ...h.past![key] } : h
 }
 
 const sundayOf = (d: string) => addDays(mondayOf(d), 6)
-// 一整周用那周星期日的规则：是不是「每周 N 次」
-const weeklyWeek = (h: Habit, d: string) => ruleOn(h, sundayOf(d)).schedule.type === 'weekly'
+// 一整周用那周星期日的规则：是不是「每周 N 次」（这一周星期日还没到，用现在的）
+const weeklyWeek = (h: Habit, d: string, today: string) => ruleOn(h, sundayOf(d), today).schedule.type === 'weekly'
 
-// 改了安排或每天目标：把原来的记成「用到昨天」；今天已经改过一次、或今天才开始的不用记
+// 改了安排或每天目标：把原来的记成「用到昨天」。今天才开始的不用记；
+// 已经有昨天或以后的 key（今天改过一次，或时钟快的设备留下的）也不记，不然更早的天会改用这次的规则
 export function ruleChange(h: Habit, next: HabitRule, today: string): FieldWrite | null {
   if (sameValue(h.schedule, next.schedule) && h.target === next.target) return null
   const key = addDays(today, -1)
-  if (key < h.start || h.past?.[key]) return null
+  if (key < h.start || Object.keys(h.past ?? {}).some((k) => k >= key)) return null
   const value: HabitRule = { schedule: h.schedule, target: h.target }
   return { path: ['past', key], value }
 }
@@ -30,9 +33,9 @@ export const isActive = (h: Habit, d: string) =>
   d >= h.start && !h.pauses.some((p) => p.from <= d && (p.to === null || d < p.to))
 
 // 某天该不该做；每周 N 次的习惯不按天算，永远是 false
-export function isDue(h: Habit, d: string) {
+export function isDue(h: Habit, d: string, today?: string) {
   if (!isActive(h, d)) return false
-  const { schedule } = ruleOn(h, d)
+  const { schedule } = ruleOn(h, d, today)
   if (schedule.type === 'daily') return true
   if (schedule.type === 'days') return schedule.days.includes(dow(d))
   return false
@@ -44,10 +47,10 @@ export function dayState(h: Habit, logs: Logs, d: string, today: string): DaySta
   if (d > today || d < h.start) return 'none'
   const log = logs[d]
   if (log?.skip) return 'skipped'
-  if (log && log.v >= ruleOn(h, d).target) return 'done'
+  if (log && log.v >= ruleOn(h, d, today).target) return 'done'
   if (log && log.v > 0) return 'partial'
   if (!isActive(h, d)) return 'none'
-  if (!isDue(h, d)) return 'rest'
+  if (!isDue(h, d, today)) return 'rest'
   return d === today ? 'pending' : 'missed'
 }
 
@@ -58,9 +61,9 @@ export type WeekState = 'achieved' | 'skipped' | 'missed' | 'pending' | 'none'
 export function weekState(h: Habit, logs: Logs, monday: string, today: string): { count: number; state: WeekState } {
   const sunday = addDays(monday, 6)
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
-  const count = days.filter((d) => d <= today && isActive(h, d) && (logs[d]?.v ?? 0) >= ruleOn(h, d).target).length
+  const count = days.filter((d) => d <= today && isActive(h, d) && (logs[d]?.v ?? 0) >= ruleOn(h, d, today).target).length
   let state: WeekState
-  if (count >= timesOf(ruleOn(h, sunday))) state = 'achieved'
+  if (count >= timesOf(ruleOn(h, sunday, today))) state = 'achieved'
   else if (monday > today || sunday < h.start) state = 'none'
   else if (sunday >= today) state = 'pending'
   // 开始那周、暂停过的周没达标，不算失败
@@ -139,7 +142,7 @@ export function streaks(h: Habit, logs: Logs, today: string) {
     }
   } else {
     for (let d = start; d <= today; d = addDays(d, 1)) {
-      if (!isDue(h, d)) continue
+      if (!isDue(h, d, today)) continue
       const s = dayState(h, logs, d, today)
       if (s === 'done') hit()
       else if ((s === 'missed' || s === 'partial') && d !== today) current = 0
@@ -161,7 +164,7 @@ export function currentStreak(h: Habit, logs: Logs, today: string) {
     return n
   }
   for (let d = today; d >= start; d = addDays(d, -1)) {
-    if (!isDue(h, d)) continue
+    if (!isDue(h, d, today)) continue
     const s = dayState(h, logs, d, today)
     if (s === 'done') n++
     else if ((s === 'missed' || s === 'partial') && d !== today) break
@@ -183,7 +186,7 @@ export function tally(h: Habit, logs: Logs, from: string, to: string, today: str
   const t: Tally = { days: { done: 0, due: 0 }, weeks: { achieved: 0, counted: 0, frac: 0 }, last: null }
   const end = to < today ? to : today
   for (let d = from > h.start ? from : h.start; d <= end; d = addDays(d, 1)) {
-    if (weeklyWeek(h, d) || !isDue(h, d)) continue
+    if (weeklyWeek(h, d, today) || !isDue(h, d, today)) continue
     const s = dayState(h, logs, d, today)
     if (s === 'skipped' || (d === today && s !== 'done')) continue
     if (s === 'done') t.days.done++
@@ -191,9 +194,9 @@ export function tally(h: Habit, logs: Logs, from: string, to: string, today: str
   }
   const first = mondayOf(from) === from ? from : addDays(mondayOf(from), 7)
   for (let m = first; m <= to; m = addDays(m, 7)) {
-    if (!weeklyWeek(h, m)) continue
+    if (!weeklyWeek(h, m, today)) continue
     const { count, state } = weekState(h, logs, m, today)
-    const times = timesOf(ruleOn(h, addDays(m, 6)))
+    const times = timesOf(ruleOn(h, addDays(m, 6), today))
     if (state !== 'none') t.last = { count, times }
     if (state === 'achieved' || state === 'missed') {
       t.weeks.frac += Math.min(count / times, 1)
@@ -254,7 +257,7 @@ export function heatmap(h: Habit, logs: Logs, today: string): Cell[][] {
     Array.from({ length: 7 }, (_, i) => {
       const date = addDays(first, w * 7 + i)
       const s = dayState(h, logs, date, today)
-      return { date, level: level(ruleOn(h, date), logs[date], s), skipped: s === 'skipped' }
+      return { date, level: level(ruleOn(h, date, today), logs[date], s), skipped: s === 'skipped' }
     }),
   )
 }
@@ -268,13 +271,12 @@ export function todayList(habits: Habit[], logs: Record<string, Logs>, today: st
     if (!isActive(h, today)) continue
     const l = logs[h.id] ?? {}
     const item: TodayItem = { habit: h, state: dayState(h, l, today, today), log: l[today] }
-    const r = ruleOn(h, today)
-    if (r.schedule.type === 'weekly') {
+    if (h.schedule.type === 'weekly') {
       const { count } = weekState(h, l, mondayOf(today), today)
-      const times = timesOf(ruleOn(h, sundayOf(today)))
+      const times = timesOf(h) // 今天和这一周都用现在的规则
       item.week = { count, times, achieved: count >= times }
       due.push(item)
-    } else if (isDue(h, today)) due.push(item)
+    } else if (isDue(h, today, today)) due.push(item)
     else resting.push(h)
   }
   const counted = due.filter((i) => i.state !== 'skipped')

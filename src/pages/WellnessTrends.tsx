@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { dow, fromISO, weekday } from '../lib/dates'
+import { ruleOn } from '../lib/habits'
 import { MOODS } from '../lib/journal'
 import { average, ENERGY, formatDuration, lastDays, moodsByDate, sleepMinutes, sopStats, STRESS, symptomDays, waterHabit, weightChange } from '../lib/wellness'
 import type { Entry, Habit, Logs, SopRun, WellDay, WellnessSettings } from '../types'
@@ -27,7 +28,7 @@ function Axis({ dates }: { dates: string[] }) {
 }
 
 // 柱状图：点一根柱子（或鼠标移上去）在下面显示那天的数字
-function Bars({ dates, values, max, show, height = 'h-20', faded }: { dates: string[]; values: (number | null)[]; max: number; show: (v: number) => string; height?: string; faded?: (v: number) => boolean }) {
+function Bars({ dates, values, max, show, height = 'h-20', faded }: { dates: string[]; values: (number | null)[]; max: number; show: (v: number) => string; height?: string; faded?: (v: number, date: string) => boolean }) {
   const last = values.map((v, i) => (v !== null ? i : -1)).filter((i) => i >= 0).pop() ?? dates.length - 1
   const [picked, setSel] = useState(last)
   const sel = picked < values.length ? picked : last // 换了 7 / 30 天也不会指到不存在的那天
@@ -37,7 +38,7 @@ function Bars({ dates, values, max, show, height = 'h-20', faded }: { dates: str
       <div className={`mt-3 flex items-end gap-1 border-b border-line ${height}`}>
         {values.map((x, i) => (
           <button key={dates[i]} aria-label={`${md(dates[i])} ${x === null ? '没有记' : show(x)}`} className={`flex h-full flex-1 items-end rounded-t ${i === sel ? 'bg-lav-soft/60' : ''}`} onMouseEnter={() => setSel(i)} onClick={() => setSel(i)}>
-            {x !== null && x > 0 && <span className="w-full rounded-t" style={{ height: `${Math.min(x / max, 1) * 100}%`, background: COLOR, opacity: faded?.(x) ? 0.5 : 1 }} />}
+            {x !== null && x > 0 && <span className="w-full rounded-t" style={{ height: `${Math.min(x / max, 1) * 100}%`, background: COLOR, opacity: faded?.(x, dates[i]) ? 0.5 : 1 }} />}
           </button>
         ))}
       </div>
@@ -138,7 +139,7 @@ export default function WellnessTrends({ days, settings, runs, habits, logs, ent
 
       <Panel title="💧 喝水" right={water && `目标 ${water.target} ${water.unit}`}>
         {water ? (
-          <Bars dates={dates} values={dates.map((d) => logs[water.id]?.[d]?.v ?? 0)} max={water.target} show={(v) => `${v} ${water.unit}`} height="h-14" faded={(v) => v < water.target} />
+          <Bars dates={dates} values={dates.map((d) => logs[water.id]?.[d]?.v ?? 0)} max={water.target} show={(v) => `${v} ${water.unit}`} height="h-14" faded={(v, d) => v < ruleOn(water, d, today).target} />
         ) : (
           <p className="mt-2 text-sm text-muted">在「习惯」里建一个「喝水」的数量习惯，这里就会显示</p>
         )}

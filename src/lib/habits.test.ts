@@ -334,10 +334,19 @@ group('改安排不改写过去', () => {
     expect(ruleOn(H(), '2026-11-21')).toEqual(H())
   })
 
-  it('另一台设备时钟快，留下今天以后的 key：今天也照那条算（结果确定）', () => {
-    const h = H({ past: { '2026-11-30': B } })
-    expect(ruleOn(h, T).target).toBe(6)
+  it('另一台设备时钟快，留下今天或以后的 key：今天照样用现在的规则，以前的天用那条', () => {
+    const h = H({ target: 6, past: { [T]: { schedule: daily, target: 8 } } })
+    expect(ruleOn(h, T, T).target).toBe(6)
+    expect(ruleOn(h, '2026-11-20', T).target).toBe(8)
+    expect(dayState(h, { [T]: { v: 6 } }, T, T)).toBe('done')
     expect(todayList([h], { h: { [T]: { v: 6 } } }, T).done).toBe(1)
+    expect(dayState(h, { '2026-11-20': { v: 7 } }, '2026-11-20', T)).toBe('partial')
+  })
+
+  it('已经有昨天或以后的 key 时再改不写：不然更早的天会改用这次的规则', () => {
+    const h = H({ target: 6, past: { [T]: { schedule: daily, target: 8 } } })
+    expect(ruleChange(h, { schedule: daily, target: 5 }, T)).toBeNull()
+    expect(ruleChange(H({ past: { '2026-11-22': A } }), { schedule: daily, target: 5 }, T)).toBeNull()
   })
 
   it('改了每天目标：以前的天照旧按原来的目标', () => {

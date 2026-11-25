@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dateLabel } from '../lib/dates'
-import { buildLog } from '../lib/habits'
+import { buildLog, ruleOn } from '../lib/habits'
 import { setDayLog } from '../store'
 import type { DayLog, Habit } from '../types'
 import { btn, chip, input, label, Sheet } from '../ui'
@@ -42,7 +42,7 @@ export default function DaySheet({ habit, date, log, today, onClose }: { habit: 
               value={v}
               onChange={(e) => setV(Math.max(0, Number(e.target.value) || 0))}
             />
-            <span className="block text-sm text-muted">/ {habit.target} {habit.unit}</span>
+            <span className="block text-sm text-muted">/ {ruleOn(habit, date, today).target} {habit.unit}</span>
           </div>
           <button aria-label="增加" className={round} onClick={() => setV(v + step)}>＋</button>
         </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dateLabel, fromISO, monthStart } from '../lib/dates'
-import { describe, heatmap, monthlyTrend, pauseFrom, summary, weeklyTrend, type Cell } from '../lib/habits'
+import { describe, heatmap, monthlyTrend, pauseFrom, ruleOn, summary, weeklyTrend, type Cell } from '../lib/habits'
 import { deleteHabit, pauseHabit, resumeHabit } from '../store'
 import type { Category, Habit, Logs } from '../types'
 import { card, EmojiCircle, label, Section } from '../ui'
@@ -83,10 +83,12 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
     ['全部', pct(s.all), s.all === null ? '' : '%'],
   ]
 
-  function value(v: number, skip?: boolean) {
+  // 那一天的目标：改过每天目标的话，以前的天照旧按原来的（见 lib/habits 的 ruleOn）
+  function value(v: number, skip: boolean | undefined, d: string) {
     if (skip) return '跳过'
     if (habit.kind === 'check') return v ? '做了 ✓' : '没做'
-    return `${v}/${habit.target} ${habit.unit}${v >= habit.target ? ' ✓' : ''}`
+    const { target } = ruleOn(habit, d, today)
+    return `${v}/${target} ${habit.unit}${v >= target ? ' ✓' : ''}`
   }
 
   function remove() {
@@ -139,7 +141,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
               <button className="flex w-full gap-3 py-3 text-left text-sm" onClick={() => setDay(d)}>
                 <span className="w-16 shrink-0 text-muted">{dateLabel(d, today)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={log.skip ? 'text-muted' : ''}>{value(log.v, log.skip)}</span>
+                  <span className={log.skip ? 'text-muted' : ''}>{value(log.v, log.skip, d)}</span>
                   {log.note && <span className="mt-0.5 block truncate text-xs text-muted">{log.note}</span>}
                 </span>
               </button>
