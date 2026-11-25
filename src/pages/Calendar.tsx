@@ -277,7 +277,7 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
       <header className="flex items-end gap-3 pt-10">
         <div className="min-w-0 flex-1">
           <p className={label}>CALENDAR</p>
-          <h1 className="mt-1 font-serif text-5xl">日历</h1>
+          <h1 className="mt-1 font-title text-5xl">日历</h1>
         </div>
         <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => add(sel)}>＋ 事件</button>
       </header>

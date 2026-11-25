@@ -166,7 +166,7 @@ export default function RestoreSheet({ onClose }: { onClose: () => void }) {
 
       {(step === 'running' || step === 'done' || step === 'failed') && (
         <>
-          <p className="mt-2 font-serif text-2xl">{step === 'running' ? '正在恢复…' : step === 'done' ? '恢复好了' : '恢复到一半停了'}</p>
+          <p className="mt-2 font-title text-2xl">{step === 'running' ? '正在恢复…' : step === 'done' ? '恢复好了' : '恢复到一半停了'}</p>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-lav-soft">
             <div className="h-full rounded-full bg-lav-deep transition-all" style={{ width: `${total ? (done / total) * 100 : 100}%` }} />
           </div>

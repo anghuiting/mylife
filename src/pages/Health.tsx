@@ -99,7 +99,7 @@ export default function Health({ onJump }: { onJump: (m: Module, t: Target) => v
     <>
       <header className="pt-10">
         <p className={label}>DATA</p>
-        <h1 className="mt-1 font-serif text-5xl">资料健康</h1>
+        <h1 className="mt-1 font-title text-5xl">资料健康</h1>
       </header>
 
       {!health ? (

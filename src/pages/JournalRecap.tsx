@@ -52,7 +52,7 @@ function Month({ entries, month, onPhoto }: { entries: Entry[]; month: string; o
         {([['篇数', r.count], ['写了几天', r.days], ['照片', r.photos.length]] as const).map(([name, v]) => (
           <div key={name} className={card + ' px-3 py-3'}>
             <p className={label}>{name}</p>
-            <p className="mt-0.5 font-serif text-2xl">{v}</p>
+            <p className="mt-0.5 font-title text-2xl">{v}</p>
           </div>
         ))}
       </div>

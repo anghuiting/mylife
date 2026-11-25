@@ -147,7 +147,7 @@ export default function RecipeSheet({ recipe, all, onClose }: { recipe: Recipe; 
       {!recipe.id && <button className={chip(false) + ' mb-4'} onClick={() => setPasting(true)}>📋 贴上文字，自动分好</button>}
       <div className="flex items-center gap-3">
         <EmojiInput value={f.emoji} onChange={(emoji) => set({ emoji })} />
-        <input className={input + ' font-serif text-xl'} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="菜名" />
+        <input className={input + ' font-title text-xl'} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="菜名" />
       </div>
 
       <Field name={`照片 · ${count}/${MAX_PHOTOS}（第一张是封面）`}>

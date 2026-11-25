@@ -1,7 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource/cormorant-garamond/500.css';
 
-/* 风格参考：米白底、薰衣草紫、衬线大标题、柔和浮起的圆角卡片 */
+/* 风格参考：米白底、薰衣草紫、柔和浮起的圆角卡片；字全部用手机自带的（标题以前是英文衬线字，数字的 1 像 I，不好认） */
 @theme {
   --color-cream: #f5f0ea;
   --color-paper: #faf7f3;
@@ -11,8 +10,8 @@
   --color-lav: #a99bd0;
   --color-lav-deep: #6f5fa3;
   --color-lav-soft: #ece7f6;
-  --font-serif: 'Cormorant Garamond', 'Songti SC', 'Noto Serif SC', serif;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
+  --font-title: var(--font-sans); /* 大标题、大数字（font-title）：想换标题的字只改这里 */
   --shadow-soft: 6px 6px 16px #e2dacf, -6px -6px 16px #ffffff;
 }
 

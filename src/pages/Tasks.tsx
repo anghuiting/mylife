@@ -102,7 +102,7 @@ export default function Tasks({ target }: { target?: Target | null }) {
     setMoving(null)
   }
 
-  const empty = (text: string) => <p className="mt-10 text-center font-serif text-xl text-muted">{text}</p>
+  const empty = (text: string) => <p className="mt-10 text-center font-title text-xl text-muted">{text}</p>
   const d = fromISO(today)
 
   // 即将到来：按日期分组
@@ -115,7 +115,7 @@ export default function Tasks({ target }: { target?: Target | null }) {
         <p className={label}>
           {view === 'today' ? `TODAY · ${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)}` : 'TASKS'}
         </p>
-        <h1 className="mt-1 font-serif text-5xl">{TITLES[view]}</h1>
+        <h1 className="mt-1 font-title text-5xl">{TITLES[view]}</h1>
       </header>
 
       {view === 'finished' ? (

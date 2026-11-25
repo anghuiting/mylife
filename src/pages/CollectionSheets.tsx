@@ -94,7 +94,7 @@ export function ItemSheet({ item, folder, items, onSave, onClose }: {
 
   return (
     <Sheet title={item.id ? '修改' : `加到「${folder.name}」`} onClose={close}>
-      <input className={input + ' font-serif text-xl'} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="名称" />
+      <input className={input + ' font-title text-xl'} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="名称" />
 
       {folder.statuses.length > 0 && (
         <Field name="状态">

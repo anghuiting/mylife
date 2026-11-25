@@ -80,7 +80,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
         <>
           <div className={card + ' mt-5 px-4 py-3'}>
             <p className="tabular-nums">
-              已存 <span className="font-serif text-2xl">{formatMoney(saved(goal))}</span>
+              已存 <span className="font-title text-2xl">{formatMoney(saved(goal))}</span>
               <span className="text-sm text-muted"> / {formatMoney(goal.target)} · {pct(goal)}%</span>
             </p>
             <Bar g={goal} />
@@ -152,7 +152,7 @@ export default function Savings({ today, start }: { today: string; start?: strin
           ))}
         </ul>
       ) : (
-        <p className="mt-10 text-center font-serif text-xl text-muted">还没有存钱目标，比如旅行、应急金</p>
+        <p className="mt-10 text-center font-title text-xl text-muted">还没有存钱目标，比如旅行、应急金</p>
       )}
       <button className={card + ' mt-4 block w-full py-3 text-center text-lav-deep'} onClick={() => setOpen('new')}>＋ 新目标</button>
 

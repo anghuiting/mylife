@@ -22,7 +22,7 @@ export default function DaySheet({ habit, date, log, today, onClose }: { habit: 
 
   return (
     <Sheet onClose={onClose}>
-      <h2 className="font-serif text-2xl">{habit.emoji} {habit.name} · {dateLabel(date, today)}</h2>
+      <h2 className="font-title text-2xl">{habit.emoji} {habit.name} · {dateLabel(date, today)}</h2>
       <p className="mt-1 text-sm text-muted">可以改任何一天，忘了打卡也能补上</p>
 
       {habit.kind === 'check' ? (
@@ -35,7 +35,7 @@ export default function DaySheet({ habit, date, log, today, onClose }: { habit: 
           <button aria-label="减少" className={round} onClick={() => setV(Math.max(0, v - step))}>−</button>
           <div className="text-center">
             <input
-              className="w-28 bg-transparent text-center font-serif text-5xl outline-none"
+              className="w-28 bg-transparent text-center font-title text-5xl outline-none"
               type="number"
               inputMode="numeric"
               min={0}

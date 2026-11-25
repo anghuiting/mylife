@@ -149,7 +149,7 @@ export default function Home({ go, email }: { go: Go; email: string }) {
       <header className="flex items-start gap-3 pt-10">
         <div className="min-w-0 flex-1">
           <p className={label}>{`${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)} · ${greeting()}`}</p>
-          <h1 className="mt-1 font-serif text-5xl">MyLife</h1>
+          <h1 className="mt-1 font-title text-5xl">MyLife</h1>
         </div>
         <button aria-label="搜索" className="mt-1 grid size-9 shrink-0 place-items-center rounded-full bg-paper text-sm shadow-soft active:opacity-70" onClick={() => setSearching(true)}>🔍</button>
         <SyncBadge />

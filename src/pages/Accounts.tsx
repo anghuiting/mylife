@@ -195,7 +195,7 @@ export default function Accounts({ txs, settings, today, onEditTx, editBill }: {
         {([['日常可用', tot.daily], ['储蓄', tot.saving], ['总共', tot.total]] as const).map(([name, v]) => (
           <div key={name}>
             <p className={label}>{name}</p>
-            <p className={`mt-1 whitespace-nowrap font-serif text-xl tabular-nums ${v < 0 ? 'text-[#b4474f]' : ''}`}>
+            <p className={`mt-1 whitespace-nowrap font-title text-xl tabular-nums ${v < 0 ? 'text-[#b4474f]' : ''}`}>
               {v < 0 && '-'}RM {Math.round(Math.abs(v) / 100).toLocaleString('en-US')}
             </p>
           </div>

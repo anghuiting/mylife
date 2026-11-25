@@ -90,7 +90,7 @@ export default function EntrySheet({ entry, entries, today, onClose, onSaved }: 
       </div>
 
       <Field>
-        <input className={input + ' font-serif text-xl'} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="标题（可以不写）" />
+        <input className={input + ' font-title text-xl'} value={f.title} onChange={(e) => set({ title: e.target.value })} placeholder="标题（可以不写）" />
       </Field>
 
       {f.type === 'gratitude' ? (

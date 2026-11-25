@@ -93,7 +93,7 @@ export default function Habits({ target }: { target?: Target | null }) {
     .filter(([, list]) => list.length)
   const paused = sorted.filter(isPaused)
   const t = todayList(habits, logs, today)
-  const empty = (text: string) => <p className="mt-10 text-center font-serif text-xl text-muted">{text}</p>
+  const empty = (text: string) => <p className="mt-10 text-center font-title text-xl text-muted">{text}</p>
 
   const row = (h: Habit) => (
     <li key={h.id}>
@@ -112,7 +112,7 @@ export default function Habits({ target }: { target?: Target | null }) {
     <>
       <header className="pt-10">
         <p className={label}>{`TODAY · ${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)}`}</p>
-        <h1 className="mt-1 font-serif text-5xl">习惯</h1>
+        <h1 className="mt-1 font-title text-5xl">习惯</h1>
       </header>
 
       <nav className="mt-5 flex gap-2 py-2">
@@ -126,7 +126,7 @@ export default function Habits({ target }: { target?: Target | null }) {
         <>
           {t.total > 0 && (
             <div className={card + ' mt-5 flex items-center gap-4 px-5 py-4'}>
-              <span className="font-serif text-4xl">{t.done}/{t.total}</span>
+              <span className="font-title text-4xl">{t.done}/{t.total}</span>
               <span className="flex-1">
                 <span className={label}>今天完成</span>
                 <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-line">

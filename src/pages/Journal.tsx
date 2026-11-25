@@ -28,13 +28,13 @@ export function EntryCard({ e, mood, today, years, onOpen, onPhoto }: { e: Entry
   return (
     <div role="button" tabIndex={0} className={card + ' mt-3 block w-full cursor-pointer px-4 py-3.5 text-left'} onClick={onOpen} onKeyDown={(k) => k.key === 'Enter' && onOpen()}>
       <div className="flex items-center gap-2 text-xs text-muted">
-        {years ? <span className="font-serif text-2xl text-ink">{years} 年前</span> : null}
+        {years ? <span className="font-title text-2xl text-ink">{years} 年前</span> : null}
         {mood && <span className="text-lg" title={MOODS[mood - 1].name}>{MOODS[mood - 1].emoji}</span>}
         <span>{years ? `${fullDate(e.date)} ${weekday(e.date)}` : `${dateLabel(e.date, today) === '今天' ? '今天 · ' : ''}${Number(e.date.slice(5, 7))}月${Number(e.date.slice(8))}日 ${weekday(e.date)}`}</span>
         {e.type !== 'diary' && <span className="rounded-full bg-lav-soft px-2 py-0.5 text-[11px] text-lav-deep">{typeName(e)}</span>}
         {e.place && <span className="ml-auto truncate">📍 {e.place}</span>}
       </div>
-      {e.title && <h3 className="mt-1.5 font-serif text-xl">{e.title}</h3>}
+      {e.title && <h3 className="mt-1.5 font-title text-xl">{e.title}</h3>}
       <Body e={e} clamp />
       {e.photos.length > 0 && (
         // 那年今天的照片大一点，用 4 格平分，4 张也不会超出手机屏幕
@@ -55,7 +55,7 @@ function EntryView({ e, mood, onEdit, onClose, onPhoto }: { e: Entry; mood: Mood
         <span>{fullDate(e.date)} {weekday(e.date)}</span>
         {e.type !== 'diary' && <span className="rounded-full bg-lav-soft px-2 py-0.5 text-xs text-lav-deep">{typeName(e)}</span>}
       </div>
-      {e.title && <h2 className="mt-2 font-serif text-3xl">{e.title}</h2>}
+      {e.title && <h2 className="mt-2 font-title text-3xl">{e.title}</h2>}
       <div className="mt-2 text-base"><Body e={e} /></div>
       {e.photos.length > 0 && (
         <div className="mt-4 grid grid-cols-2 gap-2">
@@ -101,14 +101,14 @@ export default function Journal({ target }: { target?: Target | null }) {
   const viewed = entries.find((e) => e.id === viewing)
   const photo = (e: Entry) => (i: number) => setViewer({ ids: e.photos.map((p) => p.id), start: i })
   const cardOf = (e: Entry, years?: number) => <EntryCard key={e.id} e={e} mood={moodOf(e.date)} today={today} years={years} onOpen={() => setViewing(e.id)} onPhoto={photo(e)} />
-  const empty = (s: string) => <p className="mt-10 text-center font-serif text-xl text-muted">{s}</p>
+  const empty = (s: string) => <p className="mt-10 text-center font-title text-xl text-muted">{s}</p>
   const d = fromISO(today)
 
   return (
     <>
       <header className="pt-10">
         <p className={label}>{tab === 'otd' ? `ON THIS DAY · ${d.getMonth() + 1}月${d.getDate()}日` : 'JOURNAL'}</p>
-        <h1 className="mt-1 font-serif text-5xl">{tab === 'otd' ? '那年今天' : tab === 'recap' ? '回顾' : '日记'}</h1>
+        <h1 className="mt-1 font-title text-5xl">{tab === 'otd' ? '那年今天' : tab === 'recap' ? '回顾' : '日记'}</h1>
       </header>
 
       <nav className="mt-5 flex gap-2 py-2">

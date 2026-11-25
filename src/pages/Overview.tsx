@@ -109,7 +109,7 @@ export function ThisMonth({ stats, month, go }: { stats: Stat[] | null; month: s
         {stats.map((s) => (
           <button key={s.key} className={card + ' px-4 py-3 text-left active:opacity-80'} onClick={() => go(s.page)}>
             <span className="block text-[11px] tracking-wider text-muted">{s.label}</span>
-            <span className="mt-0.5 block font-serif text-2xl tabular-nums">{s.value}</span>
+            <span className="mt-0.5 block font-title text-2xl tabular-nums">{s.value}</span>
             {s.sub && <span className="block text-xs text-muted">{s.sub}</span>}
           </button>
         ))}

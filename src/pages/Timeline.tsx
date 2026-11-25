@@ -52,7 +52,7 @@ export default function Timeline({ target, onJump }: { target: Target | null; on
     <>
       <header className="pt-10">
         <p className={label}>TIMELINE</p>
-        <h1 className="mt-1 font-serif text-5xl">时间线</h1>
+        <h1 className="mt-1 font-title text-5xl">时间线</h1>
       </header>
 
       <nav className={chipRow + ' mt-1'}>
@@ -63,12 +63,12 @@ export default function Timeline({ target, onJump }: { target: Target | null; on
       {!all ? (
         <p className="mt-10 text-center text-sm text-muted">载入中…</p>
       ) : !list.length ? (
-        <p className="mt-10 text-center font-serif text-xl text-muted">{kind ? '这一类还没有' : '写日记、完成目标、看完一本书，都会出现在这里'}</p>
+        <p className="mt-10 text-center font-title text-xl text-muted">{kind ? '这一类还没有' : '写日记、完成目标、看完一本书，都会出现在这里'}</p>
       ) : (
         <>
           {byMonth(list.slice(0, shown)).map((g) => (
             <section key={g.month} className="mt-6">
-              <h2 className="px-1 font-serif text-2xl">{g.title}</h2>
+              <h2 className="px-1 font-title text-2xl">{g.title}</h2>
               <ol className="mt-2 ml-2 border-l-2 border-line">
                 {g.items.map((x) => (
                   <li key={x.key} className="relative">

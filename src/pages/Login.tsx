@@ -25,7 +25,7 @@ export default function Login() {
   return (
     <form onSubmit={submit} className={card + ' mx-auto mt-[18dvh] max-w-sm space-y-3 p-8'}>
       <p className={label}>MAKE ROOM FOR LIFE</p>
-      <h1 className="pb-3 font-serif text-5xl">MyLife</h1>
+      <h1 className="pb-3 font-title text-5xl">MyLife</h1>
       <input className={input} type="email" placeholder="邮箱" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       <input className={input} type="password" placeholder="密码" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       {err && <p className="text-sm text-red-700">{err}</p>}

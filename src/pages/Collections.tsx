@@ -103,7 +103,7 @@ function Detail({ it, f, today, onBack, onEdit, write, onPhoto }: {
           {ids.map((id, i) => <Thumb key={id} id={id} size="100%" onClick={() => onPhoto(ids, i)} />)}
         </div>
       )}
-      <h1 className="mt-4 font-serif text-4xl">{it.title}</h1>
+      <h1 className="mt-4 font-title text-4xl">{it.title}</h1>
       {subtitle(f, it) && <p className="mt-1 text-sm text-muted">{subtitle(f, it)}</p>}
 
       {f.statuses.length > 0 && (
@@ -262,7 +262,7 @@ export default function Collections({ target }: { target?: Target | null }) {
           <button className="text-sm text-muted" onClick={() => { setFolderId(null); setFilter(null) }}>‹ 收藏</button>
           <button className="ml-auto text-sm text-lav-deep" onClick={() => setEditFolder(folder)}>编辑收藏夹</button>
         </div>
-        <h1 className="mt-2 font-serif text-5xl">{folder.emoji} {folder.name}</h1>
+        <h1 className="mt-2 font-title text-5xl">{folder.emoji} {folder.name}</h1>
         {stats.openPrice !== null && stats.openPrice > 0 && <p className="mt-1 text-sm text-muted">还没买的加起来 {formatMoney(stats.openPrice)}</p>}
         {folder.statuses.length > 0 && (
           <nav className={chipRow}>
@@ -271,7 +271,7 @@ export default function Collections({ target }: { target?: Target | null }) {
           </nav>
         )}
         <button className="mt-3 w-full rounded-full bg-lav-deep py-3 text-white active:opacity-80" onClick={() => setEditItem({ ...blankItem(folder), status: active ?? folder.statuses[0] ?? null })}>＋ 加一项</button>
-        {shown.length === 0 && <p className="mt-10 text-center font-serif text-xl text-muted">还没有，加第一个吧</p>}
+        {shown.length === 0 && <p className="mt-10 text-center font-title text-xl text-muted">还没有，加第一个吧</p>}
         {folder.layout === 'grid' ? (
           <div className="mt-3 grid grid-cols-2 gap-3">{shown.map((i) => <ItemCard key={i.id} it={i} f={folder} onOpen={() => open(i)} />)}</div>
         ) : (
@@ -290,7 +290,7 @@ export default function Collections({ target }: { target?: Target | null }) {
     <>
       <header className="pt-10">
         <p className={label}>COLLECTIONS</p>
-        <h1 className="mt-1 font-serif text-5xl">收藏</h1>
+        <h1 className="mt-1 font-title text-5xl">收藏</h1>
       </header>
       <div className={card + ' mt-5 flex items-center gap-2 px-4 py-2.5'}>
         <span className="text-muted">🔍</span>

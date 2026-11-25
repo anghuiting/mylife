@@ -53,7 +53,7 @@ function CookedSheet({ r, today, onClose }: { r: Recipe; today: string; onClose:
   }
   return (
     <Sheet title="今天煮了" onClose={onClose}>
-      <p className="font-serif text-xl">{r.emoji} {r.name}</p>
+      <p className="font-title text-xl">{r.emoji} {r.name}</p>
       <div className="mt-4 grid grid-cols-2 items-center gap-3">
         <input type="date" aria-label="哪天" className={input + ' min-w-0 px-3!'} value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
         <Stars value={rating} onPick={setRating} size="text-2xl" />
@@ -89,7 +89,7 @@ function RecipeView({ r, today, onEdit, onClose }: { r: Recipe; today: string; o
       <button className="block w-full" aria-label="看照片" disabled={!r.photos.length} onClick={() => setViewer(0)}>
         <Cover r={r} className="h-40 w-full rounded-3xl" />
       </button>
-      <h2 className="mt-3 font-serif text-3xl">{r.name}</h2>
+      <h2 className="mt-3 font-title text-3xl">{r.name}</h2>
       <p className="mt-1 text-sm text-muted">{meta.join(' · ')}</p>
       <div className="mt-1"><Stars value={r.rating} onPick={(rating) => saveRecipe({ ...r, rating }, r)} /></div>
 
@@ -247,7 +247,7 @@ function RecipeBook({ recipes, onView }: { recipes: Recipe[]; onView: (id: strin
           ))}
         </div>
       ) : (
-        <p className="mt-16 text-center font-serif text-xl text-muted">{recipes.length ? '没有符合的食谱' : '存下第一道食谱'}</p>
+        <p className="mt-16 text-center font-title text-xl text-muted">{recipes.length ? '没有符合的食谱' : '存下第一道食谱'}</p>
       )}
       {finding && <LeftoverSheet list={recipes} onPick={(r) => { setFinding(false); onView(r.id) }} onClose={() => setFinding(false)} />}
     </>
@@ -296,7 +296,7 @@ export default function Recipes({ target, onJump }: { target?: Target | null; on
       <header className="flex items-end gap-3 pt-10">
         <div className="min-w-0 flex-1">
           <p className={label}>RECIPES</p>
-          <h1 className="mt-1 font-serif text-5xl">食谱</h1>
+          <h1 className="mt-1 font-title text-5xl">食谱</h1>
         </div>
         {tab === 'recipes' && <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => setEditing(blankRecipe())}>＋ 食谱</button>}
       </header>

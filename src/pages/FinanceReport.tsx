@@ -71,7 +71,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
         {([['支出', s.spend, ''], ['收入', s.income, 'text-[#3a9d6e]'], ['结余', s.net, '']] as const).map(([name, v, cls]) => (
           <div key={name} className={card + ' px-3 py-3'}>
             <p className={label}>{name}</p>
-            <p className={`mt-0.5 font-serif text-2xl tabular-nums ${cls}`}>{ringgit(v)}</p>
+            <p className={`mt-0.5 font-title text-2xl tabular-nums ${cls}`}>{ringgit(v)}</p>
           </div>
         ))}
       </div>

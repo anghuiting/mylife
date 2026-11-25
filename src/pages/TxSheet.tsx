@@ -121,7 +121,7 @@ export default function TxSheet({ tx, settings, today, onClose, onSaved }: { tx:
   if (tx.type === 'adjust') {
     return (
       <Sheet title="调整余额" onClose={onClose}>
-        <p className="font-serif text-4xl">{formatMoney(tx.amount)}</p>
+        <p className="font-title text-4xl">{formatMoney(tx.amount)}</p>
         <Field name="备注">
           <input className={input} value={f.note} onChange={(e) => set({ note: e.target.value })} />
         </Field>
@@ -153,7 +153,7 @@ export default function TxSheet({ tx, settings, today, onClose, onSaved }: { tx:
         <span className="text-lg text-muted">{SYMBOL[f.currency]}</span>
         <input
           autoFocus={!tx.id}
-          className="min-w-0 flex-1 bg-transparent font-serif text-5xl outline-none"
+          className="min-w-0 flex-1 bg-transparent font-title text-5xl outline-none"
           inputMode="decimal"
           placeholder="0.00"
           value={amountText}

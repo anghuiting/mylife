@@ -107,13 +107,13 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
         {tag(periodLabel(g))}
         {dueText(g, today)}
       </p>
-      <h2 className="mt-2 font-serif text-3xl break-words">
+      <h2 className="mt-2 font-title text-3xl break-words">
         {g.emoji} {g.title}
       </h2>
       {g.note && <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap">{g.note}</p>}
 
       <div className="mt-4 flex items-baseline gap-2">
-        <span className="font-serif text-4xl tabular-nums">{pct(g, links)}%</span>
+        <span className="font-title text-4xl tabular-nums">{pct(g, links)}%</span>
         <span className="min-w-0 text-sm text-muted">
           {p.type === 'manual' ? '手动' : p.type === 'number' ? progressText(g) : p.type === 'linked' ? `按${byName(p.by)} · ${progressText(g, links)}` : `按里程碑 · ${progressText(g)}`}
         </span>
@@ -298,7 +298,7 @@ export default function Goals({ target }: { target?: Target | null }) {
       <header className="flex items-end gap-3 pt-10">
         <div className="min-w-0 flex-1">
           <p className={label}>GOALS</p>
-          <h1 className="mt-1 font-serif text-5xl">目标</h1>
+          <h1 className="mt-1 font-title text-5xl">目标</h1>
         </div>
         <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => setEditing(blankGoal(today))}>＋ 新目标</button>
       </header>
@@ -312,7 +312,7 @@ export default function Goals({ target }: { target?: Target | null }) {
       {list.length ? (
         list.map((g) => <GoalCard key={g.id} g={g} today={today} links={links} onOpen={() => setViewing(g.id)} />)
       ) : (
-        <p className="mt-10 text-center font-serif text-xl text-muted">{filter === 'done' ? '完成的目标会放在这里' : '写下一个今年想做到的事'}</p>
+        <p className="mt-10 text-center font-title text-xl text-muted">{filter === 'done' ? '完成的目标会放在这里' : '写下一个今年想做到的事'}</p>
       )}
 
       {viewed && <GoalView key={viewed.id} g={viewed} goals={goals} today={today} links={links} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewed); setViewing(null) }} />}

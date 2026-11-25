@@ -92,7 +92,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
     <>
       <header className="pt-10">
         <p className={label}>REVIEW</p>
-        <h1 className="mt-1 font-serif text-5xl">回顾</h1>
+        <h1 className="mt-1 font-title text-5xl">回顾</h1>
       </header>
 
       <nav className="mt-5 flex gap-2 py-2">
@@ -116,13 +116,13 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
               <div className="grid grid-cols-2 gap-3 pt-4">
                 {r.tasks.length > 0 && (
                   <button className="text-left active:opacity-60" aria-expanded={tasksOpen} onClick={() => setTasksOpen(!tasksOpen)}>
-                    <span className="block font-serif text-3xl tabular-nums">{r.tasks.length} 件</span>
+                    <span className="block font-title text-3xl tabular-nums">{r.tasks.length} 件</span>
                     <span className="text-xs text-muted">完成任务 {tasksOpen ? '⌃' : '›'}</span>
                   </button>
                 )}
                 {r.spend > 0 && (
                   <button className="text-left active:opacity-60" onClick={() => go('finance', { month })}>
-                    <span className="block font-serif text-3xl tabular-nums">{formatMoney(r.spend)}</span>
+                    <span className="block font-title text-3xl tabular-nums">{formatMoney(r.spend)}</span>
                     <span className="text-xs text-muted">支出 ›</span>
                   </button>
                 )}

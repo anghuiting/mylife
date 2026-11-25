@@ -38,7 +38,7 @@ function ItemSheet({ listId, item, onClose }: { listId: string; item: Shown; onC
   }
   return (
     <Sheet title="改一样" onClose={onClose}>
-      <input className={input + ' font-serif text-xl'} value={name} onChange={(e) => setName(e.target.value)} placeholder="名称" />
+      <input className={input + ' font-title text-xl'} value={name} onChange={(e) => setName(e.target.value)} placeholder="名称" />
       <Field name="数量（单位不一样用 · 分开）">
         <input className={input} value={amounts} onChange={(e) => setAmounts(e.target.value)} placeholder="例如 500 g · 2 只" />
       </Field>
@@ -208,7 +208,7 @@ export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }:
   if (!lists.length) {
     return (
       <div className="pt-12 text-center">
-        <p className="font-serif text-xl text-muted">还没有买菜清单</p>
+        <p className="font-title text-xl text-muted">还没有买菜清单</p>
         <button className={btn + ' mt-5'} onClick={() => choose(addGroceryList('买菜', '🛒'))}>🛒 建一张买菜清单</button>
       </div>
     )
@@ -271,7 +271,7 @@ export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }:
           </ul>
         </section>
       ))}
-      {!groups.length && <p className="mt-12 text-center font-serif text-xl text-muted">清单是空的</p>}
+      {!groups.length && <p className="mt-12 text-center font-title text-xl text-muted">清单是空的</p>}
 
       <input className={input + ' mt-5'} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => submitsOnEnter(e) && add()} placeholder="＋ 加一样（例如 牛奶 2 盒），按 Enter" />
 

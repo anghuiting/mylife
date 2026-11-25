@@ -41,7 +41,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
     <>
       <div className={card + ' mt-5 px-5 py-4'}>
         <p className={label}>本月支出</p>
-        <p className="mt-1 font-serif text-4xl tabular-nums">{formatMoney(s.spend)}</p>
+        <p className="mt-1 font-title text-4xl tabular-nums">{formatMoney(s.spend)}</p>
         <p className="mt-1 text-sm text-muted">
           收入 <span className="text-[#3a9d6e]">{formatMoney(s.income)}</span> · 结余 {formatMoney(s.net)}
         </p>
@@ -97,7 +97,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
           )
         })
       ) : (
-        <p className="mt-10 text-center font-serif text-xl text-muted">这个月还没有记账</p>
+        <p className="mt-10 text-center font-title text-xl text-muted">这个月还没有记账</p>
       )}
     </>
   )
@@ -132,7 +132,7 @@ export default function Finance({ target }: { target?: Target | null }) {
       <header className="pt-10">
         <p className={label}>{`${month.slice(0, 4)}年${Number(month.slice(5))}月`}</p>
         <div className="mt-1 flex items-end justify-between">
-          <h1 className="font-serif text-5xl">记账</h1>
+          <h1 className="font-title text-5xl">记账</h1>
           {(tab === 'ledger' || tab === 'report') && <MonthSwitch month={month} back={back} onChange={setBack} />}
         </div>
       </header>

@@ -60,7 +60,7 @@ export default function TaskSheet({ task, cats, today, onClose, onSaved }: { tas
   return (
     <Sheet onClose={onClose}>
       <input
-        className="w-full bg-transparent font-serif text-2xl outline-none"
+        className="w-full bg-transparent font-title text-2xl outline-none"
         value={f.title}
         autoFocus={!task.id}
         onChange={(e) => set({ title: e.target.value })}

@@ -234,7 +234,7 @@ function SettingsSheet({ s, days, weight, today, onClose }: { s: DietSettings | 
       </Field>
       <div className="mt-4 rounded-2xl bg-lav-soft px-4 py-3">
         <p className="text-xs text-muted">建议每天吃</p>
-        <p className="font-serif text-3xl">{suggested ? kcalText(suggested) : '—'} <span className="font-sans text-sm text-muted">千卡</span></p>
+        <p className="font-title text-3xl">{suggested ? kcalText(suggested) : '—'} <span className="font-sans text-sm text-muted">千卡</span></p>
         <p className="mt-1 text-xs text-muted">按身高、年龄、体重和活动量算的大概数字，最少不会低于 1,200。</p>
       </div>
       <Field name="自己填每天目标（留空用建议的）">
@@ -299,7 +299,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
         {d.left !== null ? (
           <>
             <p className="flex items-baseline gap-2">
-              <span className="font-serif text-4xl tabular-nums">{kcalText(Math.abs(d.left))}</span>
+              <span className="font-title text-4xl tabular-nums">{kcalText(Math.abs(d.left))}</span>
               <span className="text-sm text-muted">{d.left >= 0 ? '千卡 还可以吃' : `千卡 ${date === today ? '今天' : '那天'}多吃了`}</span>
             </p>
             <span className="mt-3 block h-2 overflow-hidden rounded-full bg-lav-soft">
@@ -313,7 +313,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
           </>
         ) : (
           <>
-            <p className="flex items-baseline gap-2"><span className="font-serif text-4xl tabular-nums">{kcalText(d.eaten)}</span><span className="text-sm text-muted">千卡 吃了</span></p>
+            <p className="flex items-baseline gap-2"><span className="font-title text-4xl tabular-nums">{kcalText(d.eaten)}</span><span className="text-sm text-muted">千卡 吃了</span></p>
             {!!d.burned && <p className="mt-1 text-xs text-muted">运动消耗约 {kcalText(d.burned)} 千卡</p>}
           </>
         )}
@@ -364,7 +364,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
             <p className={label + ' mb-2 px-1'}>体重进度</p>
             <div className={card + ' px-5 py-4'}>
               <p className="flex items-baseline gap-2">
-                <span className="font-serif text-4xl tabular-nums">{Math.abs(round1(p.lost))}</span>
+                <span className="font-title text-4xl tabular-nums">{Math.abs(round1(p.lost))}</span>
                 <span className="text-sm text-muted">kg {p.lost >= 0 ? '减掉了' : '比开始多了'}{p.toGo > 0 ? ` · 还差 ${round1(p.toGo)} kg` : ' · 到目标了'}</span>
               </p>
               <span className="mt-3 block h-2 overflow-hidden rounded-full bg-lav-soft"><span className="block h-full rounded-full bg-lav-deep" style={{ width: `${p.pct * 100}%` }} /></span>

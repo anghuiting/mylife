@@ -212,7 +212,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
     <>
       <header className="pt-10">
         <p className={label}>{tab === 'trends' ? 'TRENDS' : `${back ? '' : 'TODAY · '}${d.getMonth() + 1}月${d.getDate()}日 ${weekday(date)}`}</p>
-        <h1 className="mt-1 font-serif text-5xl">{tab === 'trends' ? '趋势' : tab === 'diet' ? '饮食' : '身心健康'}</h1>
+        <h1 className="mt-1 font-title text-5xl">{tab === 'trends' ? '趋势' : tab === 'diet' ? '饮食' : '身心健康'}</h1>
       </header>
 
       <nav className="mt-5 flex flex-wrap items-center gap-2 py-2">
@@ -285,7 +285,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
             <button className={card + ' mt-3 px-4 py-3.5 text-left'} onClick={() => setPickingWater(true)}>
               <span className="block font-semibold">💧 喝水</span>
               {water ? (
-                <span className="mt-1 block font-serif text-3xl">{waterV}<small className="font-sans text-sm text-muted">/{water.target} {water.unit}</small></span>
+                <span className="mt-1 block font-title text-3xl">{waterV}<small className="font-sans text-sm text-muted">/{water.target} {water.unit}</small></span>
               ) : (
                 <span className="mt-1 block text-xs text-muted">在「习惯」里建一个「喝水」的数量习惯，这里就会显示</span>
               )}
@@ -296,7 +296,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
               <Typed value={day.weight === null ? '' : String(day.weight)} onSave={(s) => { const w = parseWeight(s); if (w === 'invalid') return alert('体重看不懂，比如写 52.4'); update({ weight: w }) }}>
                 {(v, set, blur, focus) => (
                   <span className="mt-1 flex items-baseline gap-1">
-                    <input aria-label="体重" className="w-20 min-w-0 bg-transparent font-serif text-3xl outline-none placeholder:text-line" inputMode="decimal" value={v} placeholder="—" onChange={(e) => set(e.target.value)} onFocus={focus} onBlur={blur} />
+                    <input aria-label="体重" className="w-20 min-w-0 bg-transparent font-title text-3xl outline-none placeholder:text-line" inputMode="decimal" value={v} placeholder="—" onChange={(e) => set(e.target.value)} onFocus={focus} onBlur={blur} />
                     <small className="text-sm text-muted">kg</small>
                   </span>
                 )}

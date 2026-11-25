@@ -105,7 +105,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
       <header className="mt-4 flex items-center gap-4">
         <EmojiCircle emoji={habit.emoji} size={60} />
         <div className="min-w-0">
-          <h1 className="truncate font-serif text-4xl">{habit.name}</h1>
+          <h1 className="truncate font-title text-4xl">{habit.name}</h1>
           <p className="text-sm text-muted">{[habit.category, describe(habit), paused && '已暂停'].filter(Boolean).join(' · ')}</p>
         </div>
       </header>
@@ -114,7 +114,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
         {tiles.map(([name, n, unit]) => (
           <div key={name} className={card + ' px-4 py-3'}>
             <p className={label}>{name}</p>
-            <p className="font-serif text-3xl">{n}<small className="ml-0.5 font-sans text-sm text-muted">{unit}</small></p>
+            <p className="font-title text-3xl">{n}<small className="ml-0.5 font-sans text-sm text-muted">{unit}</small></p>
           </div>
         ))}
       </div>
