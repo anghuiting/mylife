@@ -90,7 +90,10 @@ describe('回顾的数字', () => {
       s: done('2026-11-02', '2026-11-16', '2026-11-17', '2026-11-18'),
     }
     const week = review(lastWeek, data({ habits: [daily, weekly, later], logs }), today)
-    expect(week.habits.map((x) => [x.habit.id, x.text, x.done])).toEqual([['d', '6/7 天', false], ['w', '3/3 次', true]])
+    expect(week.habits.map((x) => [x.habit.id, x.text, x.done])).toEqual([['d', '6/7 天', false], ['w', '3 次', true]])
+    // 做得比目标多：写做了几次，不写「4/3」
+    const more = review(lastWeek, data({ habits: [weekly], logs: { w: { ...logs.w, ...done('2026-11-19') } } }), today)
+    expect(more.habits[0].text).toBe('4 次')
     const now = review(periodOf('week', today), data({ habits: [weekly], logs }), today)
     expect(now.habits.map((x) => [x.text, x.done])).toEqual([['2/3 次', false]])
     const month = review(nov, data({ habits: [weekly, switched], logs }), today)

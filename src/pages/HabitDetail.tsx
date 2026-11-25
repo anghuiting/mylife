@@ -64,7 +64,10 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
   const [editing, setEditing] = useState(false)
   const [day, setDay] = useState<string | null>(null)
   const [more, setMore] = useState(false)
-  useEffect(() => scrollTo(0, 0), [])
+  // 用大括号：新的 Chrome 里 scrollTo 会回传 Promise，直接回传会被 React 当成清理函数而出错
+  useEffect(() => {
+    scrollTo(0, 0)
+  }, [])
 
   const s = summary(habit, logs, today)
   const paused = habit.pauses.some((p) => p.to === null)

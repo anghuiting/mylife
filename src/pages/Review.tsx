@@ -105,7 +105,7 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
               <div className="grid grid-cols-2 gap-3 pt-4">
                 {r.tasks.length > 0 && (
                   <button className="text-left active:opacity-60" aria-expanded={tasksOpen} onClick={() => setTasksOpen(!tasksOpen)}>
-                    <span className="block font-serif text-3xl tabular-nums">{r.tasks.length}</span>
+                    <span className="block font-serif text-3xl tabular-nums">{r.tasks.length} 件</span>
                     <span className="text-xs text-muted">完成任务 {tasksOpen ? '⌃' : '›'}</span>
                   </button>
                 )}

@@ -78,10 +78,13 @@ export type Review = {
   highlights: TLItem[]
 }
 
-// 一个习惯这一段：按天的「6/7 天」；每周几次的在周回顾「2/3 次」、月 / 年「3/4 周」；这段里换过按天 ↔ 每周的写百分比
+// 一个习惯这一段：按天的「6/7 天」；每周几次的在周回顾「2/3 次」（达标了只写「4 次」）、月 / 年「3/4 周」；这段里换过按天 ↔ 每周的写百分比
 function habitLine(h: Habit, logs: Logs, p: Period, today: string): HabitLine | null {
   const t = tally(h, logs, p.from, p.to, today)
-  if (p.kind === 'week' && t.last) return { habit: h, text: `${t.last.count}/${t.last.times} 次`, done: t.last.count >= t.last.times }
+  if (p.kind === 'week' && t.last) {
+    const { count, times } = t.last
+    return { habit: h, text: count >= times ? `${count} 次` : `${count}/${times} 次`, done: count >= times }
+  }
   const days = t.days.due > 0
   const weeks = t.weeks.counted > 0
   if (days && weeks) {

@@ -20,3 +20,11 @@ it('拆字：没有 Intl.Segmenter 的旧浏览器也能用', async () => {
     ;(Intl as unknown as Record<string, unknown>).Segmenter = saved
   }
 })
+
+it('effect 不直接回传算式：新的 Chrome 里 scrollTo 会回传 Promise，React 会把它当成清理函数而出错', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : /\.tsx?$/.test(d.name) && !/\.test\./.test(d.name) ? [join(dir, d.name)] : []))
+  const bad = files('src').flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /use(Layout)?Effect\(\(\) => [^{(\s]/.test(l))
+  expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
+})
