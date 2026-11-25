@@ -23,6 +23,7 @@ export type TrashRow = {
   photos: string[] // 永久删除时要一起删的照片 id
   folderId?: string // 收藏项：属于哪个收藏夹
   itemIds?: string[] // 收藏夹：跟它一起删的项
+  hidden?: true // 收藏夹已经不在的项：不列出来（还原不了），满 30 天照样清掉
 }
 type FolderInfo = { id: string; name: string; emoji: string }
 
@@ -57,7 +58,7 @@ const row = (kind: TrashKind, r: TrashRaw, [module, emoji, title, note]: [Module
 })
 
 // 回收站的每一行，新删的在上面。folders = 现在的收藏夹（不在回收站的）
-// 收藏夹和「跟它一起删的项」（deletedAt 一样）合成一行；收藏夹已经不在的项不列；收藏夹清单里也有的回收站收藏夹不列
+// 收藏夹和「跟它一起删的项」（deletedAt 一样）合成一行；收藏夹已经不在的项标 hidden；收藏夹清单里也有的回收站收藏夹不列
 export function trashRows(raw: Partial<Record<TrashKind, TrashRaw[]>>, folders: FolderInfo[]): TrashRow[] {
   const out: TrashRow[] = []
   for (const kind of Object.keys(DESCRIBE) as (keyof typeof DESCRIBE)[]) for (const r of raw[kind] ?? []) out.push(row(kind, r, DESCRIBE[kind](r)))
@@ -74,11 +75,15 @@ export function trashRows(raw: Partial<Record<TrashKind, TrashRaw[]>>, folders: 
   }
   for (const i of items) {
     const f = live.get(str(i.folderId)) ?? binned.get(str(i.folderId))
-    if (!f || (binned.has(f.id) && i.deletedAt === binned.get(f.id)!.deletedAt)) continue
-    out.push(row('item', i, ['collections', str(f.emoji), str(i.title), withPhotos(`收藏 · ${str(f.name)}`, photoIds(i).length)], { folderId: f.id }))
+    if (!f) out.push(row('item', i, ['collections', '🔖', str(i.title), '收藏'], { folderId: str(i.folderId), hidden: true }))
+    else if (!(binned.has(f.id) && i.deletedAt === binned.get(f.id)!.deletedAt))
+      out.push(row('item', i, ['collections', str(f.emoji), str(i.title), withPhotos(`收藏 · ${str(f.name)}`, photoIds(i).length)], { folderId: f.id }))
   }
   return out.sort((a, b) => b.deletedAt - a.deletedAt)
 }
+
+// 回收站里列出来的（不含 hidden）
+export const shown = (rows: TrashRow[]) => rows.filter((r) => !r.hidden)
 
 // 小字：今天删的 / N 天前删的；只剩 7 天以内写还剩几天（按本地日子算）
 export function ageText(deletedAt: number, now: number) {

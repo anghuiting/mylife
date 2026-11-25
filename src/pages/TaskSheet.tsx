@@ -43,7 +43,7 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
   function save() {
     if (!f.title.trim()) return
     // 只送改过的栏位：另一台设备同时改了别的栏位不会被盖掉
-    updateTask(task.id, changes(task, { ...f, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' }))
+    updateTask(task, changes(task, { ...f, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' }))
     onClose()
   }
 
@@ -113,9 +113,9 @@ export default function TaskSheet({ task, cats, today, onClose }: { task: Task; 
       <div className="mt-5 flex items-center justify-between">
         <div className="flex gap-4 text-sm text-muted">
           {task.status === 'open' && (
-            <button onClick={() => { updateTask(task.id, { status: 'cancelled', closedAt: Date.now() }); onClose() }}>取消任务</button>
+            <button onClick={() => { updateTask(task, { status: 'cancelled', closedAt: Date.now() }); onClose() }}>取消任务</button>
           )}
-          <button onClick={() => { if (confirm('删除这个任务？删除后找不回来。')) { deleteTask(task.id); onClose() } }}>删除</button>
+          <button onClick={() => { if (confirm('删除这个任务？删除后找不回来。')) { deleteTask(task); onClose() } }}>删除</button>
         </div>
         <button className={btn} onClick={save}>保存</button>
       </div>

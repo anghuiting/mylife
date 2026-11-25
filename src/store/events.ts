@@ -6,7 +6,7 @@ import { col, docsSource, saveDoc, softDelete, useShared, writeFields } from './
 // 每个日历事件一份：users/{uid}/events/{id}；deletedAt 的不显示（回收站）
 const eventsCol = () => col('events')
 
-const eventsSrc = docsSource<CalEvent>(eventsCol)
+const eventsSrc = docsSource<CalEvent>(eventsCol, 'event')
 export const useEvents = () => useShared(eventsSrc)
 
 // 新的写整份（createdAt 由呼叫的一方给）

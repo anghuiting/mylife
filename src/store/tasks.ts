@@ -1,19 +1,52 @@
-import { arrayUnion, deleteDoc, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore'
+import { arrayUnion, deleteDoc, doc, onSnapshot, runTransaction, setDoc, updateDoc, writeBatch, type Unsubscribe } from 'firebase/firestore'
+import { db } from '../firebase'
+import { archiveIndex, archivePlan, mergeTasks, toArchive, unarchivePlan, type ArchiveDoc, type StoredTask } from '../lib/archive'
 import { todayISO } from '../lib/dates'
-import { live } from '../lib/sync'
 import { nextAfter } from '../lib/tasks'
 import type { Category, Task } from '../types'
-import { clean, col, meta, shared, softDelete, track, useShared } from './core'
+import { binned, clean, col, meta, reportTrash, setDocWrites, shared, softDelete, track, useShared } from './core'
 
 const tasksCol = () => col('tasks')
+const archiveCol = () => col('taskArchive')
 const settingsDoc = () => meta('settings')
 
-const tasksSrc = shared<Task[]>((set, err) => onSnapshot(tasksCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Task), id: d.id })))), err))
+// 任务清单 + 归档（taskArchive，每月一份）合成一份清单；规则见 lib/archive。
+// stored / months 留着给归档和「改归档的任务」用
+let stored: StoredTask[] = []
+let months = new Map<string, string[]>()
+const tasksSrc = shared<Task[]>((set, err) => {
+  let docs: StoredTask[] | null = null
+  let archive: ArchiveDoc[] | null = null
+  const publish = () => {
+    if (!docs || !archive) return
+    stored = docs
+    months = archiveIndex(archive)
+    set(mergeTasks(docs, archive))
+  }
+  const stops: Unsubscribe[] = []
+  // 其中一个出错：两个都关掉，下次有使用者时一起重新开始
+  const broken = (e: Error) => {
+    stops.forEach((f) => f())
+    err(e)
+  }
+  stops.push(
+    onSnapshot(tasksCol(), (s) => {
+      docs = s.docs.map((d) => ({ ...(d.data() as Task), id: d.id }))
+      reportTrash('task', binned(docs))
+      publish()
+    }, broken),
+    onSnapshot(archiveCol(), (s) => {
+      archive = s.docs.map((d) => ({ month: d.id, data: d.data() }))
+      publish()
+    }, broken),
+  )
+  return () => stops.forEach((f) => f())
+})
 export const useTasks = () => useShared(tasksSrc)
 
 export function addTask(p: Partial<Task> & { title: string }) {
   const ref = doc(tasksCol())
-  const { id: _, ...data } = {
+  const { id: _, archived: _a, ...data } = {
     notes: '', date: null, someday: false, repeat: 'none', category: null, important: false,
     status: 'open', closedAt: null, nextId: null, createdAt: Date.now(), ...p,
   } as Task
@@ -21,20 +54,33 @@ export function addTask(p: Partial<Task> & { title: string }) {
   return ref.id
 }
 
-// 只传改过的栏位（见 lib/sync 的 changes）；没改什么就不写
-export function updateTask(id: string, p: Partial<Task>) {
-  if (Object.keys(p).length) track(() => updateDoc(doc(tasksCol(), id), clean(p)))
+// 归档的任务要改：先搬回任务清单（已经套上修改），归档里拿掉并留记号；一批写入，没网也能做
+function moveBack(t: Task, patch: Partial<Task> & { deletedAt?: number }) {
+  const { task, archive } = unarchivePlan(t, patch, months, Date.now())
+  const batch = writeBatch(db)
+  batch.set(doc(tasksCol(), t.id), task)
+  setDocWrites(batch, archiveCol, archive)
+  track(() => batch.commit())
 }
-export const deleteTask = (id: string) => softDelete(doc(tasksCol(), id))
+
+// 只传改过的栏位（见 lib/sync 的 changes）；没改什么就不写。归档的先搬回来
+export function updateTask(t: Task, p: Partial<Task>) {
+  const { archived: _, ...patch } = p
+  if (!Object.keys(patch).length) return
+  if (t.archived) moveBack(t, patch)
+  else track(() => updateDoc(doc(tasksCol(), t.id), clean(patch)))
+}
+// 删除：留记号（回收站）；归档的搬回来再写 deletedAt
+export const deleteTask = (t: Task) => (t.archived ? moveBack(t, { deletedAt: Date.now() }) : softDelete(doc(tasksCol(), t.id)))
 
 // 完成任务；重复任务同时生成下一次，并记下它，方便撤销
 export function completeTask(t: Task) {
   let nextId: string | null = null
   if (t.repeat !== 'none' && t.date) {
-    const { id: _, ...rest } = t
+    const { id: _, archived: _a, ...rest } = t
     nextId = addTask({ ...rest, date: nextAfter(t.date, t.repeat, todayISO()), status: 'open', closedAt: null, nextId: null, createdAt: Date.now() })
   }
-  updateTask(t.id, { status: 'done', closedAt: Date.now(), nextId })
+  updateTask(t, { status: 'done', closedAt: Date.now(), nextId })
 }
 
 // 撤销完成；如果当时生成了下一次、而且还没做，真的删掉（程序自己建的，不进回收站）。
@@ -42,7 +88,25 @@ export function completeTask(t: Task) {
 export function reopenTask(t: Task, next?: Task) {
   const drop = !!t.nextId && (!next || next.status === 'open')
   if (drop) track(() => deleteDoc(doc(tasksCol(), t.nextId!)))
-  updateTask(t.id, { status: 'open', closedAt: null, nextId: drop ? null : t.nextId })
+  updateTask(t, { status: 'open', closedAt: null, nextId: drop ? null : t.nextId })
+}
+
+// 把完成或取消满 30 天的任务搬进归档：交易里从服务器读最新的，确认还是该归档的才搬（要么一批全搬好，要么都不动）；
+// 没网时交易会失败，下次再试。返回搬了几个
+export async function archiveOld(now = Date.now()) {
+  const list = toArchive(stored, now)
+  let moved = 0
+  for (let i = 0; i < list.length; i += 100) {
+    const part = list.slice(i, i + 100)
+    moved += await runTransaction(db, async (tx) => {
+      const snaps = await Promise.all(part.map((t) => tx.get(doc(tasksCol(), t.id))))
+      const fresh = toArchive(snaps.filter((d) => d.exists()).map((d) => ({ ...(d.data() as Task), id: d.id })), now)
+      setDocWrites(tx, archiveCol, fresh.flatMap((t) => archivePlan(t, months, now)))
+      for (const t of fresh) tx.delete(doc(tasksCol(), t.id))
+      return fresh.length
+    })
+  }
+  return moved
 }
 
 // ---------- 分类（任务和习惯分开存：settings.categories / settings.habitCategories） ----------

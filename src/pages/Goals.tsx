@@ -167,7 +167,7 @@ function GoalView({ g, goals, today, links, onEdit, onClose }: { g: Goal; goals:
               {t.status === 'done' && '✓'}
             </button>
             <span className={`min-w-0 flex-1 break-words ${t.status === 'done' ? 'text-muted line-through' : ''}`}>{t.title}</span>
-            <button className="shrink-0 text-xs text-muted" onClick={() => updateTask(t.id, { goalId: null })}>解除</button>
+            <button className="shrink-0 text-xs text-muted" onClick={() => updateTask(t, { goalId: null })}>解除</button>
           </li>
         ))}
         {x.habits.map((h) => {
@@ -242,7 +242,7 @@ function LinkSheet({ g, by, goals, links, onClose }: { g: Goal; by: LinkBy; goal
   const c = linkCandidates(g, links)
   const rows: { id: string; icon: string; name: string; goalId: string | null | undefined; toggle: (to: string | null) => void }[] =
     by === 'tasks'
-      ? c.tasks.map((t) => ({ id: t.id, icon: t.status === 'done' ? '✓' : '○', name: t.title, goalId: t.goalId, toggle: (to) => updateTask(t.id, { goalId: to }) }))
+      ? c.tasks.map((t) => ({ id: t.id, icon: t.status === 'done' ? '✓' : '○', name: t.title, goalId: t.goalId, toggle: (to) => updateTask(t, { goalId: to }) }))
       : by === 'habits'
         ? c.habits.map((h) => ({ id: h.id, icon: h.emoji, name: h.name, goalId: h.goalId, toggle: (to) => updateHabit(h.id, { goalId: to }) }))
         : c.savings.map((s) => ({ id: s.id, icon: s.emoji, name: s.name, goalId: s.goalId, toggle: (to) => saveSavingGoal({ ...s, goalId: to }, s) }))

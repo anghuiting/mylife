@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 const updateDoc = vi.fn(() => Promise.reject(new Error('连不上')))
 const setDoc = vi.fn(() => Promise.resolve())
+const batch = { set: vi.fn(), update: vi.fn(), delete: vi.fn(), commit: vi.fn(() => Promise.resolve()) }
 vi.mock('./firebase', () => ({ auth: { currentUser: { uid: 'u' } }, db: {} }))
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
@@ -10,6 +11,14 @@ vi.mock('firebase/firestore', () => ({
   setDoc,
   deleteDoc: vi.fn(() => Promise.resolve()),
   arrayUnion: vi.fn((...items: unknown[]) => ({ union: items })),
+  writeBatch: vi.fn(() => batch),
+  deleteField: vi.fn(() => 'DELETE'),
+  FieldPath: class {
+    path: string
+    constructor(...p: string[]) {
+      this.path = p.join('.')
+    }
+  },
 }))
 
 const { deleteDoc } = (await import('firebase/firestore')) as unknown as { deleteDoc: ReturnType<typeof vi.fn> }
@@ -26,9 +35,20 @@ it('删除习惯只留删除记号（回收站），失败时会提示', async (
   await vi.waitFor(() => expect(alert).toHaveBeenCalledWith('保存失败：连不上'))
 })
 
+const task = { id: 't', title: '买牛奶', notes: '', date: null, someday: false, repeat: 'none' as const, category: null, important: false, status: 'done' as const, closedAt: new Date(2026, 8, 5).getTime(), createdAt: 1 }
+
 it('没改什么就不写', () => {
-  updateTask('t', {})
+  updateTask(task, {})
   expect(updateDoc).not.toHaveBeenCalled()
+})
+
+it('改归档的任务：一批写入搬回任务清单（整份、已经改好），归档里拿掉并留记号；不用 updateDoc', () => {
+  updateTask({ ...task, archived: true }, { status: 'open', closedAt: null })
+  expect(updateDoc).not.toHaveBeenCalled()
+  const { id: _, ...rest } = task
+  expect(batch.set).toHaveBeenCalledWith({}, { ...rest, status: 'open', closedAt: null })
+  expect(batch.set).toHaveBeenCalledWith({}, { tasks: { t: 'DELETE' }, deleted: { t: expect.any(Number) } }, { mergeFields: [{ path: 'tasks.t' }, { path: 'deleted.t' }] })
+  expect(batch.commit).toHaveBeenCalled()
 })
 
 it('写入当下就出错（资料不对）也会提示', () => {

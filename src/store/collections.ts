@@ -1,9 +1,11 @@
-import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { doc, onSnapshot, setDoc, writeBatch } from 'firebase/firestore'
+import { db } from '../firebase'
 import { collectionsLoaded, DEFAULT_COLLECTIONS } from '../lib/collections'
 import { live } from '../lib/sync'
 import { shouldWriteDefaults } from '../lib/wellness'
-import type { CollectionsSettings, Item } from '../types'
-import { col, meta, saveDoc, shared, softDelete, track, useShared } from './core'
+import type { TrashRaw } from '../lib/trash'
+import type { CollectionsSettings, Folder, Item } from '../types'
+import { binned, col, meta, reportTrash, saveDoc, shared, softDelete, track, useShared } from './core'
 
 const itemsCol = () => col('items')
 const collectionsDoc = () => meta('collections')
@@ -17,7 +19,10 @@ const settingsSrc = shared<CollectionsSettings>((set, err) =>
       const snap = { exists: d.exists(), fromCache: d.metadata.fromCache }
       if (shouldWriteDefaults(snap)) track(() => setDoc(collectionsDoc(), DEFAULT_COLLECTIONS))
       const loaded = collectionsLoaded({ ...snap, data: d.data() as Partial<CollectionsSettings> | undefined })
-      if (loaded) set(loaded)
+      if (loaded) {
+        reportTrash('folder', (loaded.deletedFolders ?? []) as unknown as TrashRaw[])
+        set(loaded)
+      }
     },
     err,
   ),
@@ -27,7 +32,13 @@ export const useCollections = () => useShared(settingsSrc)
 export const saveCollections = (p: Partial<CollectionsSettings>) => track(() => setDoc(collectionsDoc(), p, { mergeFields: Object.keys(p) }))
 
 // 每一项一份（感想可以很长）：users/{uid}/items/{id}；deletedAt 的不显示
-const itemsSrc = shared<Item[]>((set, err) => onSnapshot(itemsCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Item), id: d.id })))), err))
+const itemsSrc = shared<Item[]>((set, err) =>
+  onSnapshot(itemsCol(), (s) => {
+    const all = s.docs.map((d) => ({ ...(d.data() as Item), id: d.id }))
+    reportTrash('item', binned(all))
+    set(live(all))
+  }, err),
+)
 export const useItems = () => useShared(itemsSrc)
 
 // prev = 编辑前的版本：只写改过的栏位（见 core 的 saveDoc）
@@ -36,7 +47,11 @@ export const saveItem = (item: Item, prev?: Item) => saveDoc(itemsCol, item, pre
 // 删一项：留记号（回收站），照片先留着，清回收站时才删
 export const deleteItem = (item: Item) => softDelete(doc(itemsCol(), item.id))
 
-// 删收藏夹：里面的东西一起放进回收站
-export function deleteFolderItems(items: Item[], folderId: string) {
-  for (const i of items.filter((x) => x.folderId === folderId)) deleteItem(i)
+// 删收藏夹：同一批写入把它从 folders 搬到 deletedFolders，里面的项写同一个 deletedAt（回收站靠这个认出一起删的）
+export function deleteFolder(s: CollectionsSettings, folder: Folder, items: Item[]) {
+  const at = Date.now()
+  const batch = writeBatch(db)
+  batch.set(collectionsDoc(), { folders: s.folders.filter((f) => f.id !== folder.id), deletedFolders: [...(s.deletedFolders ?? []), { ...folder, deletedAt: at }] }, { mergeFields: ['folders', 'deletedFolders'] })
+  for (const i of items.filter((x) => x.folderId === folder.id)) batch.update(doc(itemsCol(), i.id), { deletedAt: at })
+  track(() => batch.commit())
 }

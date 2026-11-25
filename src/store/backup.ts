@@ -1,4 +1,4 @@
-import { deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, runTransaction, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
+import { deleteField, doc, FieldPath, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, runTransaction, setDoc, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { db } from '../firebase'
 import { chunk, needsUpgrade, SCHEMA_VERSION, type Backup, type Data, type Write } from '../lib/backup'
@@ -7,9 +7,9 @@ import { todayISO } from '../lib/dates'
 import { DEFAULT_FINANCE } from '../lib/finance'
 import { thumbOf } from '../lib/photo'
 import { DEFAULT_WELLNESS } from '../lib/wellness'
-import { col, download, fail, meta, uid } from './core'
+import { col, download, fail, meta, noteError, shared, track, uid, useShared } from './core'
 import { photosCol, rememberThumb, thumbsCol } from './journal'
-import { DEFAULT_CATEGORIES, DEFAULT_HABIT_CATEGORIES } from './tasks'
+import { archiveOld, DEFAULT_CATEGORIES, DEFAULT_HABIT_CATEGORIES } from './tasks'
 
 const systemDoc = () => meta('system')
 
@@ -111,7 +111,7 @@ export function useNewerData() {
           // 用交易写：另一台设备上的新版 App 刚好先写了更高的版本时，不会被盖掉；失败了下次打开再写
           if (needsUpgrade(v, d.metadata.fromCache))
             runTransaction(db, async (t) => {
-              if (needsUpgrade((await t.get(systemDoc())).data()?.schemaVersion, false)) t.set(systemDoc(), { schemaVersion: SCHEMA_VERSION })
+              if (needsUpgrade((await t.get(systemDoc())).data()?.schemaVersion, false)) t.set(systemDoc(), { schemaVersion: SCHEMA_VERSION }, { merge: true })
             }).catch(() => {})
           setNewer((v ?? 0) > SCHEMA_VERSION)
         },
@@ -120,4 +120,21 @@ export function useNewerData() {
     [],
   )
   return newer
+}
+
+// 归档开始了没有（meta/system.archiveStarted）：第一次归档前先在首页问要不要下载备份，按了才开始，别的设备不再问。
+// 本机缓存说「还没」不算数（可能是旧的），等服务器确认；还不知道时是 null，不问也不归档
+const startedSrc = shared<boolean | null>((set, err) =>
+  onSnapshot(systemDoc(), { includeMetadataChanges: true }, (d) => {
+    const started = d.data()?.archiveStarted === true
+    set(started ? true : d.metadata.fromCache ? null : false)
+  }, err),
+)
+export const useArchiveStarted = () => useShared(startedSrc) ?? null
+
+// 按了就马上归档一次（不用等明天的检查）；没网或出错只记在同步状态面板
+export async function startArchive(withBackup: boolean) {
+  if (withBackup) await exportData()
+  track(() => setDoc(systemDoc(), { archiveStarted: true }, { merge: true }))
+  archiveOld().catch((e: Error) => noteError('整理资料', e))
 }

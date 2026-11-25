@@ -4,7 +4,7 @@ import { parseMoney } from '../lib/finance'
 import { tagSuggestions, withPendingTag } from '../lib/journal'
 import { compressImage } from '../lib/photo'
 import { sameValue } from '../lib/wellness'
-import { deleteFolderItems, deletePhotos, newId, saveCollections, saveItem, savePhoto } from '../store'
+import { deleteFolder, deletePhotos, newId, saveCollections, saveItem, savePhoto } from '../store'
 
 export type ItemPatch = Pick<Item, 'title' | 'status' | 'values' | 'photos' | 'link' | 'tags' | 'note'>
 import type { CField, CollectionsSettings, FieldType, Folder, Item } from '../types'
@@ -215,9 +215,8 @@ export function FolderSheet({ folder, settings, items, today, onDeleted, onClose
   function remove() {
     if (!folder) return
     const n = items.filter((i) => i.folderId === folder.id).length
-    if (!confirm(`删除「${folder.name}」${n ? `和里面的 ${n} 项（包括照片）` : ''}？删除后找不回来。`)) return
-    deleteFolderItems(items, folder.id)
-    saveCollections({ folders: settings.folders.filter((x) => x.id !== folder.id) })
+    if (!confirm(`删除「${folder.name}」${n ? `和里面的 ${n} 项` : ''}？30 天内可以在首页「回收站」还原。`)) return
+    deleteFolder(settings, folder, items)
     onDeleted()
   }
 

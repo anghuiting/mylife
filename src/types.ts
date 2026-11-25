@@ -310,7 +310,9 @@ export type Item = {
   updatedAt: number
 }
 
-export type CollectionsSettings = { folders: Folder[] }
+// deletedFolders：回收站里的收藏夹（删除时从 folders 搬过来），folders 只有现在用的
+export type CollectionsSettings = { folders: Folder[]; deletedFolders?: BinnedFolder[] }
+export type BinnedFolder = Folder & { deletedAt: number }
 
 // ---------- 目标 ----------
 

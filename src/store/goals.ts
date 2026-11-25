@@ -6,7 +6,7 @@ import { col, docsSource, saveDoc, softDelete, useShared, writeFields } from './
 // 每个目标一份：users/{uid}/goals/{id}；deletedAt 的不显示（回收站）
 const goalsCol = () => col('goals')
 
-const goalsSrc = docsSource<Goal>(goalsCol)
+const goalsSrc = docsSource<Goal>(goalsCol, 'goal')
 export const useGoals = () => useShared(goalsSrc)
 
 // 新目标写整份

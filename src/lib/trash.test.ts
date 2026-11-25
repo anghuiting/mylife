@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deletedEntries } from './sync'
-import { ageText, expired, photosToDelete, stillPurgeable, trashRows, type TrashRaw } from './trash'
+import { ageText, expired, photosToDelete, shown, stillPurgeable, trashRows, type TrashRaw } from './trash'
 
 const DAY = 86_400_000
 const NOW = new Date(2026, 10, 25, 12).getTime()
@@ -78,12 +78,13 @@ describe('trashRows', () => {
     expect(rows[1].folderId).toBe('books')
   })
 
-  it('收藏夹已经不在的项不列；收藏夹清单里也有的那个回收站收藏夹不列', () => {
+  it('收藏夹已经不在的项不列（但满 30 天照样清掉）；收藏夹清单里也有的那个回收站收藏夹不列', () => {
     const rows = trashRows({
       folder: [{ id: 'books', name: '想看的书', emoji: '📚', deletedAt: 5 }],
-      item: [{ id: 'orphan', folderId: 'gone', title: '没有家', photos: [], deletedAt: 5 }],
+      item: [{ id: 'orphan', folderId: 'gone', title: '没有家', photos: [photo('p9')], deletedAt: 5 }],
     }, folders)
-    expect(rows).toEqual([])
+    expect(shown(rows)).toEqual([])
+    expect(expired(rows, NOW).map((r) => [r.id, r.hidden, r.photos])).toEqual([['orphan', true, ['p9']]])
   })
 
   it('新删的在上面', () => {

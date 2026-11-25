@@ -98,7 +98,7 @@ export default function Tasks({ target }: { target?: Target | null }) {
   }
 
   function move(p: Partial<Task>) {
-    updateTask(moving!.id, p)
+    updateTask(moving!, p)
     setMoving(null)
   }
 

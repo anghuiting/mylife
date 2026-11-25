@@ -5,7 +5,7 @@ import { col, docsSource, saveDoc, softDelete, useShared, writeFields } from './
 // 每道食谱一份：users/{uid}/recipes/{id}；deletedAt 的不显示（回收站）
 const recipesCol = () => col('recipes')
 
-const recipesSrc = docsSource<Recipe>(recipesCol)
+const recipesSrc = docsSource<Recipe>(recipesCol, 'recipe')
 export const useRecipes = () => useShared(recipesSrc)
 
 // 新的写整份；改的有 prev 就只写改过的栏位（食材、步骤改了就整个写）

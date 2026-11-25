@@ -2,12 +2,18 @@ import { deleteField, doc, FieldPath, increment, onSnapshot, setDoc, updateDoc }
 import { groupLogs, newStart } from '../lib/habits'
 import { live } from '../lib/sync'
 import type { DayLog, Habit, Logs } from '../types'
-import { clean, col, shared, softDelete, track, useShared } from './core'
+import { binned, clean, col, reportTrash, shared, softDelete, track, useShared } from './core'
 
 const habitsCol = () => col('habits')
 const habitLogsCol = () => col('habitLogs')
 
-const habitsSrc = shared<Habit[]>((set, err) => onSnapshot(habitsCol(), (s) => set(live(s.docs.map((d) => ({ ...(d.data() as Habit), id: d.id })))), err))
+const habitsSrc = shared<Habit[]>((set, err) =>
+  onSnapshot(habitsCol(), (s) => {
+    const all = s.docs.map((d) => ({ ...(d.data() as Habit), id: d.id }))
+    reportTrash('habit', binned(all))
+    set(live(all))
+  }, err),
+)
 export const useHabits = () => useShared(habitsSrc)
 
 // 每个习惯每年一份记录，读进来合并成「习惯 id → 每天的记录」

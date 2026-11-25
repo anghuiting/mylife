@@ -1,8 +1,9 @@
-import { collection, deleteField, disableNetwork, doc, enableNetwork, FieldPath, onSnapshot, setDoc, updateDoc, waitForPendingWrites, writeBatch, type CollectionReference, type DocumentReference } from 'firebase/firestore'
+import { collection, deleteField, disableNetwork, doc, enableNetwork, FieldPath, onSnapshot, setDoc, updateDoc, waitForPendingWrites, writeBatch, type CollectionReference, type DocumentReference, type Transaction, type WriteBatch } from 'firebase/firestore'
 import { useSyncExternalStore } from 'react'
 import { auth, db } from '../firebase'
 import { createShared, type Shared } from '../lib/shared'
-import { editFields, live, monthSave, nest, type FieldWrite } from '../lib/sync'
+import { deletedEntries, editFields, live, monthSave, nest, type DocWrite, type FieldWrite } from '../lib/sync'
+import type { TrashKind, TrashRaw } from '../lib/trash'
 
 // 资料结构见 README；规则见 docs/2026-11-24-write-rules-design.md
 export const uid = () => auth.currentUser!.uid
@@ -31,6 +32,8 @@ function report(what: string, e: Error) {
 }
 export const fail = (e: Error) => report('保存失败', e)
 const failRead = (e: Error) => report('读取失败', e)
+// 背景里做的事（每天的归档、清回收站）出错：只记在同步状态面板，不跳提示
+export const noteError = (what: string, e: Error) => setSync({ errors: [{ at: Date.now(), message: `${what}：${e.message}` }, ...sync.errors].slice(0, 10) })
 
 // 每次写入都经过这里。写入不等服务器确认：没网时先存在本机、界面立刻更新，联网后自动同步；这里算还没确认的有几处。
 // 传进来的是函数：资料不对时 Firestore 当下就会出错，也接得到
@@ -84,11 +87,28 @@ export function shared<T>(start: (set: (value: T) => void, err: (e: Error) => vo
 }
 export const useShared = <T>(s: Shared<T>) => useSyncExternalStore(s.subscribe, s.get)
 
+// ---------- 回收站 ----------
+// 监听本来就读到删掉的东西，留一份在这里给回收站用（不另外开监听）；每一类由它的监听报上来
+let trash: Partial<Record<TrashKind, TrashRaw[]>> = {}
+const trashListeners = new Set<() => void>()
+export function reportTrash(kind: TrashKind, raw: TrashRaw[]) {
+  trash = { ...trash, [kind]: raw }
+  trashListeners.forEach((l) => l())
+}
+const subscribeTrash = (l: () => void) => {
+  trashListeners.add(l)
+  return () => {
+    trashListeners.delete(l)
+  }
+}
+export const useTrashRaw = () => useSyncExternalStore(subscribeTrash, () => trash)
+
 // App 的登录状态变了时调用：登入后检查上次没上传的修改；登出时关掉全部监听、清空资料
 export function authChanged(loggedIn: boolean) {
   if (loggedIn) checkBacklog()
   else {
     for (const s of sources) s.reset()
+    trash = {}
     setSync({ backlog: false, errors: [] })
   }
 }
@@ -102,6 +122,20 @@ export const clean = (p: object) => Object.fromEntries(Object.entries(p).map(([k
 function toSet(writes: FieldWrite[]) {
   const { data, paths } = nest(writes, deleteField())
   return { data, mergeFields: paths.map((p) => new FieldPath(...p)) }
+}
+
+// 一批（或交易里）写好几份每月一份的文档；同一份的合在一起写，同一个栏位路径只写一次（后面的为准）
+export function setDocWrites(w: WriteBatch | Transaction, c: () => CollectionReference, docs: DocWrite[]) {
+  const byMonth = new Map<string, Map<string, FieldWrite>>()
+  for (const d of docs) {
+    const m = byMonth.get(d.month) ?? new Map<string, FieldWrite>()
+    for (const x of d.writes) m.set(JSON.stringify(x.path), x)
+    byMonth.set(d.month, m)
+  }
+  for (const [month, writes] of byMonth) {
+    const { data, mergeFields } = toSet([...writes.values()])
+    ;(w as WriteBatch).set(doc(c(), month), data, { mergeFields })
+  }
 }
 
 // 每月一份的文档（记账、日记）里存一条，规则见 lib/sync 的 monthSave；换月份时两份一起写，不会只成功一半
@@ -132,12 +166,27 @@ export function deleteInMonth(c: () => CollectionReference, item: { id: string; 
   track(() => setDoc(doc(c(), item.date.slice(0, 7)), data, { mergeFields }))
 }
 
-// 每条一份的删除：写 deletedAt（回收站）；以后的修改只写给到的栏位，不会把它盖掉
-export const softDelete = (ref: DocumentReference) => track(() => updateDoc(ref, { deletedAt: Date.now() }))
+// 每条一份的删除：写 deletedAt（回收站）；以后的修改只写给到的栏位，不会把它盖掉。
+// at：一起删的用同一个时间（收藏夹和里面的项），回收站靠它认出「一起删的」
+export const softDelete = (ref: DocumentReference, at = Date.now()) => track(() => updateDoc(ref, { deletedAt: at }))
 
-// 每条一份的清单，按建立时间排；deletedAt 的不显示
-export function docsSource<T extends { createdAt: number }>(c: () => CollectionReference): Shared<T[]> {
-  return shared<T[]>((set, err) => onSnapshot(c(), (s) => set(live(s.docs.map((d) => ({ ...d.data(), id: d.id }) as unknown as T)).sort((a, b) => a.createdAt - b.createdAt)), err))
+// 每条一份里删掉的（在回收站）：有 deletedAt、资料完整
+export const binned = <T extends { id: string }>(list: T[]) =>
+  list.filter((x) => typeof (x as { deletedAt?: unknown }).deletedAt === 'number' && typeof (x as { createdAt?: unknown }).createdAt === 'number') as unknown as TrashRaw[]
+
+// 每月一份的：有删除记号、内容还在的报给回收站（month = 文档 id）
+export const reportMonthTrash = (kind: TrashKind, docs: { id: string; data: () => Record<string, unknown> }[], field: string) =>
+  reportTrash(kind, docs.flatMap((d) => deletedEntries<Record<string, unknown>>(d.data(), field).map((e) => ({ ...e, month: d.id }))))
+
+// 每条一份的清单，按建立时间排；deletedAt 的不显示。kind：删掉的报给回收站
+export function docsSource<T extends { id: string; createdAt: number }>(c: () => CollectionReference, kind?: TrashKind): Shared<T[]> {
+  return shared<T[]>((set, err) =>
+    onSnapshot(c(), (s) => {
+      const all = s.docs.map((d) => ({ ...d.data(), id: d.id }) as unknown as T)
+      if (kind) reportTrash(kind, binned(all))
+      set(live(all).sort((a, b) => a.createdAt - b.createdAt))
+    }, err),
+  )
 }
 
 // 新的写整份；改的有 prev 就只写改过的栏位，没有就写全部栏位（都不碰 deletedAt）；没改什么就不写
