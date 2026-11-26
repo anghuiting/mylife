@@ -102,7 +102,7 @@ function SavingSheet({ goal, today, onClose }: { goal: SavingGoal | null; today:
               {goal.moves.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => (
                 <li key={i} className="flex items-center gap-3 py-2.5 text-sm">
                   <span className="w-16 shrink-0 text-muted">{dateLabel(m.date, today)}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted">{m.note}</span>
+                  <span className="min-w-0 flex-1 line-clamp-2 break-words text-muted">{m.note}</span>
                   <span className={`shrink-0 tabular-nums ${m.amount > 0 ? 'text-good' : ''}`}>{m.amount > 0 ? '+' : ''}{formatMoney(m.amount)}</span>
                   <button aria-label="删除这条记录" className="shrink-0 px-1 text-muted" onClick={() => removeMove(i)}>×</button>
                 </li>
@@ -138,8 +138,8 @@ export default function Savings({ today, start }: { today: string; start?: strin
                 <span className="flex items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lav-soft text-lg">{g.emoji}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{g.name}</span>
-                    <span className="mt-0.5 block truncate text-xs text-muted">目标 {formatMoney(g.target)}{g.deadline && ` · ${fullDate(g.deadline)}前`}</span>
+                    <span className="block break-words">{g.name}</span>
+                    <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted">目标 {formatMoney(g.target)}{g.deadline && ` · ${fullDate(g.deadline)}前`}</span>
                   </span>
                   <span className="shrink-0 text-right tabular-nums">
                     {formatMoney(saved(g))}

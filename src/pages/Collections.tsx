@@ -42,13 +42,13 @@ function ItemRow({ it, f, onOpen, showFolder }: { it: Item; f: Folder; onOpen: (
     <button className={card + ' mt-3 flex w-full gap-3 p-2.5 text-left'} onClick={onOpen}>
       {it.photos[0] ? <Thumb id={it.photos[0].id} size={56} /> : <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-lav-soft text-2xl">{f.emoji}</span>}
       <span className="min-w-0 flex-1 py-0.5">
-        <span className="block truncate font-semibold">{showFolder && `${f.emoji} `}{it.title}</span>
+        <span className="block break-words font-semibold">{showFolder && `${f.emoji} `}{it.title}</span>
         <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-          {sub && <span className="truncate">{sub}</span>}
+          {sub && <span className="line-clamp-2 break-words">{sub}</span>}
           {it.status && <span className={`shrink-0 rounded-full px-2 py-px text-[11px] ${isDone(f, it.status) ? 'text-muted' : 'bg-lav-soft text-lav-deep'}`}>{isDone(f, it.status) && it.doneAt ? `${it.status} ${fromISO(it.doneAt).getMonth() + 1}月${fromISO(it.doneAt).getDate()}日` : it.status}</span>}
         </span>
         {it.rating && <Stars value={it.rating} size="text-xs" />}
-        {it.review ? <span className="mt-0.5 line-clamp-2 block text-xs">{it.review}</span> : it.notes.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted">📝 {it.notes.length} 条笔记 · {it.notes[0].text}</span>}
+        {it.review ? <span className="mt-0.5 line-clamp-2 text-xs">{it.review}</span> : it.notes.length > 0 && <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted">📝 {it.notes.length} 条笔记 · {it.notes[0].text}</span>}
       </span>
     </button>
   )
@@ -59,8 +59,8 @@ function ItemCard({ it, f, onOpen }: { it: Item; f: Folder; onOpen: () => void }
     <button className={card + ' overflow-hidden text-left'} onClick={onOpen}>
       {it.photos[0] ? <Thumb id={it.photos[0].id} size="100%" /> : <span className="grid aspect-square w-full place-items-center bg-lav-soft text-4xl">{f.emoji}</span>}
       <span className="block px-3 py-2">
-        <span className="block truncate text-sm font-semibold">{it.title}</span>
-        <span className="block truncate text-[11px] text-muted">{[subtitle(f, it), it.status].filter(Boolean).join(' · ')}</span>
+        <span className="line-clamp-2 break-words text-sm font-semibold">{it.title}</span>
+        <span className="line-clamp-2 break-words text-[11px] text-muted">{[subtitle(f, it), it.status].filter(Boolean).join(' · ')}</span>
       </span>
     </button>
   )
@@ -153,7 +153,7 @@ function Detail({ it, f, today, onBack, onEdit, write, onPhoto }: {
       {(values.length > 0 || it.link || it.tags.length > 0 || it.note) && (
         <section className={card + ' mt-3 space-y-1.5 px-4 py-3 text-sm'}>
           {values.map((x) => <p key={x.id}><span className="text-muted">{x.name}：</span>{x.price ? formatMoney(Number(it.values[x.id])) : x.type === 'date' ? fullDate(String(it.values[x.id])) : String(it.values[x.id])}</p>)}
-          {it.link && <p className="truncate">🔗 <a className="text-lav-deep underline" href={/^https?:\/\//.test(it.link) ? it.link : `https://${it.link}`} target="_blank" rel="noreferrer">{it.link}</a></p>}
+          {it.link && <p className="break-all">🔗 <a className="text-lav-deep underline" href={/^https?:\/\//.test(it.link) ? it.link : `https://${it.link}`} target="_blank" rel="noreferrer">{it.link}</a></p>}
           {it.tags.length > 0 && <p className="text-lav-deep">{it.tags.map((t) => `#${t}`).join(' ')}</p>}
           {it.note && <p className="whitespace-pre-wrap text-muted">{it.note}</p>}
         </section>

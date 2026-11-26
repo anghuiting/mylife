@@ -46,8 +46,8 @@ export default function TrashSheet({ onClose }: { onClose: () => void }) {
                   <button className="flex min-w-0 flex-1 items-center gap-3 text-left active:opacity-60" onClick={() => setPicked(r)}>
                     <span className="w-6 shrink-0 text-center text-lg">{r.emoji}</span>
                     <span className="min-w-0">
-                      <span className="block truncate">{r.title || '（没有名称）'}</span>
-                      <span className={`block truncate text-xs ${age.startsWith('还剩') || age.startsWith('马上') ? 'text-note' : 'text-muted'}`}>{r.note} · {age}</span>
+                      <span className="block break-words">{r.title || '（没有名称）'}</span>
+                      <span className={`line-clamp-2 break-words text-xs ${age.startsWith('还剩') || age.startsWith('马上') ? 'text-note' : 'text-muted'}`}>{r.note} · {age}</span>
                     </span>
                   </button>
                   <button className="shrink-0 rounded-full bg-lav-soft px-3 py-1.5 text-sm text-lav-deep active:opacity-70" onClick={() => restore(r)}>还原</button>

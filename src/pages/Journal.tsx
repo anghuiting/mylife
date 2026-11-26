@@ -27,12 +27,12 @@ function Body({ e, clamp }: { e: Entry; clamp?: boolean }) {
 export function EntryCard({ e, mood, today, years, onOpen, onPhoto }: { e: Entry; mood: Mood | null; today: string; years?: number; onOpen: () => void; onPhoto: (i: number) => void }) {
   return (
     <div role="button" tabIndex={0} className={card + ' mt-3 block w-full cursor-pointer px-4 py-3.5 text-left'} onClick={onOpen} onKeyDown={(k) => k.key === 'Enter' && onOpen()}>
-      <div className="flex items-center gap-2 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {years ? <span className="font-title text-2xl text-ink">{years} 年前</span> : null}
         {mood && <span className="text-lg" title={MOODS[mood - 1].name}>{MOODS[mood - 1].emoji}</span>}
         <span>{years ? `${fullDate(e.date)} ${weekday(e.date)}` : `${dateLabel(e.date, today) === '今天' ? '今天 · ' : ''}${Number(e.date.slice(5, 7))}月${Number(e.date.slice(8))}日 ${weekday(e.date)}`}</span>
         {e.type !== 'diary' && <span className="rounded-full bg-lav-soft px-2 py-0.5 text-[11px] text-lav-deep">{typeName(e)}</span>}
-        {e.place && <span className="ml-auto truncate">📍 {e.place}</span>}
+        {e.place && <span className="ml-auto min-w-0 break-words">📍 {e.place}</span>}
       </div>
       {e.title && <h3 className="mt-1.5 font-title text-xl">{e.title}</h3>}
       <Body e={e} clamp />

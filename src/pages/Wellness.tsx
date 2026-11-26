@@ -262,7 +262,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
                   <li key={e.id}>
                     <button className="flex w-full items-center gap-2 py-2 text-left text-sm" onClick={() => openExercise(e)}>
                       <span>{kindEmoji(e.kind)}</span>{e.kind}
-                      {e.note && <span className="truncate text-xs text-muted">· {e.note}</span>}
+                      {e.note && <span className="line-clamp-2 min-w-0 flex-1 break-words text-xs text-muted">· {e.note}</span>}
                       <span className="ml-auto shrink-0">{e.minutes} 分钟</span>
                     </button>
                   </li>
@@ -328,7 +328,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
               <section key={s.id} className={card + ' mt-3 flex items-center gap-2 px-4 py-3'}>
                 <span className="text-lg">{s.emoji}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{s.name}</span>
+                  <span className="block break-words font-semibold">{s.name}</span>
                   {last && <span className="block text-xs text-muted">上次：{md(last[0].slice(0, 10))}{last[1].complete ? ' 完成' : ''}</span>}
                 </span>
                 <button className="rounded-full bg-lav-soft px-3 py-1 text-sm text-lav-deep" onClick={() => startRun(s)}>开始</button>

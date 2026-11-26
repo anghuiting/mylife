@@ -122,7 +122,7 @@ function GenerateSheet({ lists, current, recipes, week, onDone, onClose }: {
                 <li key={recipe.id}>
                   <label className="flex items-center gap-3 py-2.5 text-sm">
                     <input type="checkbox" className="size-4 accent-lav-deep" checked={!off.has(recipe.id)} onChange={() => setOff(toggle(off, recipe.id))} />
-                    <span className="min-w-0 flex-1 truncate">{recipe.emoji} {recipe.name}</span>
+                    <span className="min-w-0 flex-1 break-words">{recipe.emoji} {recipe.name}</span>
                     <span className="shrink-0 text-xs text-muted">共 {servings} 人份</span>
                   </label>
                 </li>
@@ -138,7 +138,7 @@ function GenerateSheet({ lists, current, recipes, week, onDone, onClose }: {
             <li key={r.id} className="flex items-center gap-3 py-2 text-sm">
               <label className="flex min-w-0 flex-1 items-center gap-3">
                 <input type="checkbox" className="size-4 accent-lav-deep" checked={!!picked[r.id]} onChange={(e) => setPicked({ ...picked, [r.id]: e.target.checked ? r.servings || 1 : 0 })} />
-                <span className="min-w-0 flex-1 truncate">{r.emoji} {r.name}</span>
+                <span className="min-w-0 flex-1 break-words">{r.emoji} {r.name}</span>
               </label>
               {!!picked[r.id] && (
                 <span className="flex shrink-0 items-center">
@@ -258,8 +258,8 @@ export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }:
                 </button>
                 <button className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left" onClick={() => setEditing(x)}>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate ${x.checked ? 'line-through' : ''}`}>{x.name}</span>
-                    {(x.from.length > 0 || x.note) && <span className="block truncate text-xs text-muted">{[x.note, x.from.join('、')].filter(Boolean).join(' · ')}</span>}
+                    <span className={`block break-words ${x.checked ? 'line-through' : ''}`}>{x.name}</span>
+                    {(x.from.length > 0 || x.note) && <span className="line-clamp-2 break-words text-xs text-muted">{[x.note, x.from.join('、')].filter(Boolean).join(' · ')}</span>}
                   </span>
                   <span className="max-w-[45%] shrink-0 text-right text-sm break-words text-lav-deep tabular-nums">
                     {amountsText(x.amounts)}

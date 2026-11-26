@@ -47,8 +47,8 @@ function TodayRow({ item, logs, today, onOpen }: { item: TodayItem; logs: Logs; 
       <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={onOpen}>
         <EmojiCircle emoji={h.emoji} progress={week ? week.count / week.times : v / h.target} done={done} dim={skipped} />
         <span className="min-w-0 flex-1">
-          <span className={`block truncate ${skipped ? 'text-muted' : ''}`}>{h.name}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>
+          <span className={`block break-words ${skipped ? 'text-muted' : ''}`}>{h.name}</span>
+          <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted">{sub}</span>
         </span>
       </button>
       {skipped ? (
@@ -100,7 +100,7 @@ export default function Habits({ target }: { target?: Target | null }) {
       <button className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setOpen(h.id)}>
         <EmojiCircle emoji={h.emoji} size={40} dim={isPaused(h)} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate">{h.name}</span>
+          <span className="block break-words">{h.name}</span>
           <span className="mt-0.5 block text-xs text-muted">{describe(h)}</span>
         </span>
         <Week h={h} logs={logs[h.id] ?? {}} today={today} />
@@ -149,7 +149,7 @@ export default function Habits({ target }: { target?: Target | null }) {
                   <button className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setDay({ habit: h, date: today })}>
                     <EmojiCircle emoji={h.emoji} dim />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-muted">{h.name}</span>
+                      <span className="block break-words text-muted">{h.name}</span>
                       <span className="mt-0.5 block text-xs text-muted">{describe(h)}</span>
                     </span>
                   </button>

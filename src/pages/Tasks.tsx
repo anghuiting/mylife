@@ -49,7 +49,7 @@ function Row({ t, today, cats, goalIds, nextOf, showDate, onOpen, onMove }: RowP
         {closed && '✓'}
       </button>
       <button className="min-w-0 flex-1 text-left" onClick={() => onOpen(t)}>
-        <span className={`block truncate ${closed ? 'text-muted line-through' : ''}`}>{t.title}</span>
+        <span className={`block break-words ${closed ? 'text-muted line-through' : ''}`}>{t.title}</span>
         {(cat || t.repeat !== 'none' || t.notes || t.status === 'cancelled' || inGoal) && (
           <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">
             {t.status === 'cancelled' && <span>已取消</span>}

@@ -70,8 +70,8 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
               <li key={bill.id} className="flex items-center gap-3 py-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper text-lg">{bill.emoji}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{bill.name}</span>
-                  <span className={`block truncate text-xs ${n < 0 ? 'text-bad' : 'text-muted'}`}>{md(d)} · {n > 0 ? `${n} 天后` : n === 0 ? '今天' : `已过 ${-n} 天`}</span>
+                  <span className="block break-words">{bill.name}</span>
+                  <span className={`line-clamp-2 break-words text-xs ${n < 0 ? 'text-bad' : 'text-muted'}`}>{md(d)} · {n > 0 ? `${n} 天后` : n === 0 ? '今天' : `已过 ${-n} 天`}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{formatMoney(bill.amount)}</span>
                 <button
