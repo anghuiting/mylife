@@ -41,3 +41,11 @@ it('颜色都用主题的名字：不写死白色和 #颜色（换主题、深�
   const bad = files('src').filter((f) => !ALLOW.has(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => FIXED.test(l))
   expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
 })
+
+it('存资料不放在 onSaved?.(…) 的括号里：没有 onSaved 时括号里的不会执行，等于没存（模块里新增的任务、事件、目标、饮食曾经因此存不了）', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : /\.tsx?$/.test(d.name) && !/\.test\./.test(d.name) ? [join(dir, d.name)] : []))
+  const bad = files('src').flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /\?\.\([^)]*\b(?:save|add|update|write|delete|set|record|log)[A-Z]\w*\(/.test(l))
+  expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
+})

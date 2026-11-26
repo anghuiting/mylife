@@ -54,7 +54,8 @@ export default function GoalSheet({ goal, today, links, onClose, onSaved }: { go
     } else {
       const now = Date.now()
       const progress = progressWrites()[0].value as GoalProgress
-      onSaved?.(saveGoal({ ...edited, progress, createdAt: now, updatedAt: now, log: [goalLog('status', today, newId(), { status: edited.status, note: '开始' })] }), edited.title)
+      const id = saveGoal({ ...edited, progress, createdAt: now, updatedAt: now, log: [goalLog('status', today, newId(), { status: edited.status, note: '开始' })] })
+      onSaved?.(id, edited.title)
     }
     onClose()
   }

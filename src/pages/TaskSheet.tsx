@@ -44,7 +44,10 @@ export default function TaskSheet({ task, cats, today, onClose, onSaved }: { tas
   function save() {
     if (!f.title.trim()) return
     const next = { ...f, title: f.title.trim(), repeat: f.date ? f.repeat : 'none' }
-    if (!task.id) onSaved?.(addTask({ ...next, createdAt: Date.now() }), next.title)
+    if (!task.id) {
+      const id = addTask({ ...next, createdAt: Date.now() })
+      onSaved?.(id, next.title)
+    }
     // 只送改过的栏位：另一台设备同时改了别的栏位不会被盖掉
     else updateTask(task, changes(task, next))
     onClose()

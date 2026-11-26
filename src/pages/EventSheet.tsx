@@ -27,7 +27,10 @@ export default function EventSheet({ event, occurrence, onClose, onSaved }: { ev
   function save() {
     if (!ok) return
     if (event.id) updateEvent(event, edited)
-    else onSaved?.(saveEvent({ ...edited, createdAt: Date.now() }), edited.title, edited.start)
+    else {
+      const id = saveEvent({ ...edited, createdAt: Date.now() })
+      onSaved?.(id, edited.title, edited.start)
+    }
     onClose()
   }
 

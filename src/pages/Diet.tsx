@@ -98,7 +98,8 @@ export function AddFoodSheet({ date, slot: start, foods, onClose, onSaved }: { d
   const mineOf = (p: FoodPick) => (p.ref?.startsWith('mine:') ? mine?.find((f) => f.id === p.ref!.slice(5)) : undefined)
   function add() {
     if (!picked) return
-    onSaved?.(saveFood({ id: '', date, slot, name: picked.name, emoji: picked.emoji, qty, serving: picked.serving, kcal: Math.round(picked.kcal * qty), ref: picked.ref, createdAt: Date.now() }), picked.name)
+    const id = saveFood({ id: '', date, slot, name: picked.name, emoji: picked.emoji, qty, serving: picked.serving, kcal: Math.round(picked.kcal * qty), ref: picked.ref, createdAt: Date.now() })
+    onSaved?.(id, picked.name)
     onClose()
   }
   return (
