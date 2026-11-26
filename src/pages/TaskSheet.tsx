@@ -12,7 +12,7 @@ function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3 py-2">
       <span className="w-10 shrink-0 pt-1.5 text-sm text-muted">{name}</span>
-      <div className="flex flex-1 flex-wrap gap-2">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-2">{children}</div>
     </div>
   )
 }

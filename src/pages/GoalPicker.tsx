@@ -13,7 +13,7 @@ export function GoalChips({ goals, value, onChange }: { goals: Goal[]; value: st
     <div className="flex min-w-0 flex-wrap gap-2">
       <button className={chip(!picked)} onClick={() => onChange(null)}>不属于</button>
       {goals.map((g) => (
-        <button key={g.id} className={chip(value === g.id) + ' max-w-full truncate'} onClick={() => onChange(value === g.id ? null : g.id)}>
+        <button key={g.id} className={chip(value === g.id) + ' max-w-full break-words text-left'} onClick={() => onChange(value === g.id ? null : g.id)}>
           {g.emoji} {g.title}
         </button>
       ))}
