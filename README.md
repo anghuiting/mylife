@@ -53,7 +53,7 @@ npm test        # 跑测试（日期计算、重复任务、视图分组、习�
 
 选 emoji 的面板用的全部 emoji 和中文名称在 `src/lib/emojiData.ts`，由 `scripts/emoji-data.mjs` 产生（Emoji 15.0 + CLDR 中文名称，App 不连网拿）。以后想加新的 emoji，照脚本开头的说明跑一次。
 
-推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
+推送到 `main` 分支后，GitHub Actions 会自动测试、构建，并发布到 GitHub Pages（见 `.github/workflows/deploy.yml`）。发布后，手机或电脑打开 App、或从背景切回来时会发现新版，下载好后自动刷新一次（`src/main.tsx` 的 `registerSW`）。几年后如果这个流程因为 GitHub 更新而报错，通常只需要把 workflow 里 `actions/...@v4` 这类版本号改成最新版。已经发布的网站不受影响。
 
 ## 文件说明
 
