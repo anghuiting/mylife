@@ -57,7 +57,7 @@ function ItemRow({ i, sub, onOpen, onTick }: { i: CalItem } & RowProps) {
   const small = sub(i)
   const open = () => onOpen(i)
   return (
-    <div className="-mx-2 flex items-stretch gap-3 rounded-xl border-t border-line px-2 transition-colors first:border-t-0 hover:bg-ink/5 active:bg-ink/10">
+    <div className="-mx-2 flex items-stretch gap-3 border-t border-line px-2 transition-opacity first:border-t-0 hover:opacity-70 active:opacity-50">
       <button aria-hidden tabIndex={-1} className={`plain flex w-14 shrink-0 flex-col items-start py-2.5 text-left text-muted tabular-nums ${i.source === 'event' ? 'text-[13px] leading-5' : 'pt-3 text-[11px] leading-4 tracking-wider'}`} onClick={open}>
         {i.source === 'event' ? itemTime(i) : SOURCE_NAME[i.source]}
         {i.from && i.to && <span className="block text-[11px]">{i.to}</span>}

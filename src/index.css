@@ -83,25 +83,33 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 点得到的东西都要有反应：滑鼠移上去变深一点，按下去再深一点，有底色的按钮、卡片、chip 还会缩一点点。
-   放在 base 层：有底色的（bg-…）保留自己的颜色、整个调暗；没有底色的（列表里的一行、日历的格子）加一层淡淡的底色 */
+/* 点得到的东西都要有反应：滑鼠移上去、按下去时
+   - 有自己底色的（紫色按钮、圆形按钮、卡片、chip，class 里有 bg-…）：保留自己的颜色、整个调暗，按下去还会缩一点点
+   - 没有底色的（字、图示、卡片里的一行、日历的格子）：整个变淡，不加底色（以前加一层灰，会冒出一块方方的灰底）
+   放在 base 层：元件自己写的 active:opacity-… 还是有效 */
 @layer base {
   button:not(:disabled),
   label:has(> input[type='date']) {
     cursor: pointer;
-    transition: background-color 0.15s, filter 0.15s, transform 0.1s;
+    transition: opacity 0.15s, filter 0.15s, transform 0.1s;
   }
   @media (hover: hover) {
-    button:not(:disabled):hover,
-    label:has(> input[type='date']):hover {
-      background-color: color-mix(in srgb, var(--color-ink) 5%, transparent);
+    button[class*='bg-']:not(:disabled):hover,
+    label[class*='bg-']:has(> input[type='date']):hover {
       filter: brightness(0.97);
     }
+    button:not([class*='bg-'], .plain):not(:disabled):hover,
+    label:not([class*='bg-']):has(> input[type='date']):hover {
+      opacity: 0.7;
+    }
   }
-  button:not(:disabled):active,
-  label:has(> input[type='date']):active {
-    background-color: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  button[class*='bg-']:not(:disabled):active,
+  label[class*='bg-']:has(> input[type='date']):active {
     filter: brightness(0.92);
+  }
+  button:not([class*='bg-'], .plain):not(:disabled):active,
+  label:not([class*='bg-']):has(> input[type='date']):active {
+    opacity: 0.5;
   }
   @media (prefers-reduced-motion: no-preference) {
     button[class*='rounded-full']:not(:disabled):active,
@@ -110,31 +118,9 @@ body {
       transform: scale(0.97);
     }
   }
-  /* 卡片清单里整行就是一个按钮的（首页、各页的 Section）：由整行变色，左右多出一点、圆角，
-     不会在卡片中间出现一块方方的底色 */
+  /* 卡片清单里整行就是一个按钮的（首页、各页的 Section）：左右多出一点，行之间的分隔线也跟着长一点 */
   ul[class*='shadow-soft'] > li:has(> button:only-child) {
     margin-inline: -0.75rem;
     padding-inline: 0.75rem;
-    border-radius: 0.875rem;
-    transition: background-color 0.15s;
-  }
-  @media (hover: hover) {
-    ul[class*='shadow-soft'] > li:has(> button:only-child:not(:disabled):hover) {
-      background-color: color-mix(in srgb, var(--color-ink) 5%, transparent);
-    }
-  }
-  ul[class*='shadow-soft'] > li:has(> button:only-child:not(:disabled):active) {
-    background-color: color-mix(in srgb, var(--color-ink) 9%, transparent);
-  }
-  ul[class*='shadow-soft'] > li > button:only-child:hover,
-  ul[class*='shadow-soft'] > li > button:only-child:active {
-    background-color: transparent;
-    filter: none;
-  }
-  /* 一行拆成几个按钮的（日历的一行）：由整行变色，里面的按钮不各自变色 */
-  button.plain:hover,
-  button.plain:active {
-    background-color: transparent;
-    filter: none;
   }
 }

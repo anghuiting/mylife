@@ -122,7 +122,7 @@ function Menu({ onPick, onWater, onClose }: { onPick: (k: Kind) => void; onWater
     return () => removeEventListener('keydown', onKey)
   }, [])
 
-  const cell = 'flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs text-ink active:bg-lav-soft disabled:opacity-40'
+  const cell = 'flex flex-col items-center gap-1 rounded-2xl py-2.5 text-xs text-ink disabled:opacity-40'
   return (
     <>
       <div className="fixed inset-0 z-10 bg-scrim" onClick={onClose} />
