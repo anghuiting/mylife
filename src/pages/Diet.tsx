@@ -116,7 +116,7 @@ export function AddFoodSheet({ date, slot: start, foods, onClose, onSaved }: { d
             <li key={p.key} className="flex items-center">
               <button className={`flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left text-sm ${picked?.key === p.key ? 'text-lav-deep' : ''}`} onClick={() => { setPicked(p); setQty(1) }}>
                 <span className="text-lg">{p.emoji}</span>
-                <span className="min-w-0 flex-1 truncate">{p.name}<span className="ml-1 text-xs text-muted">{p.serving}</span></span>
+                <span className="min-w-0 flex-1 break-words">{p.name}<span className="ml-1 text-xs text-muted">{p.serving}</span></span>
                 <span className="shrink-0 text-xs text-muted tabular-nums">{p.kcal}</span>
                 {picked?.key === p.key && <span aria-hidden>✓</span>}
               </button>
@@ -333,7 +333,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
                     <button className="flex w-full items-center gap-3 py-2.5 text-left text-sm" onClick={() => setEditing(f)}>
                       <span className="text-lg">{f.emoji}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{f.name}</span>
+                        <span className="block break-words">{f.name}</span>
                         <span className="block text-xs text-muted">{f.qty === 1 ? f.serving : `${qtyText(f.qty)} × ${f.serving}`}{f.ref?.startsWith('meal:') && ' · 餐单'}</span>
                       </span>
                       <span className="shrink-0 text-muted tabular-nums">{kcalText(f.kcal)}</span>

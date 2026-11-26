@@ -40,7 +40,7 @@ function GoalCard({ g, today, links, onOpen }: { g: Goal; today: string; links: 
     <button className={card + ` mt-3 block w-full px-4 py-3.5 text-left ${g.status === 'paused' ? 'opacity-60' : ''}`} onClick={onOpen}>
       <span className="flex items-center gap-3">
         <span className="w-7 shrink-0 text-center text-xl">{g.emoji}</span>
-        <span className="min-w-0 flex-1 truncate font-semibold">{g.title}</span>
+        <span className="min-w-0 flex-1 break-words font-semibold">{g.title}</span>
         <span className="shrink-0 text-sm text-lav-deep tabular-nums">{pct(g, links)}%</span>
       </span>
       <span className="mt-1.5 ml-10 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
@@ -51,7 +51,7 @@ function GoalCard({ g, today, links, onOpen }: { g: Goal; today: string; links: 
       <span className="ml-10 block">
         <Bar g={g} links={links} />
       </span>
-      {sub && <span className="mt-2 ml-10 block truncate text-xs text-muted">{sub}</span>}
+      {sub && <span className="mt-2 ml-10 line-clamp-2 break-words text-xs text-muted">{sub}</span>}
     </button>
   )
 }

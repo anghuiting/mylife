@@ -43,7 +43,7 @@ function ToastBar({ toast, onLook, onClose }: { toast: Toast; onLook: () => void
   }, [toast, onClose])
   return (
     <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-paper shadow-lg">
-      <span className="min-w-0 flex-1 truncate">{toast.text}</span>
+      <span className="min-w-0 flex-1 break-words">{toast.text}</span>
       {toast.undo && <button className="shrink-0 text-lav-soft" onClick={() => { toast.undo!(); onClose() }}>撤销</button>}
       {toast.look && <button className="shrink-0 text-lav-soft" onClick={() => { onLook(); onClose() }}>去看看 ›</button>}
     </div>
@@ -194,7 +194,7 @@ function Adder({ kind, onSaved, onClose, onGo }: { kind: Kind; onSaved: (k: Kind
             {folders.map((x) => (
               <button key={x.id} className="flex items-center gap-2 rounded-2xl bg-field px-4 py-3 text-left active:bg-lav-soft" onClick={() => setFolder(x)}>
                 <span className="text-xl">{x.emoji}</span>
-                <span className="truncate">{x.name}</span>
+                <span className="min-w-0 break-words">{x.name}</span>
               </button>
             ))}
           </div>

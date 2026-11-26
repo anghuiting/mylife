@@ -35,8 +35,8 @@ export function TxRow({ t, settings, onOpen }: { t: Tx; settings: FinanceSetting
       <button className="flex w-full items-center gap-3 py-3 text-left" onClick={onOpen}>
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-lav-soft text-lg">{icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate">{title}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>
+          <span className="block break-words">{title}</span>
+          <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted">{sub}</span>
         </span>
         <span className={`shrink-0 text-right tabular-nums ${plus ? 'text-good' : t.type === 'expense' ? '' : 'text-muted'}`}>
           {amount}

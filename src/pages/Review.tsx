@@ -30,7 +30,7 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function Row({ onClick, right, children }: { onClick?: () => void; right?: ReactNode; children: ReactNode }) {
   return (
     <button className="flex w-full items-center gap-3 py-1.5 text-left text-sm active:opacity-60 disabled:active:opacity-100" disabled={!onClick} onClick={onClick}>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span className="min-w-0 flex-1 break-words">{children}</span>
       {right !== undefined && <span className="shrink-0 text-muted tabular-nums">{right}</span>}
       {onClick && <span className="shrink-0 text-muted">›</span>}
     </button>

@@ -110,7 +110,7 @@ export function SopListSheet({ settings, onClose }: { settings: WellnessSettings
             <button className="flex w-full items-center gap-3 py-3 text-left" onClick={() => setEditing(s)}>
               <span className="text-xl">{s.emoji}</span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{s.name}</span>
+                <span className="block break-words">{s.name}</span>
                 <span className="block text-xs text-muted">{freqText(s)}{s.time && ` · ${s.time}`} · {s.steps.length} 步</span>
               </span>
               <span className="text-muted">›</span>

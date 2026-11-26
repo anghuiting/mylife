@@ -106,7 +106,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
       <header className="mt-4 flex items-center gap-4">
         <EmojiCircle emoji={habit.emoji} size={60} />
         <div className="min-w-0">
-          <h1 className="truncate font-title text-4xl">{habit.name}</h1>
+          <h1 className="break-words font-title text-4xl">{habit.name}</h1>
           <p className="text-sm text-muted">{[habit.category, describe(habit), paused && '已暂停'].filter(Boolean).join(' · ')}</p>
         </div>
       </header>
@@ -143,7 +143,7 @@ export default function HabitDetail({ habit, logs, cats, today, onBack }: { habi
                 <span className="w-16 shrink-0 text-muted">{dateLabel(d, today)}</span>
                 <span className="min-w-0 flex-1">
                   <span className={log.skip ? 'text-muted' : ''}>{value(log.v, log.skip, d)}</span>
-                  {log.note && <span className="mt-0.5 block truncate text-xs text-muted">{log.note}</span>}
+                  {log.note && <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted">{log.note}</span>}
                 </span>
               </button>
             </li>

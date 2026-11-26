@@ -118,7 +118,7 @@ export default function Health({ onJump }: { onJump: (m: Module, t: Target) => v
             </div>
             {health.largest && (
               <div>
-                <p className="flex justify-between gap-3"><span className="min-w-0 truncate">📄 最大的一份：{health.largest.label}</span><span className="shrink-0 text-muted tabular-nums">{Math.round((health.largest.bytes / DOC_LIMIT) * 100)}%</span></p>
+                <p className="flex justify-between gap-3"><span className="min-w-0 break-words">📄 最大的一份：{health.largest.label}</span><span className="shrink-0 text-muted tabular-nums">{Math.round((health.largest.bytes / DOC_LIMIT) * 100)}%</span></p>
                 <Bar pct={(health.largest.bytes / DOC_LIMIT) * 100} />
               </div>
             )}

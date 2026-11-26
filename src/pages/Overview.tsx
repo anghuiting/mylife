@@ -19,7 +19,7 @@ function Line({ k, tag, onClick, children }: { k?: string; tag?: string; onClick
     <li>
       <button className="flex w-full items-center gap-3 py-2.5 text-left text-sm" onClick={onClick}>
         <span className="w-8 shrink-0 text-[11px] tracking-wider text-muted">{k}</span>
-        <span className="min-w-0 flex-1 truncate">{children}</span>
+        <span className="min-w-0 flex-1 break-words">{children}</span>
         {tag && <span className="shrink-0 rounded-full bg-lav-soft px-1.5 py-px text-[11px] text-lav-deep">{tag}</span>}
         <span className="shrink-0 text-muted">›</span>
       </button>
@@ -69,7 +69,7 @@ export function NextDays({ days, today, go }: { days: DayGroup[] | null; today: 
           <button className="flex w-full gap-3 py-2.5 text-left text-sm" onClick={() => go('calendar', { date: d.date })}>
             <span className="w-14 shrink-0 text-xs leading-5 text-muted">{d.date === addDays(today, 1) ? '明天' : weekday(d.date)}<br />{monthDay(d.date)}</span>
             <span className="grid min-w-0 flex-1 gap-0.5 leading-5">
-              {d.items.map((i) => <span key={i.key} className="truncate">{brief(i)}</span>)}
+              {d.items.map((i) => <span key={i.key} className="break-words">{brief(i)}</span>)}
               {d.more > 0 && <span className={more}>还有 {d.more} 件</span>}
             </span>
           </button>
@@ -87,7 +87,7 @@ export function MyGoals({ list, go }: { list: { g: Goal; pct: number }[] | null;
         <li key={g.id}>
           <button className="flex w-full items-center gap-3 py-3 text-left text-sm" onClick={() => go('goals', { id: g.id })}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate">{g.emoji} {g.title}</span>
+              <span className="block break-words">{g.emoji} {g.title}</span>
               <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-lav-soft">
                 <span className="block h-full rounded-full bg-lav-deep" style={{ width: `${pct}%` }} />
               </span>
@@ -137,7 +137,7 @@ export function Reviews({ rows, go }: { rows: ReviewRow[] | null; go: Go }) {
         <span className="w-6 shrink-0 text-center text-lg">{emoji}</span>
         <span className="min-w-0 flex-1">
           <span className="block">{title}</span>
-          <span className="block truncate text-xs text-muted">{sub}</span>
+          <span className="line-clamp-2 break-words text-xs text-muted">{sub}</span>
         </span>
         <span className="shrink-0 text-muted">›</span>
       </button>

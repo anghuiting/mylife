@@ -86,7 +86,7 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
           <div className="flex items-center gap-2">
             <button className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-lav-soft px-4 py-2.5 text-left disabled:opacity-100" disabled={gone} onClick={() => recipe && view(recipe.id)}>
               <span className="text-xl">{recipe ? recipe.emoji : f.emoji}</span>
-              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="min-w-0 flex-1 break-words">{name}</span>
               <span className="shrink-0 text-xs text-lav-deep">{gone ? '食谱已删除' : '看食谱 ›'}</span>
             </button>
             <button aria-label="换一道" className="shrink-0 px-2 text-sm text-muted" onClick={() => set({ recipeId: null })}>换</button>
@@ -100,7 +100,7 @@ function MealSheet({ meal, recipes, onView, onClose }: { meal: Meal; recipes: Re
                   <li key={r.id}>
                     <button className="flex w-full items-center gap-3 py-2.5 text-left text-sm" onClick={() => pick(r)}>
                       <span className="text-lg">{r.emoji}</span>
-                      <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                      <span className="min-w-0 flex-1 break-words">{r.name}</span>
                     </button>
                   </li>
                 ))}
@@ -189,9 +189,9 @@ export default function Meals({ recipes, start, onView, onGrocery }: { recipes: 
                   <li key={m.id}>
                     <button className="flex w-full items-center gap-2 border-t border-line py-2 text-left text-sm" onClick={() => setEditing(m)}>
                       <span className="w-8 shrink-0 text-[11px] text-muted">{slotName(m.slot)}</span>
-                      <span className={`min-w-0 flex-1 truncate ${m.status === 'skipped' ? 'text-muted line-through' : m.status === 'cooked' ? 'text-muted' : ''}`}>
+                      <span className={`min-w-0 flex-1 break-words ${m.status === 'skipped' ? 'text-muted line-through' : m.status === 'cooked' ? 'text-muted' : ''}`}>
                         {emoji} {title}{m.servings > 1 && <span className="text-xs text-muted"> · {m.servings} 人份</span>}
-                        {m.note && <span className="block truncate text-xs text-muted">{m.note}</span>}
+                        {m.note && <span className="line-clamp-2 break-words text-xs text-muted">{m.note}</span>}
                       </span>
                       {m.status !== 'planned' && <span className="shrink-0 text-[11px] text-muted">{m.status === 'cooked' ? '✓ 煮了' : '跳过'}</span>}
                     </button>

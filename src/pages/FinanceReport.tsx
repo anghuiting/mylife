@@ -89,7 +89,7 @@ export default function FinanceReport({ txs, settings, month, today }: { txs: Tx
               const within = r.budget === null ? r.spent : Math.min(r.spent, r.budget)
               return (
                 <div key={r.category} className="grid grid-cols-[4.5rem_1fr_minmax(5.5rem,auto)] items-center gap-2 text-sm" title={`${r.category}：已花 ${formatMoney(r.spent)}${r.budget !== null ? `，预算 ${formatMoney(r.budget)}` : ''}`}>
-                  <span className="truncate">{emoji(r.category)} {r.category}</span>
+                  <span className="break-words">{emoji(r.category)} {r.category}</span>
                   <span className="relative h-3.5">
                     <span className="absolute inset-y-0 left-0 rounded-r" style={{ width: pct(within), background: SPEND, borderRadius: r.over ? 0 : undefined }} />
                     {r.over > 0 && <span className="absolute inset-y-0 rounded-r" style={{ left: `calc(${pct(within)} + 2px)`, width: `calc(${pct(r.over)} - 2px)`, background: OVER }} />}

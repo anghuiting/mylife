@@ -242,8 +242,8 @@ function RecipeBook({ recipes, onView }: { recipes: Recipe[]; onView: (id: strin
           {shown.map((r) => (
             <button key={r.id} className={card + ' overflow-hidden text-left'} onClick={() => onView(r.id)}>
               <Cover r={r} className="h-24 w-full" />
-              <span className="block truncate px-3 pt-2 font-semibold">{r.name}</span>
-              <span className="block truncate px-3 pb-2.5 text-xs text-muted">{[totalTime(r) ? `${totalTime(r)} 分钟` : '', r.status === 'try' ? r.category ?? '想试' : statusName(r)].filter(Boolean).join(' · ')}</span>
+              <span className="line-clamp-2 break-words px-3 pt-2 font-semibold">{r.name}</span>
+              <span className="line-clamp-2 break-words px-3 pb-2.5 text-xs text-muted">{[totalTime(r) ? `${totalTime(r)} 分钟` : '', r.status === 'try' ? r.category ?? '想试' : statusName(r)].filter(Boolean).join(' · ')}</span>
             </button>
           ))}
         </div>
