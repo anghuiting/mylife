@@ -167,8 +167,10 @@ function DayView({ sel, setSel, today, days, row, onAdd }: { sel: string; setSel
       <div ref={box} className="mt-3 max-h-[65dvh] overflow-y-auto pt-2">
         <div className="relative" style={{ height: 24 * HOUR }}>
           {Array.from({ length: 24 }, (_, h) => (
-            <button key={h} aria-label={`${h} 点加事件`} className="absolute inset-x-0 border-t border-line text-left" style={{ top: h * HOUR, height: HOUR }} onClick={() => onAdd(sel, h)}>
-              <span className="absolute -top-2 left-0 bg-cream pr-1.5 text-[11px] text-muted tabular-nums">{String(h).padStart(2, '0')}:00</span>
+            <button key={h} aria-label={`${h} 点加事件`} className="absolute inset-x-0 text-left" style={{ top: h * HOUR, height: HOUR }} onClick={() => onAdd(sel, h)}>
+              {/* 时间字后面不垫底色（在格子布上会是一块方块）：横线从字的右边开始画 */}
+              <span className="absolute top-0 right-0 left-12 border-t border-line" />
+              <span className="absolute -top-2 left-0 text-[11px] text-muted tabular-nums">{String(h).padStart(2, '0')}:00</span>
             </button>
           ))}
           {placed.map((p) => (
