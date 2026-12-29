@@ -21,6 +21,7 @@ import Wellness from './pages/Wellness'
 import { authChanged, useAppearance, useHomeOrder, useNewerData } from './store'
 import type { Module, Page, Target } from './types'
 import { ErrorBoundary, HomeIcon, pushBack, useBack } from './ui'
+import { ModuleIcon } from './icons'
 
 // 从一页跳到另一页（模块，或设置里点资料健康）打开某一项；按返回回到原来那页（back 是回去时要停在哪里）
 type Jump = (page: Exclude<Page, 'home'>, target: Target, from: Page, back: Target) => void
@@ -80,7 +81,7 @@ function Switcher({ page, go }: { page: Page; go: (p: Page) => void }) {
         <div ref={menu} role="menu" className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-10 grid w-60 grid-cols-3 gap-1 rounded-3xl bg-paper p-2.5 shadow-xl">
           {[{ id: 'home' as Page, emoji: '⌂', name: '首页' }, ...order].map((m) => (
             <button key={m.id} role="menuitem" aria-current={m.id === page} className={`flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] ${m.id === page ? 'bg-lav-soft text-lav-deep' : 'text-muted'}`} onClick={() => pick(m.id)}>
-              <span className="grid h-8 place-items-center text-2xl leading-8">{m.id === 'home' ? <HomeIcon className="size-6 text-ink" /> : m.emoji}</span>
+              <span className="grid h-8 place-items-center">{m.id === 'home' ? <HomeIcon className="size-6 text-ink" /> : <ModuleIcon id={m.id as Module} className="size-6" />}</span>
               {m.name}
             </button>
           ))}
@@ -107,7 +108,7 @@ function Appearance() {
 // 首页出错时的模块按钮（和首页格子同一个顺序）
 function ModuleButtons({ go }: { go: (p: Page) => void }) {
   const order = useHomeOrder()
-  return <>{order.map((m) => <button key={m.id} className="rounded-full bg-paper px-4 py-2 text-sm shadow-soft" onClick={() => go(m.id)}>{m.emoji} {m.name}</button>)}</>
+  return <>{order.map((m) => <button key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-paper px-4 py-2 text-sm shadow-soft" onClick={() => go(m.id)}><ModuleIcon id={m.id} className="size-4" />{m.name}</button>)}</>
 }
 
 // 资料是新版 App 存的（这台设备还开着旧版）：提示重新打开，免得旧版把新栏位弄丢
