@@ -6,7 +6,7 @@ import { monthDay } from '../lib/calendar'
 import { addDays } from '../lib/dates'
 import { addGroceryList, deleteGroceryList, newId, renameGroceryList, useGroceryLists, useMeals, writeGroceryItems } from '../store'
 import type { GroceryItem, GroceryList, Recipe } from '../types'
-import { btn, card, chip, chipRow, EmojiInput, Field, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
+import { btn, card, chip, chipRow, EmojiInput, Field, heading, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
 
 // 记住上次看的清单，只是方便
 const LIST_KEY = 'mylife.groceryList'
@@ -249,7 +249,7 @@ export default function Grocery({ recipes, start, genWeek, onGenDone, onSpend }:
 
       {groups.map(([g, items]) => (
         <section key={g} className="mt-5">
-          <p className={label + ' mb-2 px-1'}>{g}</p>
+          <p className={heading + ' mb-2 px-1'}>{g}</p>
           <ul className={card + ' divide-y divide-line px-4'}>
             {items.map((x) => (
               <li key={x.id} className={`flex items-center gap-3 ${x.checked ? 'text-muted' : ''}`}>

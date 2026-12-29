@@ -37,7 +37,7 @@ function GoalCard({ g, today, links, onOpen }: { g: Goal; today: string; links: 
   const next = nextMilestone(g)
   const sub = next ? `下一步：${next.text}` : progressText(g, links)
   return (
-    <button className={card + ` mt-3 block w-full px-4 py-3.5 text-left ${g.status === 'paused' ? 'opacity-60' : ''}`} onClick={onOpen}>
+    <button className={card + ` mt-3 block w-full px-4 py-3.5 text-left ${g.status === 'paused' ? '*:opacity-60' : ''}`} onClick={onOpen}>
       <span className="flex items-center gap-3">
         <span className="w-7 shrink-0 text-center text-xl">{g.emoji}</span>
         <span className="min-w-0 flex-1 break-words font-semibold">{g.title}</span>

@@ -3,7 +3,7 @@ import { dayText } from '../lib/calendar'
 import { amountText, blankRecipe, categoriesOf, DIFFICULTIES, filterRecipes, leftovers, pickRandom, searchRecipes, STATUSES, totalTime } from '../lib/recipes'
 import { addCooked, newId, saveEntry, saveRecipe, useRecipes, useThumb } from '../store'
 import type { Module, Recipe, Target } from '../types'
-import { btn, card, chip, chipRow, input, label, Sheet, submitsOnEnter, useToday } from '../ui'
+import { btn, card, chip, chipRow, input, label, Sheet, submitsOnEnter, tabBtn, tabs, useToday } from '../ui'
 import { blankEntry } from './EntrySheet'
 import { PhotoViewer } from './Photos'
 import Grocery from './Grocery'
@@ -302,8 +302,8 @@ export default function Recipes({ target, onJump }: { target?: Target | null; on
         {tab === 'recipes' && <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => setEditing(blankRecipe())}>＋ 食谱</button>}
       </header>
 
-      <nav className="mt-5 flex gap-2 py-1">
-        {TABS.map(([t, name]) => <button key={t} className={chip(tab === t) + ' px-3!'} onClick={() => pick(t)}>{name}</button>)}
+      <nav className={tabs + ' mt-6 mb-2'}>
+        {TABS.map(([t, name]) => <button key={t} className={tabBtn(tab === t)} onClick={() => pick(t)}>{name}</button>)}
       </nav>
 
       {tab === 'recipes' && <RecipeBook recipes={recipes} onView={setViewing} />}

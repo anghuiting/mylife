@@ -49,3 +49,23 @@ it('存资料不放在 onSaved?.(…) 的括号里：没有 onSaved 时括号里
   const bad = files('src').flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /\?\.\([^)]*\b(?:save|add|update|write|delete|set|record|log)[A-Z]\w*\(/.test(l))
   expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
 })
+
+it('分页按钮：选中的是白底；没选中的没有底色（滑过、按下只变淡，不出现灰块）', async () => {
+  const { tabBtn: tab, heading } = await import('./ui')
+  expect(tab(true)).toMatch(/\bbg-paper\b/)
+  expect(tab(false)).not.toMatch(/\bbg-/)
+  expect(heading).toContain('font-bold')
+  expect(heading).toContain('text-ink')
+})
+
+it('分页按钮按字的长短分宽度：「即将到来 12」、过去的日期不会挤到隔壁那格', async () => {
+  const { tabBtn } = await import('./ui')
+  expect(tabBtn(true)).toMatch(/\bflex-auto\b/)
+  expect(tabBtn(false)).not.toMatch(/\bflex-1\b/)
+})
+
+it('页面上卡片上面那行小标题用 heading（label + mb-2 px-1 是旧的灰色小标题）', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const bad = readdirSync('src/pages').filter((f) => f.endsWith('.tsx')).flatMap((f) => readFileSync(`src/pages/${f}`, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => l.includes("label + ' mb-2 px-1'"))
+  expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
+})

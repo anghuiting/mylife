@@ -7,7 +7,7 @@ import { timeline } from '../lib/timeline'
 import { formatDuration } from '../lib/wellness'
 import { useCollections, useEntries, useEvents, useFinanceSettings, useGoals, useHabitLogs, useHabits, useItems, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { Entry, Module, Target } from '../types'
-import { btn, card, chip, label, useToday } from '../ui'
+import { btn, card, label, tabBtn, tabs, useToday } from '../ui'
 import EntrySheet, { blankEntry } from './EntrySheet'
 
 // 每周 / 每月 / 每年回顾：规则在 lib/review；每个数字都点得进去
@@ -95,8 +95,8 @@ export default function Review({ target, onJump }: { target: Target | null; onJu
         <h1 className="mt-1 font-title text-5xl">回顾</h1>
       </header>
 
-      <nav className="mt-5 flex gap-2 py-2">
-        {KINDS.map(([k, name]) => <button key={k} className={chip(p.kind === k)} onClick={() => choose(startPeriod(k, today))}>{name}</button>)}
+      <nav className={tabs + ' mt-6 mb-2'}>
+        {KINDS.map(([k, name]) => <button key={k} className={tabBtn(p.kind === k)} onClick={() => choose(startPeriod(k, today))}>{name}</button>)}
       </nav>
 
       <div className="mt-2 flex items-center justify-between gap-3 px-1">

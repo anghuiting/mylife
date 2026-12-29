@@ -4,7 +4,7 @@ import { MOODS } from '../lib/journal'
 import { activeRun, blankDay, ENERGY, formatDuration, latestRun, parseWeight, periodKey, reconcile, runOf, SLEEP_QUALITY, sleepMinutes, STRESS, todaySops, toggleStep, waterHabit } from '../lib/wellness'
 import { newId, saveDay, saveRun, saveWellnessSettings, useEntries, useHabitLogs, useHabits, useSopRuns, useWellDays, useWellnessSettings } from '../store'
 import type { Exercise, Level, Sop, SopRun, Target, WellDay, WellnessSettings } from '../types'
-import { btn, card, chip, input, label, Sheet, Typed, useToday } from '../ui'
+import { btn, card, chip, heading, input, label, Sheet, tabBtn, tabs, Typed, useToday } from '../ui'
 import { SopListSheet } from './SopSheet'
 import Diet from './Diet'
 import WellnessTrends from './WellnessTrends'
@@ -215,10 +215,12 @@ export default function Wellness({ target }: { target?: Target | null }) {
         <h1 className="mt-1 font-title text-5xl">{tab === 'trends' ? '趋势' : tab === 'diet' ? '饮食' : '身心健康'}</h1>
       </header>
 
-      <nav className="mt-5 flex flex-wrap items-center gap-2 py-2">
-        <button className={chip(tab === 'today')} onClick={() => setTab('today')}>{back ? dateLabel(date, today) : '今天'}</button>
-        <button className={chip(tab === 'diet')} onClick={() => setTab('diet')}>饮食</button>
-        <button className={chip(tab === 'trends')} onClick={() => setTab('trends')}>趋势</button>
+      <div className="mt-6 mb-2 flex flex-wrap items-center gap-2">
+        <nav className={tabs}>
+          <button className={tabBtn(tab === 'today') + ' px-4!'} onClick={() => setTab('today')}>{back ? dateLabel(date, today) : '今天'}</button>
+          <button className={tabBtn(tab === 'diet') + ' px-4!'} onClick={() => setTab('diet')}>饮食</button>
+          <button className={tabBtn(tab === 'trends') + ' px-4!'} onClick={() => setTab('trends')}>趋势</button>
+        </nav>
         {tab !== 'trends' && (
           <span className="ml-auto flex items-center text-sm text-muted">
             <button aria-label="前一天" className="px-2" onClick={() => setBack(back + 1)}>‹</button>
@@ -226,7 +228,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
             <button aria-label="后一天" className="px-2 disabled:opacity-30" disabled={back === 0} onClick={() => setBack(back - 1)}>›</button>
           </span>
         )}
-      </nav>
+      </div>
 
       {tab === 'diet' && <Diet date={date} today={today} days={{ ...days, ...pendingDays.current }} settings={settings} />}
       {tab === 'trends' && <WellnessTrends days={{ ...days, ...pendingDays.current }} settings={settings} runs={allRuns} habits={habits} logs={logs} entries={entries} today={today} />}
@@ -316,7 +318,7 @@ export default function Wellness({ target }: { target?: Target | null }) {
             return <SopCard key={s.id} sop={s} run={runOf(s, allRuns[s.id], date)} period={periodLabel(s)} onToggle={toggle(s, key)} onComplete={complete(s, key)} collapsed />
           })}
 
-          {sops.ondemand.length > 0 && <h2 className={label + ' mt-6 px-1'}>其他清单</h2>}
+          {sops.ondemand.length > 0 && <h2 className={heading + ' mt-6 px-1'}>其他清单</h2>}
           {sops.ondemand.map((s) => {
             const last = latestRun(allRuns[s.id])
             const active = activeRun(allRuns[s.id], date)

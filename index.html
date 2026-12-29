@@ -6,7 +6,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MyLife" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#f5f0ea" />
+    <meta name="theme-color" content="#f5f2fa" />
     <script>
       // 先用上次的底色（见 src/lib/themes 的 applyTheme），程式载入前不会闪一下别的颜色
       try {
@@ -15,9 +15,14 @@
           var r = document.documentElement.style
           r.setProperty('--color-cream', p.cream)
           r.setProperty('--color-ink', p.ink)
+          // 格子布的颜色（深色、别的主题时不会先闪一下淡紫格子）
+          // 更新前存的没有格子颜色：先用底色（没有格子），程式载入后再画上
+          r.setProperty('--color-check', p.check || p.cream)
+          r.setProperty('--color-check-x', p.checkX || p.cream)
           r.colorScheme = p.scheme
-          // 写变数、不写死颜色：之后在设置里换主题、换深浅色，整页的底色才会跟着换（写死的话，卷轴旁、页面上下会留一条上次的颜色）
-          r.background = 'var(--color-cream)'
+          // 写变数、不写死颜色：之后在设置里换主题、换深浅色，整页的底色才会跟着换（写死的话，卷轴旁、页面上下会留一条上次的颜色）。
+          // 只设底色：background 会连 index.css 的格子图一起洗掉
+          r.backgroundColor = 'var(--color-cream)'
           document.querySelector('meta[name="theme-color"]').setAttribute('content', p.cream)
         }
       } catch (e) {}

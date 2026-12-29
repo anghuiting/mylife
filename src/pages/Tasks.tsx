@@ -3,7 +3,7 @@ import { addDays, dateLabel, fromISO, weekday } from '../lib/dates'
 import { buckets } from '../lib/tasks'
 import { addTask, completeTask, reopenTask, updateTask, useCategories, useGoals, useTasks } from '../store'
 import type { Category, Target, Task } from '../types'
-import { card, chip, chipRow, label, Section, Sheet, useOpenOnce, useToday } from '../ui'
+import { card, chip, label, Section, Sheet, tabBtn, tabs, useOpenOnce, useToday } from '../ui'
 import TaskSheet, { DatePick } from './TaskSheet'
 
 type View = 'today' | 'upcoming' | 'inbox' | 'someday' | 'finished'
@@ -122,9 +122,9 @@ export default function Tasks({ target }: { target?: Target | null }) {
         <button className="mt-5 text-sm text-muted" onClick={() => setView('today')}>← 返回今天</button>
       ) : (
         <>
-          <nav className={chipRow + ' mt-1'}>
+          <nav className={tabs + ' mt-6 mb-2'}>
             {TABS.map(([v, name]) => (
-              <button key={v} className={chip(view === v)} onClick={() => setView(v)}>
+              <button key={v} className={tabBtn(view === v)} onClick={() => setView(v)}>
                 {name}
                 {!!counts[v] && <span className="ml-1.5 opacity-70">{counts[v]}</span>}
               </button>

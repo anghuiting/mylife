@@ -15,8 +15,9 @@ import { orNull, safely } from '../lib/text'
 import { toArchive } from '../lib/archive'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { startArchive, useArchiveStarted, useMaintenance, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useHomeOrder, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
-import { wideTiles } from '../lib/modules'
-import { card, label, useNow, useToday } from '../ui'
+import { tileLook, wideTiles } from '../lib/modules'
+import { card, heading, label, useNow, useToday } from '../ui'
+import { HealthIcon, ModuleIcon, SearchIcon, SettingsIcon } from '../icons'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, Reviews, ThisMonth, TodayCard, type Go, type ReviewRow, type TodayData } from './Overview'
 import SearchSheet, { lastSearch } from './SearchSheet'
@@ -143,7 +144,7 @@ export default function Home({ go }: { go: Go }) {
           <p className={label}>{`${d.getMonth() + 1}月${d.getDate()}日 ${weekday(today)} · ${greeting()}`}</p>
           <h1 className="mt-1 font-title text-5xl">MyLife</h1>
         </div>
-        <button aria-label="搜索" className="mt-1 grid size-9 shrink-0 place-items-center rounded-full bg-paper text-sm shadow-soft active:opacity-70" onClick={() => setSearching(true)}>🔍</button>
+        <button aria-label="搜索" className="mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted" onClick={() => setSearching(true)}><SearchIcon className="size-5" /></button>
         <SyncBadge />
       </header>
 
@@ -159,16 +160,19 @@ export default function Home({ go }: { go: Go }) {
 
       <TodayCard d={todayData} go={go} />
 
-      <h2 className={label + ' mt-6 mb-2 px-1'}>模块</h2>
+      <h2 className={heading + ' mt-6 mb-2 px-1'}>模块</h2>
       <div className="grid grid-cols-2 gap-3">
-        {order.map((m, i) => (
-          // 第一格占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单。缤纷主题每格一个颜色（见 lib/themes）
-          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${wide.includes(i) ? 'col-span-2' : ''}`} style={{ background: `var(--color-tile-${i % 5}, var(--color-paper))` }} onClick={() => go(m.id)}>
-            <span className="text-xl">{m.emoji}</span>
-            <span className="mt-0.5 font-semibold">{m.name}</span>
-            <span className="mt-auto pt-1 text-xs text-ink/80">{text[m.id]}</span>
-          </button>
-        ))}
+        {order.map((m, i) => {
+          // 第一格占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单。第一格渐变，缤纷主题每格一个颜色（见 lib/modules 的 tileLook）
+          const look = tileLook(i)
+          return (
+            <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${wide.includes(i) ? 'col-span-2' : ''} ${look.className}`} style={look.style} onClick={() => go(m.id)}>
+              <ModuleIcon id={m.id} className={`size-6 ${i === 0 ? 'text-on-lav' : 'text-lav-deep'}`} />
+              <span className="mt-0.5 font-semibold">{m.name}</span>
+              <span className={`mt-auto pt-1 text-xs ${i === 0 ? 'text-on-lav' : 'text-ink/80'}`}>{text[m.id]}</span>
+            </button>
+          )
+        })}
       </div>
 
       <NextDays days={ahead?.days ?? null} today={today} go={go} />
@@ -179,8 +183,8 @@ export default function Home({ go }: { go: Go }) {
 
       {/* 备份、回收站、帐号都在设置里；资料健康有建议时多一行，不然看不到 */}
       <div className="mt-10 space-y-1 px-1 text-sm">
-        {!!health?.issues.length && <button className="block py-2 text-lav-deep" onClick={() => go('health')}>🩺 资料健康 · {health.issues.length} 项建议</button>}
-        <button className="block py-2 text-lav-deep" onClick={() => go('settings')}>⚙️ 设置</button>
+        {!!health?.issues.length && <button className="flex items-center gap-2 py-2 text-lav-deep" onClick={() => go('health')}><HealthIcon className="size-5" />资料健康 · {health.issues.length} 项建议</button>}
+        <button className="flex items-center gap-2 py-2 text-lav-deep" onClick={() => go('settings')}><SettingsIcon className="size-5" />设置</button>
       </div>
       {searching && <SearchSheet go={(p, t) => { setSearching(false); go(p, t) }} onClose={() => setSearching(false)} />}
     </>

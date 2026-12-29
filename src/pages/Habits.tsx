@@ -3,7 +3,7 @@ import { addDays, fromISO, weekday } from '../lib/dates'
 import { buildLog, currentStreak, dayState, describe, todayList, type TodayItem } from '../lib/habits'
 import { addToDayLog, setDayLog, useHabitCategories, useHabitLogs, useHabits } from '../store'
 import type { Habit, Logs, Target } from '../types'
-import { card, chip, EmojiCircle, label, Section, useToday } from '../ui'
+import { card, EmojiCircle, label, Section, tabBtn, tabs, useToday } from '../ui'
 import DaySheet from './DaySheet'
 import HabitDetail from './HabitDetail'
 import HabitSheet from './HabitSheet'
@@ -115,9 +115,9 @@ export default function Habits({ target }: { target?: Target | null }) {
         <h1 className="mt-1 font-title text-5xl">习惯</h1>
       </header>
 
-      <nav className="mt-5 flex gap-2 py-2">
-        <button className={chip(tab === 'today')} onClick={() => setTab('today')}>今天</button>
-        <button className={chip(tab === 'all')} onClick={() => setTab('all')}>
+      <nav className={tabs + ' mt-6 mb-2'}>
+        <button className={tabBtn(tab === 'today')} onClick={() => setTab('today')}>今天</button>
+        <button className={tabBtn(tab === 'all')} onClick={() => setTab('all')}>
           全部习惯{habits.length > 0 && <span className="ml-1.5 opacity-70">{habits.length}</span>}
         </button>
       </nav>

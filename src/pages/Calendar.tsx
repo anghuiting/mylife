@@ -3,7 +3,7 @@ import { blankEvent, calendarDays, dayText, dotCount, itemTime, layoutDay, month
 import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
 import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { CalEvent, Module, Target } from '../types'
-import { btn, card, chip, chipRow, label, useNow, useOpenOnce, useToday } from '../ui'
+import { btn, card, chipRow, label, tabBtn, tabs, useNow, useOpenOnce, useToday } from '../ui'
 import EventSheet from './EventSheet'
 
 type View = 'month' | 'agenda' | 'day'
@@ -102,7 +102,7 @@ function MonthView({ sel, setSel, today, days, row, onAdd }: { sel: string; setS
             <button key={d} aria-label={dayText(d)} aria-pressed={d === sel} className={`flex h-11 flex-col items-center gap-0.5 pt-1 tabular-nums ${d.startsWith(month) ? '' : 'opacity-35'}`} onClick={() => setSel(d)}>
               <span className={`grid size-7 place-items-center rounded-full text-sm ${ring}`}>{Number(d.slice(8))}</span>
               <span className="flex h-1.5 gap-0.5">
-                {Array.from({ length: n }, (_, k) => <span key={k} className="size-1.5 rounded-full bg-lav-edge" />)}
+                {Array.from({ length: n }, (_, k) => <span key={k} className="size-1.5 rounded-full bg-lav-deep" />)}
               </span>
             </button>
           )
@@ -167,8 +167,10 @@ function DayView({ sel, setSel, today, days, row, onAdd }: { sel: string; setSel
       <div ref={box} className="mt-3 max-h-[65dvh] overflow-y-auto pt-2">
         <div className="relative" style={{ height: 24 * HOUR }}>
           {Array.from({ length: 24 }, (_, h) => (
-            <button key={h} aria-label={`${h} 点加事件`} className="absolute inset-x-0 border-t border-line text-left" style={{ top: h * HOUR, height: HOUR }} onClick={() => onAdd(sel, h)}>
-              <span className="absolute -top-2 left-0 bg-cream pr-1.5 text-[11px] text-muted tabular-nums">{String(h).padStart(2, '0')}:00</span>
+            <button key={h} aria-label={`${h} 点加事件`} className="absolute inset-x-0 text-left" style={{ top: h * HOUR, height: HOUR }} onClick={() => onAdd(sel, h)}>
+              {/* 时间字后面不垫底色（在格子布上会是一块方块）：横线从字的右边开始画 */}
+              <span className="absolute top-0 right-0 left-12 border-t border-lav-edge/25" />
+              <span className="absolute -top-2 left-0 text-[11px] text-muted tabular-nums">{String(h).padStart(2, '0')}:00</span>
             </button>
           ))}
           {placed.map((p) => (
@@ -282,10 +284,12 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
         <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => add(sel)}>＋ 事件</button>
       </header>
 
-      <nav className="mt-5 flex items-center gap-2 py-1">
-        {VIEWS.map(([v, name]) => <button key={v} className={chip(view === v) + ' px-3!'} onClick={() => pick(v)}>{name}</button>)}
+      <div className="mt-6 mb-2 flex items-center gap-2">
+        <nav className={tabs}>
+          {VIEWS.map(([v, name]) => <button key={v} className={tabBtn(view === v) + ' px-4!'} onClick={() => pick(v)}>{name}</button>)}
+        </nav>
         {away && <button className="ml-auto text-sm text-lav-deep" onClick={() => setSel(today)}>回到今天</button>}
-      </nav>
+      </div>
 
       {/* 来源：点一下隐藏（划掉），再点出现 */}
       <div className={chipRow + ' -mt-3'}>

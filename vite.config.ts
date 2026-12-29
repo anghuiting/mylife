@@ -16,8 +16,8 @@ export default defineConfig({
         short_name: 'MyLife',
         lang: 'zh-CN',
         display: 'standalone',
-        background_color: '#f5f0ea',
-        theme_color: '#f5f0ea',
+        background_color: '#f5f2fa',
+        theme_color: '#f5f2fa',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
