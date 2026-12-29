@@ -105,3 +105,12 @@ it('index.css 的默认颜色和「紫 · 浅色」一样（还没套用主题�
   const wrong = Object.entries(all).filter(([k, v]) => !css.includes(`--color-${k}: ${v};`)).map(([k]) => k)
   expect(wrong).toEqual([])
 })
+
+it('打开时先画格子：index.html 设格子颜色，只设 backgroundColor（background 会把格子洗掉）', async () => {
+  const { readFileSync } = await import('node:fs')
+  const html = readFileSync('index.html', 'utf8')
+  expect(html).toContain("--color-check'")
+  expect(html).toContain("--color-check-x'")
+  expect(html).toContain('backgroundColor')
+  expect(html).not.toMatch(/\.background\s*=/)
+})

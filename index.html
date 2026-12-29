@@ -15,9 +15,13 @@
           var r = document.documentElement.style
           r.setProperty('--color-cream', p.cream)
           r.setProperty('--color-ink', p.ink)
+          // 格子布的颜色（深色、别的主题时不会先闪一下淡紫格子）
+          if (p.check) r.setProperty('--color-check', p.check)
+          if (p.checkX) r.setProperty('--color-check-x', p.checkX)
           r.colorScheme = p.scheme
-          // 写变数、不写死颜色：之后在设置里换主题、换深浅色，整页的底色才会跟着换（写死的话，卷轴旁、页面上下会留一条上次的颜色）
-          r.background = 'var(--color-cream)'
+          // 写变数、不写死颜色：之后在设置里换主题、换深浅色，整页的底色才会跟着换（写死的话，卷轴旁、页面上下会留一条上次的颜色）。
+          // 只设底色：background 会连 index.css 的格子图一起洗掉
+          r.backgroundColor = 'var(--color-cream)'
           document.querySelector('meta[name="theme-color"]').setAttribute('content', p.cream)
         }
       } catch (e) {}

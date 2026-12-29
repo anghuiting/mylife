@@ -29,7 +29,10 @@
   --color-lav-fade: #e7e3f2;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
   --font-title: var(--font-sans); /* 大标题、大数字（font-title）：想换标题的字只改这里 */
-  --shadow-soft: 6px 6px 16px var(--color-shadow-d), -6px -6px 16px var(--color-shadow-l);
+  /* 卡片平贴在格子上：一条很细的边影加一层很淡的往下的影子（以前是两边浮起，shadow-l 现在没用到） */
+  --shadow-soft: 0 1px 2px var(--color-shadow-d), 0 6px 18px color-mix(in srgb, var(--color-shadow-d) 60%, transparent);
+  /* 卡片、格子的圆角：24px → 16px（面板是 rounded-t-[28px]，不变） */
+  --radius-3xl: 1rem;
 }
 
 /* 滚动条：细细的、淡紫色，底是透明的（不会在圆角面板旁边多出一条白边） */
@@ -79,9 +82,15 @@ button:is([class*='size-5'], [class*='size-6'], [class*='size-7'])::after {
   }
 }
 
+/* 整页是格子布：一组 44px（一格 22px），右下是底色、右上和左下是一层条纹、左上是两层交叉的最深那格。
+   颜色在 lib/themes 的 derivedColors，跟着主题、深色模式换；index.html 打开时先设好 */
+html {
+  background-color: var(--color-cream);
+  background-image: conic-gradient(var(--color-check) 0 25%, var(--color-cream) 0 50%, var(--color-check) 0 75%, var(--color-check-x) 0);
+  background-size: 44px 44px;
+}
 html,
 body {
-  background: var(--color-cream);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
