@@ -309,7 +309,7 @@ export default function Collections({ target }: { target?: Target | null }) {
         <>
           <div className="mt-4 grid grid-cols-2 gap-3">
             {[...visible, ...(showHidden ? hidden : [])].map((f) => (
-              <button key={f.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left ${f.hidden ? 'opacity-60' : ''}`} onClick={() => setFolderId(f.id)}>
+              <button key={f.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left ${f.hidden ? '*:opacity-60' : ''}`} onClick={() => setFolderId(f.id)}>
                 <span className="text-xl">{f.emoji}</span>
                 <span className="mt-0.5 font-semibold">{f.name}</span>
                 <span className="mt-auto pt-1 text-xs text-muted">{folderText(f, all)}</span>

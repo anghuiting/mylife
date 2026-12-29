@@ -56,6 +56,8 @@ describe('主题颜色', () => {
   it('紫色浅色：底色、卡片换成淡紫和白，主色、按钮不变', () => {
     const p = THEMES.lav.light
     expect([p.cream, p.paper, p.lav, p.btn]).toEqual(['#f5f2fa', '#fdfcfe', '#a99bd0', '#6f5fa3'])
+    // 分隔线也从米色换成淡紫灰（白卡片上、格子旁边不会是一条米色线）
+    expect(p.line).toBe('#e4dfee')
   })
 
   it('mixHex：照比例混两个颜色', () => {
@@ -113,4 +115,19 @@ it('打开时先画格子：index.html 设格子颜色，只设 backgroundColor�
   expect(html).toContain("--color-check-x'")
   expect(html).toContain('backgroundColor')
   expect(html).not.toMatch(/\.background\s*=/)
+})
+
+it('更新后第一次打开：旧的 mylife-paint 没有格子颜色，就先用底色（深色时不会先闪淡紫格子）', async () => {
+  const { readFileSync } = await import('node:fs')
+  const html = readFileSync('index.html', 'utf8')
+  expect(html).toContain('p.check || p.cream')
+  expect(html).toContain('p.checkX || p.cream')
+})
+
+it('安装到手机时的启动画面颜色和紫色浅色的底色一样', async () => {
+  const { readFileSync } = await import('node:fs')
+  const cfg = readFileSync('vite.config.ts', 'utf8')
+  const cream = THEMES.lav.light.cream
+  expect(cfg).toContain(`background_color: '${cream}'`)
+  expect(cfg).toContain(`theme_color: '${cream}'`)
 })

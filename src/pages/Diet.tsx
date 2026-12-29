@@ -7,7 +7,7 @@ import { qtyText } from '../lib/recipes'
 import { blankDay, sameValue } from '../lib/wellness'
 import { deleteFood, deleteMyFood, saveDay, saveFood, saveMyFood, saveWellnessSettings, useFoodLog, useMeals, useMyFoods, useRecipes } from '../store'
 import type { DietSettings, FoodEntry, MealSlot, MyFood, WellDay, WellnessSettings } from '../types'
-import { btn, card, chip, EmojiInput, Field, input, label, Sheet } from '../ui'
+import { btn, card, chip, EmojiInput, Field, heading, input, label, Sheet } from '../ui'
 
 const QTYS = [0.5, 1, 1.5, 2]
 // 数字：逗号当小数点（60,5）；空的、不是正数的是 null
@@ -326,7 +326,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
         const sum = list.reduce((x, f) => x + f.kcal, 0)
         return (
           <section key={slot} className="mt-5">
-            <p className={label + ' mb-2 px-1'}>{name}{sum > 0 && ` · ${kcalText(sum)}`}</p>
+            <p className={heading + ' mb-2 px-1'}>{name}{sum > 0 && ` · ${kcalText(sum)}`}</p>
             {list.length > 0 && (
               <ul className={card + ' divide-y divide-line px-4'}>
                 {list.map((f) => (
@@ -362,7 +362,7 @@ export default function Diet({ date, today, days, settings }: { date: string; to
         const p = weightProgress(s, current)
         return (
           <section className="mt-6">
-            <p className={label + ' mb-2 px-1'}>体重进度</p>
+            <p className={heading + ' mb-2 px-1'}>体重进度</p>
             <div className={card + ' px-5 py-4'}>
               <p className="flex items-baseline gap-2">
                 <span className="font-title text-4xl tabular-nums">{Math.abs(round1(p.lost))}</span>

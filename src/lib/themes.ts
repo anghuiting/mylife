@@ -12,7 +12,7 @@ export type Theme = { name: string; light: Palette; dark: Palette; tiles?: { lig
 export const THEMES: Record<ThemeId, Theme> = {
   lav: {
     name: '紫',
-    light: { 'cream': '#f5f2fa', 'paper': '#fdfcfe', 'line': '#e7e0d6', 'ink': '#3a3346', 'muted': '#625c6c', 'lav': '#a99bd0', 'lav-soft': '#ece7f6', 'lav-edge': '#917fc3', 'lav-deep': '#645696', 'btn': '#6f5fa3', 'on-btn': '#ffffff', 'on-lav': '#3a3346', 'good': '#2b7451', 'bad': '#af454d', 'star': '#c9a227', 'note': '#955d7e', 'field': 'rgb(255 255 255 / 0.7)', 'scrim': 'rgb(58 51 70 / 0.2)', 'shadow-d': '#dcd5e8', 'shadow-l': '#ffffff' },
+    light: { 'cream': '#f5f2fa', 'paper': '#fdfcfe', 'line': '#e4dfee', 'ink': '#3a3346', 'muted': '#625c6c', 'lav': '#a99bd0', 'lav-soft': '#ece7f6', 'lav-edge': '#917fc3', 'lav-deep': '#645696', 'btn': '#6f5fa3', 'on-btn': '#ffffff', 'on-lav': '#3a3346', 'good': '#2b7451', 'bad': '#af454d', 'star': '#c9a227', 'note': '#955d7e', 'field': 'rgb(255 255 255 / 0.7)', 'scrim': 'rgb(58 51 70 / 0.2)', 'shadow-d': '#dcd5e8', 'shadow-l': '#ffffff' },
     dark: { 'cream': '#1b191f', 'paper': '#26242b', 'line': '#3d3946', 'ink': '#eceaf0', 'muted': '#a29eac', 'lav': '#c9bde8', 'lav-soft': '#383248', 'lav-edge': '#c9bde8', 'lav-deep': '#c9bde8', 'btn': '#c9bde8', 'on-btn': '#1b191f', 'on-lav': '#1b191f', 'good': '#6fcf97', 'bad': '#f29da2', 'star': '#e8c35a', 'note': '#e0a3c4', 'field': 'rgb(255 255 255 / 0.06)', 'scrim': 'rgb(0 0 0 / 0.5)', 'shadow-d': '#0c0b0f', 'shadow-l': '#2e2c35' },
   },
   pink: {

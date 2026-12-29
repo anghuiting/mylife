@@ -16,10 +16,11 @@ export const chip = (on: boolean) =>
 export const label = 'text-xs tracking-[0.25em] text-muted'
 // 页面区块的小标题（「TODAY · 今天」「模块」、记账每天那一行）：粗一点、深色字（面板里每栏的小标题还是 label）
 export const heading = 'text-xs font-bold tracking-[0.12em] text-ink'
-// 页面最上面切换分页的那一排：一条半透明的底，选中的那格白底加粗；没选中的没有底色（滑过、按下只变淡）
+// 页面最上面切换分页的那一排：一条半透明的底，选中的那格白底加粗；没选中的没有底色（滑过、按下只变淡）。
+// 每格照字的长短分宽度（flex-auto）：一样宽的话「即将到来 12」、过去的日期会挤到隔壁那格
 export const tabs = 'flex gap-0.5 rounded-2xl bg-paper/60 p-1'
 export const tabBtn = (on: boolean) =>
-  `min-w-0 flex-1 whitespace-nowrap rounded-xl px-1.5 py-1.5 text-[13px] ${on ? 'bg-paper font-semibold text-ink shadow-soft' : 'text-muted'}`
+  `min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 py-1.5 text-[13px] ${on ? 'bg-paper font-semibold text-ink shadow-soft' : 'text-muted'}`
 // 可以横向滑动的一排 chip：滑动的框会切掉 chip 的阴影，看起来后面多一块底色；
 // 所以框比 chip 大一圈（左右到屏幕边、上下 24px），下面用负边距抵掉，排版不变
 export const chipRow = 'no-scrollbar -mx-4 -mb-4 flex gap-2 overflow-x-auto px-4 py-6'
