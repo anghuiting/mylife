@@ -15,7 +15,7 @@ import { orNull, safely } from '../lib/text'
 import { toArchive } from '../lib/archive'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { startArchive, useArchiveStarted, useMaintenance, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useHomeOrder, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
-import { wideTiles } from '../lib/modules'
+import { tileLook, wideTiles } from '../lib/modules'
 import { card, heading, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, Reviews, ThisMonth, TodayCard, type Go, type ReviewRow, type TodayData } from './Overview'
@@ -161,14 +161,17 @@ export default function Home({ go }: { go: Go }) {
 
       <h2 className={heading + ' mt-6 mb-2 px-1'}>模块</h2>
       <div className="grid grid-cols-2 gap-3">
-        {order.map((m, i) => (
-          // 第一格占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单。缤纷主题每格一个颜色（见 lib/themes）
-          <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${wide.includes(i) ? 'col-span-2' : ''}`} style={{ background: `var(--color-tile-${i % 5}, var(--color-paper))` }} onClick={() => go(m.id)}>
-            <span className="text-xl">{m.emoji}</span>
-            <span className="mt-0.5 font-semibold">{m.name}</span>
-            <span className="mt-auto pt-1 text-xs text-ink/80">{text[m.id]}</span>
-          </button>
-        ))}
+        {order.map((m, i) => {
+          // 第一格占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单。第一格渐变，缤纷主题每格一个颜色（见 lib/modules 的 tileLook）
+          const look = tileLook(i)
+          return (
+            <button key={m.id} className={card + ` flex min-h-24 flex-col items-start px-4 py-3 text-left active:opacity-80 ${wide.includes(i) ? 'col-span-2' : ''} ${look.className}`} style={look.style} onClick={() => go(m.id)}>
+              <span className="text-xl">{m.emoji}</span>
+              <span className="mt-0.5 font-semibold">{m.name}</span>
+              <span className={`mt-auto pt-1 text-xs ${i === 0 ? 'text-on-lav' : 'text-ink/80'}`}>{text[m.id]}</span>
+            </button>
+          )
+        })}
       </div>
 
       <NextDays days={ahead?.days ?? null} today={today} go={go} />

@@ -39,7 +39,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
 
   return (
     <>
-      <div className={card + ' mt-5 px-5 py-4'}>
+      <div className={card + ' bg-grad-soft mt-5 px-5 py-4'}>
         <p className={label}>本月支出</p>
         <p className="mt-1 font-title text-4xl tabular-nums">{formatMoney(s.spend)}</p>
         <p className="mt-1 text-sm text-muted">

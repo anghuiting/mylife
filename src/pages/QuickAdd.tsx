@@ -69,7 +69,7 @@ export default function QuickAdd({ page, look }: { page: Page; look: (m: Module,
       <button
         aria-label={open ? '关闭' : '新增'}
         aria-expanded={open}
-        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-btn text-3xl leading-none text-on-btn shadow-lg active:opacity-80 ${page === 'home' ? 'right-4' : 'right-[88px]'}`}
+        className={`fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] z-10 grid size-14 place-items-center rounded-full bg-btn bg-grad-btn text-3xl leading-none text-on-btn shadow-lg active:opacity-80 ${page === 'home' ? 'right-4' : 'right-[88px]'}`}
         onClick={() => setOpen(!open)}
       >
         {open ? '×' : '＋'}

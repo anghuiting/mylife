@@ -32,3 +32,11 @@ export function moveModule(order: Module[], id: Module, by: -1 | 1): Module[] {
 
 // 首页格子两栏：第一个占整行；剩下的是单数时，最后一个也占整行（不会落单）
 export const wideTiles = (n: number) => (n > 1 && (n - 1) % 2 === 1 ? [0, n - 1] : [0])
+
+// 首页模块格子的颜色：第一格（占整行的）是主色渐变，字用主色上的字色（深色模式也是深字）；
+// 其他格只设底色：缤纷主题轮流用五种颜色，其他主题没有 --color-tile-*，就是卡片色。
+// 只设 backgroundColor：style.background 会把 class 的渐变盖掉
+export function tileLook(i: number): { className: string; style?: { backgroundColor: string } } {
+  if (i === 0) return { className: 'bg-grad text-on-lav' }
+  return { className: '', style: { backgroundColor: `var(--color-tile-${i % 5}, var(--color-paper))` } }
+}

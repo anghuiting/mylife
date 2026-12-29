@@ -35,6 +35,20 @@
   --radius-3xl: 1rem;
 }
 
+/* 渐变（名字用 bg- 开头：下面「点得到的东西」的规则把它们当成有底色的按钮，按下去变暗而不是变淡）
+   - bg-grad：主色到很淡的主色，首页第一个模块格子（上面的字用 on-lav）
+   - bg-grad-soft：淡紫到卡片色，记账「本月支出」（灰字、绿字照常看得清）
+   - bg-grad-btn：按钮色到主色，右下角 ＋（粉彩主题两个颜色一样，就是平的） */
+@utility bg-grad {
+  background-image: linear-gradient(115deg, var(--color-lav), var(--color-lav-fade));
+}
+@utility bg-grad-soft {
+  background-image: linear-gradient(115deg, var(--color-lav-soft), var(--color-paper));
+}
+@utility bg-grad-btn {
+  background-image: linear-gradient(135deg, var(--color-btn), var(--color-lav));
+}
+
 /* 滚动条：细细的、淡紫色，底是透明的（不会在圆角面板旁边多出一条白边） */
 * {
   scrollbar-width: thin;
