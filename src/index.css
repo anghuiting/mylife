@@ -1,28 +1,32 @@
 @import 'tailwindcss';
 
-/* 风格参考：米白底、薰衣草紫、柔和浮起的圆角卡片；字全部用手机自带的（标题以前是英文衬线字，数字的 1 像 I，不好认）。
+/* 风格参考：淡紫格子布底、薰衣草紫、白色平贴的圆角卡片；字全部用手机自带的（标题以前是英文衬线字，数字的 1 像 I，不好认）。
    颜色是「紫 · 浅色」那套；选别的主题、深色模式时由 lib/themes 的 applyTheme 在 <html> 上换掉（每个名字的用途见那里） */
 @theme {
-  --color-cream: #f5f0ea;
-  --color-paper: #faf7f3;
+  --color-cream: #f5f2fa;
+  --color-paper: #fdfcfe;
   --color-line: #e7e0d6;
   --color-ink: #3a3346;
-  --color-muted: #6b6475;
+  --color-muted: #625c6c;
   --color-lav: #a99bd0;
-  --color-lav-deep: #6c5ca1;
+  --color-lav-deep: #645696;
   --color-lav-soft: #ece7f6;
   --color-lav-edge: #917fc3;
   --color-btn: #6f5fa3;
   --color-on-btn: #ffffff;
   --color-on-lav: #3a3346;
-  --color-good: #2e7d57;
-  --color-bad: #b4474f;
+  --color-good: #2b7451;
+  --color-bad: #af454d;
   --color-star: #c9a227;
   --color-note: #955d7e;
   --color-field: rgb(255 255 255 / 0.7);
   --color-scrim: rgb(58 51 70 / 0.2);
-  --color-shadow-d: #e2dacf;
+  --color-shadow-d: #dcd5e8;
   --color-shadow-l: #ffffff;
+  /* 格子布和渐变用的（lib/themes 的 derivedColors 从上面算出来的，换主题时跟着换） */
+  --color-check: #e8e3f3;
+  --color-check-x: #ddd6ed;
+  --color-lav-fade: #e7e3f2;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
   --font-title: var(--font-sans); /* 大标题、大数字（font-title）：想换标题的字只改这里 */
   --shadow-soft: 6px 6px 16px var(--color-shadow-d), -6px -6px 16px var(--color-shadow-l);
