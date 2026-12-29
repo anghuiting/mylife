@@ -49,3 +49,11 @@ it('存资料不放在 onSaved?.(…) 的括号里：没有 onSaved 时括号里
   const bad = files('src').flatMap((f) => readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l] as const)).filter(([, , l]) => /\?\.\([^)]*\b(?:save|add|update|write|delete|set|record|log)[A-Z]\w*\(/.test(l))
   expect(bad.map(([f, n]) => `${f}:${n}`)).toEqual([])
 })
+
+it('分页按钮：选中的是白底；没选中的没有底色（滑过、按下只变淡，不出现灰块）', async () => {
+  const { tabBtn: tab, heading } = await import('./ui')
+  expect(tab(true)).toMatch(/\bbg-paper\b/)
+  expect(tab(false)).not.toMatch(/\bbg-/)
+  expect(heading).toContain('font-bold')
+  expect(heading).toContain('text-ink')
+})

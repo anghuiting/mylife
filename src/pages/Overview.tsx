@@ -5,7 +5,7 @@ import { addDays, weekday } from '../lib/dates'
 import { formatMoney } from '../lib/finance'
 import { brief, type DayGroup, type Stat, type TodayTask } from '../lib/overview'
 import type { Entry, Goal, Module, Page, Target } from '../types'
-import { card, label, Section } from '../ui'
+import { card, heading, label, Section } from '../ui'
 
 // 首页总览的几块：只看不改，每一行都点得进去；没有资料（或还没读到）的那块、那行不出现。
 // 数字都在 Home 里算好（读到新资料才重算），这里只负责画
@@ -104,7 +104,7 @@ export function ThisMonth({ stats, month, go }: { stats: Stat[] | null; month: s
   if (!stats?.length) return null
   return (
     <section className="mt-6">
-      <h2 className={label + ' mb-2 px-1'}>本月 · {Number(month.slice(5))}月</h2>
+      <h2 className={heading + ' mb-2 px-1'}>本月 · {Number(month.slice(5))}月</h2>
       <div className="grid grid-cols-2 gap-3">
         {stats.map((s) => (
           <button key={s.key} className={card + ' px-4 py-3 text-left active:opacity-80'} onClick={() => go(s.page)}>

@@ -3,7 +3,7 @@ import { blankEvent, calendarDays, dayText, dotCount, itemTime, layoutDay, month
 import { addDays, addMonths, minutesOf, nowTime, weekday } from '../lib/dates'
 import { completeTask, reopenTask, useBills, useCollections, useEntries, useEvents, useGoals, useHabitLogs, useHabits, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays } from '../store'
 import type { CalEvent, Module, Target } from '../types'
-import { btn, card, chip, chipRow, label, useNow, useOpenOnce, useToday } from '../ui'
+import { btn, card, chipRow, label, tabBtn, tabs, useNow, useOpenOnce, useToday } from '../ui'
 import EventSheet from './EventSheet'
 
 type View = 'month' | 'agenda' | 'day'
@@ -282,10 +282,12 @@ export default function Calendar({ target, onJump }: { target?: Target | null; o
         <button className={btn + ' mb-1.5 px-4! text-sm'} onClick={() => add(sel)}>＋ 事件</button>
       </header>
 
-      <nav className="mt-5 flex items-center gap-2 py-1">
-        {VIEWS.map(([v, name]) => <button key={v} className={chip(view === v) + ' px-3!'} onClick={() => pick(v)}>{name}</button>)}
+      <div className="mt-6 mb-2 flex items-center gap-2">
+        <nav className={tabs}>
+          {VIEWS.map(([v, name]) => <button key={v} className={tabBtn(view === v) + ' px-4!'} onClick={() => pick(v)}>{name}</button>)}
+        </nav>
         {away && <button className="ml-auto text-sm text-lav-deep" onClick={() => setSel(today)}>回到今天</button>}
-      </nav>
+      </div>
 
       {/* 来源：点一下隐藏（划掉），再点出现 */}
       <div className={chipRow + ' -mt-3'}>

@@ -4,7 +4,7 @@ import { MOODS, onThisDay, searchEntries, tagSuggestions, TYPES } from '../lib/j
 import { moodsByDate } from '../lib/wellness'
 import { deleteEntry, useEntries, useWellDays } from '../store'
 import type { Entry, Mood, Target } from '../types'
-import { btn, card, chip, label, Sheet, useToday } from '../ui'
+import { btn, card, chip, heading, label, Sheet, tabBtn, tabs, useToday } from '../ui'
 import EntrySheet, { blankEntry } from './EntrySheet'
 import JournalRecap from './JournalRecap'
 import { PhotoViewer, Thumb } from './Photos'
@@ -111,12 +111,12 @@ export default function Journal({ target }: { target?: Target | null }) {
         <h1 className="mt-1 font-title text-5xl">{tab === 'otd' ? '那年今天' : tab === 'recap' ? '回顾' : '日记'}</h1>
       </header>
 
-      <nav className="mt-5 flex gap-2 py-2">
-        <button className={chip(tab === 'list')} onClick={() => setTab('list')}>日记</button>
-        <button className={chip(tab === 'otd')} onClick={() => setTab('otd')}>
+      <nav className={tabs + ' mt-6 mb-2'}>
+        <button className={tabBtn(tab === 'list')} onClick={() => setTab('list')}>日记</button>
+        <button className={tabBtn(tab === 'otd')} onClick={() => setTab('otd')}>
           那年今天{otd.length > 0 && <span className="ml-1.5 opacity-70">{otd.length}</span>}
         </button>
-        <button className={chip(tab === 'recap')} onClick={() => setTab('recap')}>回顾</button>
+        <button className={tabBtn(tab === 'recap')} onClick={() => setTab('recap')}>回顾</button>
       </nav>
 
       {tab === 'list' && (
@@ -156,7 +156,7 @@ export default function Journal({ target }: { target?: Target | null }) {
           {list.length
             ? [...months].slice(0, shown).map(([m, es]) => (
                 <section key={m}>
-                  <h2 className={label + ' mt-6 px-1'}>{Number(m.slice(0, 4))}年{Number(m.slice(5))}月 · {es.length} 篇</h2>
+                  <h2 className={heading + ' mt-6 px-1'}>{Number(m.slice(0, 4))}年{Number(m.slice(5))}月 · {es.length} 篇</h2>
                   {es.map((e) => cardOf(e))}
                 </section>
               ))

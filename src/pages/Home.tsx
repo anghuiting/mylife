@@ -16,7 +16,7 @@ import { toArchive } from '../lib/archive'
 import { dayMood, formatDuration, sleepMinutes } from '../lib/wellness'
 import { startArchive, useArchiveStarted, useMaintenance, useBills, useCollections, useEntries, useEvents, useFinanceSettings, useFoodLog, useGoals, useHabitLogs, useHabits, useHealth, useHomeOrder, useItems, useMeals, useRecipes, useSavingGoals, useTasks, useTxs, useWellDays, useWellnessSettings } from '../store'
 import { wideTiles } from '../lib/modules'
-import { card, label, useNow, useToday } from '../ui'
+import { card, heading, label, useNow, useToday } from '../ui'
 import type { Module } from '../types'
 import { LookBack, MyGoals, NextDays, Reviews, ThisMonth, TodayCard, type Go, type ReviewRow, type TodayData } from './Overview'
 import SearchSheet, { lastSearch } from './SearchSheet'
@@ -159,7 +159,7 @@ export default function Home({ go }: { go: Go }) {
 
       <TodayCard d={todayData} go={go} />
 
-      <h2 className={label + ' mt-6 mb-2 px-1'}>模块</h2>
+      <h2 className={heading + ' mt-6 mb-2 px-1'}>模块</h2>
       <div className="grid grid-cols-2 gap-3">
         {order.map((m, i) => (
           // 第一格占整行；剩下的是单数格时最后一格也占整行，不会剩一格落单。缤纷主题每格一个颜色（见 lib/themes）

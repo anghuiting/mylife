@@ -6,7 +6,7 @@ import { THEMES, type DarkPref, type ThemeId } from '../lib/themes'
 import { shown } from '../lib/trash'
 import { exportData, exportJournalPhotos, saveAppearance, saveHomeOrder, useAppearanceChoice, useHealth, useHomeOrder, useTrash } from '../store'
 import type { Page, Target } from '../types'
-import { chip, label, Section } from '../ui'
+import { chip, heading, label, Section } from '../ui'
 import RestoreSheet from './RestoreSheet'
 import TrashSheet from './TrashSheet'
 
@@ -39,7 +39,7 @@ export default function Settings({ email, onJump }: { email: string; onJump: (p:
       </header>
 
       <section className="mt-6">
-        <h2 className={label + ' mb-2 px-1'}>主题颜色</h2>
+        <h2 className={heading + ' mb-2 px-1'}>主题颜色</h2>
         <div className="grid grid-cols-4 gap-2">
           {(Object.keys(THEMES) as ThemeId[]).map((id) => (
             <button key={id} aria-pressed={theme === id} className={`flex flex-col items-center gap-1.5 rounded-2xl py-2.5 text-sm ${theme === id ? 'bg-paper shadow-soft' : ''}`} onClick={() => saveAppearance({ theme: id })}>
@@ -51,7 +51,7 @@ export default function Settings({ email, onJump }: { email: string; onJump: (p:
       </section>
 
       <section className="mt-6">
-        <h2 className={label + ' mb-2 px-1'}>深色模式</h2>
+        <h2 className={heading + ' mb-2 px-1'}>深色模式</h2>
         <div className="flex flex-wrap gap-2">
           {DARK.map(([v, name]) => <button key={v} aria-pressed={dark === v} className={chip(dark === v)} onClick={() => saveAppearance({ dark: v })}>{name}</button>)}
         </div>

@@ -14,6 +14,12 @@ export const btn = 'rounded-full bg-btn px-6 py-2.5 text-on-btn active:opacity-8
 export const chip = (on: boolean) =>
   `shrink-0 rounded-full px-4 py-1.5 text-sm ${on ? 'bg-lav text-on-lav' : 'bg-paper text-muted shadow-soft'}`
 export const label = 'text-xs tracking-[0.25em] text-muted'
+// 页面区块的小标题（「TODAY · 今天」「模块」、记账每天那一行）：粗一点、深色字（面板里每栏的小标题还是 label）
+export const heading = 'text-xs font-bold tracking-[0.12em] text-ink'
+// 页面最上面切换分页的那一排：一条半透明的底，选中的那格白底加粗；没选中的没有底色（滑过、按下只变淡）
+export const tabs = 'flex gap-0.5 rounded-2xl bg-paper/60 p-1'
+export const tabBtn = (on: boolean) =>
+  `min-w-0 flex-1 whitespace-nowrap rounded-xl px-1.5 py-1.5 text-[13px] ${on ? 'bg-paper font-semibold text-ink shadow-soft' : 'text-muted'}`
 // 可以横向滑动的一排 chip：滑动的框会切掉 chip 的阴影，看起来后面多一块底色；
 // 所以框比 chip 大一圈（左右到屏幕边、上下 24px），下面用负边距抵掉，排版不变
 export const chipRow = 'no-scrollbar -mx-4 -mb-4 flex gap-2 overflow-x-auto px-4 py-6'
@@ -133,7 +139,7 @@ export function Section({ title, right, children }: { title?: string; right?: Re
   return (
     <section className="mt-6">
       {title && (
-        <h2 className={label + ' mb-2 flex justify-between gap-3 px-1'}>
+        <h2 className={heading + ' mb-2 flex justify-between gap-3 px-1'}>
           <span>{title}</span>
           {right}
         </h2>
@@ -241,14 +247,14 @@ export function EmojiPicker({ value, onPick, onClose }: { value: string; onPick:
     : tab < 0
       ? recent
       : (loaded?.[tab].list.map((x) => x.e) ?? [])
-  const tabBtn = (on: boolean) => `grid size-8 place-items-center rounded-xl text-xl ${on ? 'bg-lav-soft' : 'opacity-60'}`
+  const groupBtn = (on: boolean) => `grid size-8 place-items-center rounded-xl text-xl ${on ? 'bg-lav-soft' : 'opacity-60'}`
   return (
     <Sheet title="选 emoji" onClose={onClose}>
       <input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索，例如 生日、猫、咖啡" />
       {!query && (
         <div className="mt-3 flex justify-between">
-          {recent.length > 0 && <button aria-label="最近用过" aria-pressed={tab < 0} className={tabBtn(tab < 0)} onClick={() => setTab(-1)}>🕘</button>}
-          {loaded?.map((g, i) => <button key={g.name} aria-label={g.name} aria-pressed={tab === i} className={tabBtn(tab === i)} onClick={() => setTab(i)}>{g.icon}</button>)}
+          {recent.length > 0 && <button aria-label="最近用过" aria-pressed={tab < 0} className={groupBtn(tab < 0)} onClick={() => setTab(-1)}>🕘</button>}
+          {loaded?.map((g, i) => <button key={g.name} aria-label={g.name} aria-pressed={tab === i} className={groupBtn(tab === i)} onClick={() => setTab(i)}>{g.icon}</button>)}
         </div>
       )}
       <p className="mt-3 text-xs text-muted">

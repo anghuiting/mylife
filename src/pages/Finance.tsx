@@ -3,7 +3,7 @@ import { dateLabel, fromISO, weekday } from '../lib/dates'
 import { budgetFor, budgetUse, formatMoney, groupByDay, monthsBack, monthSummary, shownMonth, upcomingBills } from '../lib/finance'
 import { useBills, useFinanceSettings, useTxs } from '../store'
 import type { Bill, FinanceSettings, Target, Tx } from '../types'
-import { card, chip, chipRow, label, Section, useOpenOnce, useToday } from '../ui'
+import { card, heading, label, Section, tabBtn, tabs, useOpenOnce, useToday } from '../ui'
 import Accounts from './Accounts'
 import FinanceReport from './FinanceReport'
 import Savings from './Savings'
@@ -64,7 +64,7 @@ function Ledger({ txs, settings, month, today, onEdit }: { txs: Tx[]; settings: 
 
       {due.length > 0 && (
         <section className="mt-6">
-          <h2 className={label + ' mb-2 px-1'}>即将要付</h2>
+          <h2 className={heading + ' mb-2 px-1'}>即将要付</h2>
           <ul className="divide-y divide-paper rounded-3xl bg-lav-soft px-5">
             {due.map(({ bill, due: d, days: n }) => (
               <li key={bill.id} className="flex items-center gap-3 py-3">
@@ -137,9 +137,9 @@ export default function Finance({ target }: { target?: Target | null }) {
         </div>
       </header>
 
-      <nav className={chipRow + ' mt-1'}>
+      <nav className={tabs + ' mt-6 mb-2'}>
         {TABS.map(([t, name]) => (
-          <button key={t} className={chip(tab === t)} onClick={() => { setTab(t); setArrive({ saving: undefined, bill: undefined }) }}>{name}</button>
+          <button key={t} className={tabBtn(tab === t)} onClick={() => { setTab(t); setArrive({ saving: undefined, bill: undefined }) }}>{name}</button>
         ))}
       </nav>
 
